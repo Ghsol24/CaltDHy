@@ -191,8 +191,7 @@ export const LANDING_COPY = {
       prevLabel: 'Giao diện trước',
       nextLabel: 'Giao diện tiếp theo',
       quickNavLabel: 'Chọn nhanh giao diện',
-      autoPlayStart: 'Tự xoay vòm',
-      autoPlayStop: 'Tạm dừng xoay',
+      toolbarLabel: 'Thanh điều chỉnh giao diện',
       tags: {
         dark: 'Obsidian · Cobalt',
         light: 'Minimalist · Indigo',
@@ -518,8 +517,7 @@ export const LANDING_COPY = {
       prevLabel: 'Previous theme',
       nextLabel: 'Next theme',
       quickNavLabel: 'Quick theme switcher',
-      autoPlayStart: 'Auto-orbit',
-      autoPlayStop: 'Pause orbit',
+      toolbarLabel: 'Theme switcher controls',
       tags: {
         dark: 'Obsidian · Cobalt',
         light: 'Minimalist · Indigo',
@@ -845,8 +843,7 @@ export const LANDING_COPY = {
       prevLabel: '上一个主题',
       nextLabel: '下一个主题',
       quickNavLabel: '快速切换主题',
-      autoPlayStart: '自动旋转',
-      autoPlayStop: '暂停旋转',
+      toolbarLabel: '主题切换控制栏',
       tags: {
         dark: '曜石暗 · 钴蓝',
         light: '极简白 · 靛蓝',

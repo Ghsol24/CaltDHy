@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { THEME_OPTIONS } from '../../utils/themes';
 import { translate } from '../../i18n/translations';
 import { formatCurrency } from '../../utils/formatters';
@@ -38,14 +38,14 @@ const MINI_PALETTE_EXTRAS = {
   },
 };
 
-const ORBIT_INTERVAL_MS = 3200;
 const DRAG_THRESHOLD_PX = 48;
 
 export function ThemeDomeShowcase({ copy, lang, theme, setTheme }) {
-  const [isAutoOrbiting, setIsAutoOrbiting] = useState(false);
+  const trackId = useId();
   const dragStartXRef = useRef(null);
   const didDragRef = useRef(false);
   const cardRefs = useRef({});
+  const toolbarRef = useRef(null);
 
   const count = THEME_OPTIONS.length;
   const activeIndex = Math.max(0, THEME_OPTIONS.findIndex((o) => o.id === theme));
@@ -59,38 +59,59 @@ export function ThemeDomeShowcase({ copy, lang, theme, setTheme }) {
     });
   }, [activeIndex]);
 
-  // Optional auto-orbit (defaults to paused; stops on reduced motion or hidden tab).
+  // Roving-tabindex fallback for toolbar navigation when native focusgroup is unsupported.
   useEffect(() => {
-    if (!isAutoOrbiting) return undefined;
-    const reduced = typeof window !== 'undefined'
-      && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
-      setIsAutoOrbiting(false);
-      return undefined;
-    }
+    const bar = toolbarRef.current;
+    if (!bar || 'focusGroup' in HTMLElement.prototype) return undefined;
+    const items = Array.from(bar.querySelectorAll('button'));
+    if (items.length === 0) return undefined;
 
-    const handleVisibility = () => {
-      if (document.hidden) setIsAutoOrbiting(false);
+    const initialIndex = Math.max(
+      0,
+      items.findIndex((btn) => btn.getAttribute('aria-pressed') === 'true'),
+    );
+    items.forEach((btn, idx) => {
+      btn.tabIndex = idx === initialIndex ? 0 : -1;
+    });
+
+    const handleFocusIn = ({ target }) => {
+      if (!items.includes(target)) return;
+      items.forEach((btn) => {
+        btn.tabIndex = btn === target ? 0 : -1;
+      });
     };
-    document.addEventListener('visibilitychange', handleVisibility);
 
-    const timer = window.setInterval(() => {
-      const nextIdx = (activeIndex + 1) % count;
-      setTheme(THEME_OPTIONS[nextIdx].id);
-    }, ORBIT_INTERVAL_MS);
+    const handleKeyDown = (event) => {
+      const current = items.indexOf(document.activeElement);
+      if (current === -1) return;
+      const rtl = window.getComputedStyle(bar).direction === 'rtl';
+      let next = -1;
+      if (event.key === 'ArrowRight') {
+        next = (current + (rtl ? -1 : 1) + items.length) % items.length;
+      } else if (event.key === 'ArrowLeft') {
+        next = (current + (rtl ? 1 : -1) + items.length) % items.length;
+      } else if (event.key === 'Home') {
+        next = 0;
+      } else if (event.key === 'End') {
+        next = items.length - 1;
+      }
+      if (next === -1) return;
+      event.preventDefault();
+      items[next].focus();
+    };
 
+    bar.addEventListener('focusin', handleFocusIn);
+    bar.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', handleVisibility);
+      bar.removeEventListener('focusin', handleFocusIn);
+      bar.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isAutoOrbiting, activeIndex, count, setTheme]);
+  }, []);
 
   const selectByIndex = (nextIndex, event, { withRipple = true } = {}) => {
     const wrapped = (nextIndex + count) % count;
     const target = THEME_OPTIONS[wrapped];
-    if (!target) return;
-    if (isAutoOrbiting) setIsAutoOrbiting(false);
-    if (target.id === theme) return;
+    if (!target || target.id === theme) return;
     if (withRipple) {
       switchThemeWithTransition(target.id, setTheme, event);
     } else {
@@ -160,16 +181,17 @@ export function ThemeDomeShowcase({ copy, lang, theme, setTheme }) {
   const sampleAmount = formatCurrency(15095000);
 
   return (
-    <div className="lp-dome-stage" onKeyDown={handleStageKeyDown}>
+    <div className="lp-dome-stage">
       <div className="lp-dome-orbit-ring" aria-hidden="true" />
 
       <div
         className="lp-dome-viewport"
+        onKeyDown={handleStageKeyDown}
         onPointerDown={handleViewportPointerDown}
         onPointerUp={handleViewportPointerUp}
         onPointerCancel={handleViewportPointerCancel}
       >
-        <div className="lp-dome-track" role="group" aria-label={copy.title}>
+        <div id={trackId} className="lp-dome-track" role="group" aria-label={copy.title}>
           {THEME_OPTIONS.map((option, index) => {
             const active = index === activeIndex;
             const pv = option.preview;
@@ -291,50 +313,56 @@ export function ThemeDomeShowcase({ copy, lang, theme, setTheme }) {
 
       {/* Desktop Orbital Dome Controls */}
       <div className="lp-dome-controls">
-        <button
-          type="button"
-          className="lp-dome-nav-btn"
-          aria-label={copy.prevLabel}
-          onClick={(e) => selectByIndex(activeIndex - 1, e, { withRipple: true })}
+        <div
+          ref={toolbarRef}
+          className="lp-dome-dock"
+          role="toolbar"
+          focusgroup="toolbar wrap"
+          aria-label={copy.toolbarLabel || copy.quickNavLabel}
+          aria-controls={trackId}
         >
-          <LandingIcon name="chevronLeft" size={16} strokeWidth={2.1} />
-        </button>
+          <button
+            type="button"
+            className="lp-dome-nav-btn"
+            aria-label={copy.prevLabel}
+            title={copy.prevLabel}
+            onClick={(e) => selectByIndex(activeIndex - 1, e, { withRipple: true })}
+          >
+            <LandingIcon name="chevronLeft" size={16} strokeWidth={2.1} />
+          </button>
 
-        <div className="lp-dome-dots" role="group" aria-label={copy.quickNavLabel}>
-          {THEME_OPTIONS.map((option, index) => {
-            const active = index === activeIndex;
-            return (
-              <button
-                key={option.id}
-                type="button"
-                className={`lp-dome-dot-btn ${active ? 'is-active' : ''}`}
-                aria-pressed={active}
-                onClick={(e) => selectByIndex(index, e, { withRipple: true })}
-              >
-                <LandingIcon name={option.id} size={13} />
-                <span>{translate(lang, option.labelKey)}</span>
-              </button>
-            );
-          })}
+          <span className="lp-dome-sep" role="separator" aria-orientation="vertical" />
+
+          <div className="lp-dome-dots" role="group" aria-label={copy.quickNavLabel}>
+            {THEME_OPTIONS.map((option, index) => {
+              const active = index === activeIndex;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  className="lp-dome-dot-btn"
+                  aria-pressed={active}
+                  onClick={(e) => selectByIndex(index, e, { withRipple: true })}
+                >
+                  <LandingIcon name={option.id} size={14} />
+                  <span>{translate(lang, option.labelKey)}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="lp-dome-sep" role="separator" aria-orientation="vertical" />
+
+          <button
+            type="button"
+            className="lp-dome-nav-btn"
+            aria-label={copy.nextLabel}
+            title={copy.nextLabel}
+            onClick={(e) => selectByIndex(activeIndex + 1, e, { withRipple: true })}
+          >
+            <LandingIcon name="chevronRight" size={16} strokeWidth={2.1} />
+          </button>
         </div>
-
-        <button
-          type="button"
-          className="lp-dome-nav-btn"
-          aria-label={copy.nextLabel}
-          onClick={(e) => selectByIndex(activeIndex + 1, e, { withRipple: true })}
-        >
-          <LandingIcon name="chevronRight" size={16} strokeWidth={2.1} />
-        </button>
-
-        <button
-          type="button"
-          className="lp-dome-play-btn"
-          onClick={() => setIsAutoOrbiting((prev) => !prev)}
-        >
-          <LandingIcon name={isAutoOrbiting ? 'pause' : 'play'} size={13} strokeWidth={2} />
-          <span>{isAutoOrbiting ? copy.autoPlayStop : copy.autoPlayStart}</span>
-        </button>
       </div>
     </div>
   );

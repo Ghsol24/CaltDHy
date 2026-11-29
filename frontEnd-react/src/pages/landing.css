@@ -2749,90 +2749,138 @@ html.dark-theme .lp-wallet-layer--front {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
     margin-top: 8px;
-    flex-wrap: wrap;
+  }
+
+  .lp-dome-dock {
+    --focus-outline: var(--color-link);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px;
+    border-radius: var(--radius-full);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-strong);
+    box-shadow: var(--shadow-sm);
+    max-width: 100%;
   }
 
   .lp-dome-nav-btn {
-    width: 38px;
-    height: 38px;
+    min-inline-size: 36px;
+    min-block-size: 36px;
+    padding: 0;
     border-radius: var(--radius-full);
-    border: 1px solid var(--color-border-strong);
-    background: var(--color-surface);
-    color: var(--text-primary);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease, background-color var(--dur-fast) ease;
+    flex: none;
+    transition:
+      border-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      background-color var(--dur-fast) ease;
   }
 
-  .lp-dome-nav-btn:hover {
-    border-color: var(--color-link);
-    color: var(--color-link);
+  .lp-dome-sep {
+    display: block;
+    inline-size: 0;
+    block-size: 18px;
+    border-inline-start: 1px solid var(--color-border);
+    flex: none;
   }
 
   .lp-dome-dots {
-    display: inline-flex;
+    display: inline-grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: center;
     gap: 4px;
-    padding: 4px 6px;
-    border-radius: var(--radius-full);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    box-shadow: var(--shadow-sm);
   }
 
   .lp-dome-dot-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    height: 30px;
-    padding: 0 12px;
+    min-inline-size: 24px;
+    min-block-size: 36px;
+    padding: 0 14px;
     border-radius: var(--radius-full);
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-secondary);
     font-family: var(--font-sans);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
+    white-space: nowrap;
     cursor: pointer;
-    transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+    transition:
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease;
   }
 
-  .lp-dome-dot-btn:hover {
-    color: var(--text-primary);
-  }
-
-  .lp-dome-dot-btn.is-active {
+  .lp-dome-dot-btn[aria-pressed="true"] {
     background: var(--primary-light);
     color: var(--color-link);
-    border-color: color-mix(in srgb, var(--primary) 26%, transparent);
+    border-color: color-mix(in srgb, var(--color-link) 72%, transparent);
   }
 
-  .lp-dome-play-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 38px;
-    padding: 0 13px;
-    border-radius: var(--radius-full);
-    border: 1px solid var(--color-border-strong);
-    background: var(--color-surface);
-    color: var(--text-secondary);
-    font-family: var(--font-sans);
-    font-size: 12.5px;
-    font-weight: 600;
-    cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  .lp-dome-nav-btn:focus-visible,
+  .lp-dome-dot-btn:focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
   }
 
-  .lp-dome-play-btn:hover {
-    border-color: var(--color-link);
-    color: var(--color-link);
+  @media (hover: hover) {
+    .lp-dome-nav-btn:hover {
+      background: var(--surface-subtle);
+      border-color: var(--color-border);
+      color: var(--text-primary);
+    }
+
+    .lp-dome-dot-btn:hover:not([aria-pressed="true"]) {
+      background: var(--surface-subtle);
+      color: var(--text-primary);
+    }
+  }
+
+  @media (pointer: coarse) {
+    .lp-dome-nav-btn,
+    .lp-dome-dot-btn {
+      min-inline-size: 40px;
+      min-block-size: 40px;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .lp-dome-dock {
+      border-color: CanvasText;
+      background: Canvas;
+    }
+
+    .lp-dome-sep {
+      border-inline-start-color: CanvasText;
+    }
+
+    .lp-dome-nav-btn,
+    .lp-dome-dot-btn {
+      color: ButtonText;
+    }
+
+    .lp-dome-dot-btn[aria-pressed="true"] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+      border-color: Highlight;
+    }
+
+    .lp-dome-nav-btn:focus-visible,
+    .lp-dome-dot-btn:focus-visible {
+      outline: 2px solid Highlight;
+    }
   }
 }
 
