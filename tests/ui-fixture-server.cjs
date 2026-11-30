@@ -103,6 +103,31 @@ function json(res, status, body) {
   res.end(JSON.stringify(body));
 }
 
+// Như server thật: số dư mọi ví do server tính trên toàn bộ sổ giao dịch (client chỉ tải giao dịch
+// theo khoảng tháng nên không tự cộng được).
+function fixtureBalances(db) {
+  const balances = Object.fromEntries(db.wallets.map((w) => [w._id || w.id, Number(w.initialBalance) || 0]));
+  const add = (id, change) => { if (id && id in balances) balances[id] += change; };
+  for (const t of db.transactions) {
+    const amount = Number(t.amount) || 0, fee = Number(t.fee) || 0;
+    if (t.type === 'income') add(t.walletId, amount);
+    else if (t.type === 'expense') add(t.walletId, -amount - fee);
+    else if (t.type === 'transfer') { add(t.walletId, -amount - fee); add(t.toWalletId, amount); }
+  }
+  return balances;
+}
+
+// Như GET /api/spending thật: lọc theo startDate/endDate, ?range=1 kèm phạm vi của cả sổ.
+function fixtureTransactions(db, url) {
+  const day = (t) => String(t.date || '').slice(0, 10);
+  const from = url.searchParams.get('startDate'), to = url.searchParams.get('endDate');
+  const data = db.transactions.filter((t) => (!from || day(t) >= from) && (!to || day(t) <= to));
+  if (url.searchParams.get('range') !== '1') return { data };
+  const days = db.transactions.map(day).filter(Boolean).sort();
+  return { data, range: { earliestDate: days[0] || null, total: db.transactions.length,
+    hasUserTransactions: db.transactions.some((t) => !t.systemGenerated) } };
+}
+
 function handleApi(req, res, db, body = '') {
   const url = new URL(req.url, 'http://local');
   const p = url.pathname;
@@ -127,10 +152,14 @@ function handleApi(req, res, db, body = '') {
     return json(res, 200, { success: true, user: db.user, preferences: db.user.preferences });
   }
   if (p === '/api/auth/logout') return json(res, 200, { success: true });
-  if (p === '/api/wallets' && req.method === 'GET') return ok(db.wallets, { history: [] });
+  if (p === '/api/wallets' && req.method === 'GET') return ok(db.wallets, { history: [], balances: fixtureBalances(db) });
+  if (p === '/api/wallets/balances' && req.method === 'GET') return ok(fixtureBalances(db));
   if (p === '/api/jars' && req.method === 'GET') return ok(db.jars);
   if (p === '/api/jars/installments' && req.method === 'GET') return ok(db.installments);
-  if (p === '/api/spending' && req.method === 'GET') return ok(db.transactions);
+  if (p === '/api/spending' && req.method === 'GET') {
+    const { data, range } = fixtureTransactions(db, url);
+    return ok(data, range ? { range } : {});
+  }
   if (p === '/api/spending/budget') return ok(db.budgets);
   if (p === '/api/spending/categories') return ok([]);
   if (p === '/api/spending/expected-days') return ok([]);

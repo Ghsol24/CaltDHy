@@ -6,6 +6,9 @@ export const walletService = {
     return await api.get(includeArchived ? '/api/wallets?includeArchived=true' : '/api/wallets');
   },
 
+  // Số dư hiện tại của mọi ví (kể cả đã lưu trữ), server tính trên toàn bộ sổ giao dịch.
+  getBalances: async () => api.get('/api/wallets/balances'),
+
   getPreArchiveInfo: async (id) => {
     return await api.get(`/api/wallets/${id}/pre-archive`);
   },

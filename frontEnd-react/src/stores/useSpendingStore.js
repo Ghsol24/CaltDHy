@@ -1,6 +1,13 @@
 import { create } from 'zustand';
 import { getLocalMonthString } from '../utils/formatters';
 
+// Store giao dịch đăng ký hàm này (không import ngược để store đó khỏi vào gói JS đầu): trả về true
+// khi đã đủ giao dịch cho tháng, hoặc một Promise<boolean> trong lúc tải thêm tháng cũ.
+let monthLoader = null;
+export function registerMonthLoader(loader) {
+  monthLoader = loader;
+}
+
 export const useSpendingStore = create((set) => ({
   activeView: 'home', // 'home' | 'plan' | 'analytics' | 'jars'
   planSubTab: 'overview', // 'overview' | 'wallets' | 'budgets' | 'recurring'
@@ -12,6 +19,8 @@ export const useSpendingStore = create((set) => ({
   analyticsInViewSection: null,
   isSidebarCollapsed: false,
   selectedMonth: getLocalMonthString(), // 'YYYY-MM' theo giờ địa phương
+  // Tháng người dùng vừa chọn nhưng đang chờ tải giao dịch; màn hình vẫn giữ tháng cũ tới khi đủ.
+  pendingMonth: null,
 
   totalBalance: 0,
   monthlyIncome: 0,
@@ -70,8 +79,19 @@ export const useSpendingStore = create((set) => ({
   setSidebarCollapsed: (collapsed) =>
     set((state) => (state.isSidebarCollapsed === collapsed ? state : { isSidebarCollapsed: collapsed })),
   toggleSidebar: () => set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
-  setSelectedMonth: (month) =>
-    set((state) => (state.selectedMonth === month ? state : { selectedMonth: month })),
+  setSelectedMonth: (month) => {
+    const ready = monthLoader ? monthLoader(month) : true;
+    if (ready === true) {
+      set((state) => (state.selectedMonth === month && !state.pendingMonth ? state : { selectedMonth: month, pendingMonth: null }));
+      return;
+    }
+    set({ pendingMonth: month });
+    void ready.then((ok) => {
+      // Người dùng đã chọn tháng khác trong lúc chờ.
+      if (useSpendingStore.getState().pendingMonth !== month) return;
+      set(ok ? { selectedMonth: month, pendingMonth: null } : { pendingMonth: null });
+    });
+  },
 
   setMetrics: ({ balance, income, expense }) =>
     set((state) => ({

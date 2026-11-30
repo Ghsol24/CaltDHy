@@ -66,10 +66,14 @@ router.get('/', financialRequest(async (req, res) => {
         }
         const wallets = await Wallet.find(query).sort({ isDefault: -1, createdAt: 1 });
         const history = await WalletActivity.find({ userId: req.user.id }).sort({ createdAt: -1 });
+        // Số dư hiện tại do server tính trên toàn bộ sổ giao dịch: client chỉ tải giao dịch
+        // theo khoảng tháng nên không tự cộng lại được.
+        const balances = await getAllWalletBalances(req.user.id);
         res.json({
             success: true,
             data: wallets.map(w => w.toJSON()),
-            history: history.map(event => event.toJSON())
+            history: history.map(event => event.toJSON()),
+            balances
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;

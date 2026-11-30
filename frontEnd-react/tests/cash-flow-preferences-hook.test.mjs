@@ -199,19 +199,20 @@ test('auth preference writes serialize and never send an old queued update after
   const pending = [];
   const scopedError = () => Object.assign(new Error('Changed session'), { code: 'SESSION_CHANGED' });
   const fakeStore = () => create(() => ({ closeConfirm: () => {}, hydrateAnalyticsExcludeRecurring: () => {} }));
-  const stores = Array.from({ length: 6 }, fakeStore);
+  const stores = Array.from({ length: 3 }, fakeStore);
   const authSource = (await readFile(new URL('../src/stores/useAuthStore.js', import.meta.url), 'utf8'))
     .replace(/^import[\s\S]*?;\n/gm, '')
     .replace('export const useAuthStore', 'const useAuthStore');
+  // Data stores (transactions, wallets, jars) register themselves; resetSessionStores stands in for them.
   const authFactory = new Function('create', 'authService', 'apiFetch', 'clearApiSession',
     'invalidateSession', 'sessionEpoch', 'assertSession', 'sessionChangedError',
-    'normalizeCashFlowPreferences', 'isCashFlowView', 'useTransactionStore', 'useWalletStore',
-    'useJarStore', 'useSpendingStore', 'useToastStore', 'useConfirmStore', `${authSource}\nreturn useAuthStore;`);
+    'normalizeCashFlowPreferences', 'isCashFlowView', 'resetSessionStores',
+    'useSpendingStore', 'useToastStore', 'useConfirmStore', `${authSource}\nreturn useAuthStore;`);
   const authStore = authFactory(create, { updatePreferences: update => new Promise((resolve, reject) => {
     pending.push({ update, resolve, reject });
   }) }, async () => {}, () => {}, () => { epoch += 1; }, () => epoch,
   value => { if (value !== epoch) throw scopedError(); }, scopedError,
-  preferences.normalizeCashFlowPreferences, preferences.isCashFlowView, ...stores);
+  preferences.normalizeCashFlowPreferences, preferences.isCashFlowView, () => {}, ...stores);
   const flush = () => new Promise(resolve => setImmediate(resolve));
   try {
     authStore.setState({ user: makeUser('owner') });

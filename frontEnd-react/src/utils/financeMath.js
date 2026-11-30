@@ -57,6 +57,22 @@ export function calculateWalletBalances(wallets = [], transactions = []) {
 }
 
 /**
+ * Số dư từng ví thay đổi bao nhiêu khi bỏ các giao dịch `removed` và thêm `added`.
+ * Dùng để cập nhật ngay số dư server đã tính, trong lúc chờ server xác nhận lại.
+ *
+ * @returns {Object.<string, number>} walletId → chênh lệch (số nguyên VND)
+ */
+export function walletBalanceDelta(removed = [], added = []) {
+  const before = calculateWalletBalances([], removed.filter(Boolean)).balances;
+  const after = calculateWalletBalances([], added.filter(Boolean)).balances;
+  const delta = {};
+  for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    delta[id] = moneyNumber(moneyInteger(after[id] ?? 0) - moneyInteger(before[id] ?? 0));
+  }
+  return delta;
+}
+
+/**
  * Tính số tiền khả dụng an toàn có thể chi tiêu trong kỳ.
  *
  * @param {Object} params
@@ -73,8 +89,11 @@ export function calculateAvailableToSpend({
   jars = [],
   currentMonthPrefix = '',
 } = {}) {
-  // Tính số dư cho các ví
-  const { wallets: calculatedWallets } = calculateWalletBalances(wallets, transactions);
+  // Số dư ví: dùng currentBalance đã có (server tính trên toàn bộ sổ giao dịch, vì client chỉ
+  // tải giao dịch theo khoảng tháng); chỉ tự cộng từ giao dịch khi ví chưa có số dư đó.
+  const calculatedWallets = wallets.length > 0 && wallets.every((w) => Number.isSafeInteger(w?.currentBalance))
+    ? wallets
+    : calculateWalletBalances(wallets, transactions).wallets;
 
   // Tổng tài sản thực tế của tất cả các ví đang hoạt động (không bao gồm ví đã lưu trữ)
   const totalBalance = moneyNumber(sumMoney(calculatedWallets

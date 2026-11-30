@@ -564,6 +564,9 @@ button.transaction-inspection-row:hover {
   font-size: var(--font-sm);
 }
 .transaction-history-summary strong { color: var(--color-text); }
+/* Giao dịch tải theo khoảng tháng: nói rõ tổng ở trên tính từ tháng nào, và nút tải phần cũ hơn. */
+.transaction-history-scope { flex-basis: 100%; color: var(--color-text-secondary); font-size: var(--font-xs); }
+.transaction-history-older:disabled { cursor: progress; opacity: 0.75; transform: none; box-shadow: var(--shadow-sm); }
 
 .transaction-ledger-table {
   /* clip (not hidden): the sticky day headers must keep sticking to the page scroll */

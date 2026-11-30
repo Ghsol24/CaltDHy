@@ -628,6 +628,24 @@ router.get('/', financialRequest(async (req, res) => {
         // trước đây thiếu field này ở nhánh dưới khiến client phải tự đoán 2 kiểu response khác nhau.
         const transactions = await Transaction.find(filter).sort({ date: -1, createdAt: -1 });
 
+        // ?range=1: client chỉ tải giao dịch theo khoảng tháng, nên cần biết sổ giao dịch bắt đầu từ
+        // ngày nào (để biết đã tải hết chưa), tổng số giao dịch và người dùng đã tự ghi giao dịch
+        // nào chưa (bỏ qua giao dịch hệ thống tạo), không phụ thuộc khoảng đang tải.
+        let range;
+        if (req.query.range === '1') {
+            const userId = req.user.id;
+            const [first, total, hasUserTransactions] = await Promise.all([
+                Transaction.findOne({ userId }).sort({ date: 1, _id: 1 }).select('date').lean(),
+                Transaction.countDocuments({ userId }),
+                Transaction.exists({ userId, systemGenerated: { $ne: true } })
+            ]);
+            range = {
+                earliestDate: first?.date ? new Date(first.date).toISOString().slice(0, 10) : null,
+                total,
+                hasUserTransactions: Boolean(hasUserTransactions)
+            };
+        }
+
         res.json({
             success: true,
             data: transactions.map(t => t.toJSON()),
@@ -636,7 +654,8 @@ router.get('/', financialRequest(async (req, res) => {
                 page: 1,
                 limit: transactions.length,
                 totalPages: 1
-            }
+            },
+            ...(range ? { range } : {})
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
