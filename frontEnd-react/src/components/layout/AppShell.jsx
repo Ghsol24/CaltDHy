@@ -2,6 +2,7 @@ import React from 'react';
 import { Navigate, Outlet } from 'react-router';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useTransactionStore } from '../../stores/useTransactionStore';
+import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useTranslation } from '../../i18n/useTranslation';
 import { Topbar } from './Topbar';
 import { SidebarNav } from './SidebarNav';
@@ -26,6 +27,8 @@ export function AppShell({ children }) {
 
   // Screen readers hear that the page is still loading (NAV-13).
   const isFirstLoad = useTransactionStore((state) => state.isLoading && !state.hasLoadedTransactions);
+  // Vừa chọn một tháng cũ chưa tải: màn hình giữ tháng đang xem cho tới khi đủ giao dịch.
+  const isMonthLoading = useSpendingStore((state) => Boolean(state.pendingMonth));
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
@@ -42,7 +45,10 @@ export function AppShell({ children }) {
             (đợt 15b). Điện thoại: tấm phẳng, Topbar vẫn là thanh trên cùng như cũ. */}
         <div className="app-column">
           <Topbar />
-          <main id="main-content" className="app-main" tabIndex={-1} aria-busy={isFirstLoad || undefined}>
+          {isMonthLoading && <div className="app-month-loading" role="status">
+            <span className="u-sr-only">{t('common.loadingData')}</span>
+          </div>}
+          <main id="main-content" className="app-main" tabIndex={-1} aria-busy={isFirstLoad || isMonthLoading || undefined}>
             <MobileSectionNavigation />
             <div className="app-container">
               {children || <Outlet />}

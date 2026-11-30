@@ -6,9 +6,7 @@ import { invalidateSession, sessionEpoch, assertSession, sessionChangedError } f
 import { consumeOAuthSignIn } from '../services/oauthReturn.js';
 import { normalizeCashFlowPreferences, isCashFlowView } from '../utils/cashFlowPreferences';
 import { normalizePinnedGroups } from '../components/layout/sidebarGroups';
-import { useTransactionStore } from './useTransactionStore';
-import { useWalletStore } from './useWalletStore';
-import { useJarStore } from './useJarStore';
+import { resetSessionStores } from './sessionStores';
 import { useSpendingStore } from './useSpendingStore';
 import { useToastStore } from './useToastStore';
 import { useConfirmStore } from './useConfirmStore';
@@ -40,7 +38,9 @@ function clearPrivateState() {
     }
   } catch {}
   useConfirmStore.getState().closeConfirm();
-  for (const store of [useTransactionStore, useWalletStore, useJarStore, useSpendingStore, useToastStore, useConfirmStore]) {
+  // Giao dịch, ví, hũ: các store đã tải tự đăng ký (sessionStores.js).
+  resetSessionStores();
+  for (const store of [useSpendingStore, useToastStore, useConfirmStore]) {
     store.setState(store.getInitialState(), true);
   }
 }

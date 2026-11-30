@@ -16,7 +16,9 @@ export function ReminderInviteCard() {
   const settings = useAuthStore((state) => state.user?.preferences?.notifications);
   const updatePreferences = useAuthStore((state) => state.updatePreferences);
   const openSettingsModal = useSpendingStore((state) => state.openSettingsModal);
-  const hasRecorded = useTransactionStore((state) => state.transactions.some((txn) => !txn.systemGenerated));
+  // Server đếm trên cả sổ (client chỉ tải giao dịch theo khoảng tháng); chưa biết thì xem phần đã tải.
+  const hasRecorded = useTransactionStore((state) => state.hasUserTransactions === true
+    || state.transactions.some((txn) => !txn.systemGenerated));
   const [hidden, setHidden] = useState(false);
 
   const alreadyOn = settings?.dueEmail || settings?.inactivityEmail || settings?.dailyReminder?.enabled;

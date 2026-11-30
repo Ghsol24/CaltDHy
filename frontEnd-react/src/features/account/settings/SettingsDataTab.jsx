@@ -5,7 +5,7 @@ import { LinkedAccountsPanel } from './LinkedAccountsPanel';
 import { formatDate } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
 
-export function SettingsDataTab({ activeTab, budgets, copyError, copySuccess, exportError, handleCopyUid, handleExportData, isExporting, setIsResetDialogOpen, setResetConfirmInput, setResetError, transactions, user }) {
+export function SettingsDataTab({ activeTab, budgets, copyError, copySuccess, exportError, handleCopyUid, handleExportData, isExporting, setIsResetDialogOpen, setResetConfirmInput, setResetError, transactionCount = 0, user }) {
   const { t } = useTranslation();
   const [isImportOpen, setIsImportOpen] = useState(false);
   return (activeTab === 'data' && (
@@ -44,7 +44,7 @@ export function SettingsDataTab({ activeTab, budgets, copyError, copySuccess, ex
   
         <div className="account-card-panel-row">
           <span className="account-panel-label">Giao dịch đã lưu</span>
-          <span className="account-panel-val">{`${transactions?.length || 0} giao dịch`}</span>
+          <span className="account-panel-val">{`${transactionCount} giao dịch`}</span>
         </div>
   
         <div className="account-card-panel-row">

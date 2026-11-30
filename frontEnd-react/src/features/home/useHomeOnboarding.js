@@ -18,6 +18,7 @@ export function useHomeOnboarding() {
   const walletHistory = useWalletStore((state) => state.walletHistory);
   const walletsFailed = useWalletStore((state) => state.loadFailed);
   const transactions = useTransactionStore((state) => state.transactions);
+  const hasUserTransactions = useTransactionStore((state) => state.hasUserTransactions);
   const hasLoadedTransactions = useTransactionStore((state) => state.hasLoadedTransactions);
   const transactionsFailed = useTransactionStore((state) => state.loadFailed);
   const budgets = useTransactionStore((state) => state.budgets);
@@ -30,8 +31,8 @@ export function useHomeOnboarding() {
     && !walletsFailed && !transactionsFailed;
 
   const { steps, doneCount, allDone } = useMemo(
-    () => getHomeOnboardingSteps({ wallets, walletHistory, budgets, transactions }),
-    [wallets, walletHistory, budgets, transactions]
+    () => getHomeOnboardingSteps({ wallets, walletHistory, budgets, transactions, hasUserTransactions }),
+    [wallets, walletHistory, budgets, transactions, hasUserTransactions]
   );
   const dismissed = hiddenNow || user?.preferences?.homeOnboardingDismissed === true;
   const visible = ready && !dismissed && !allDone;

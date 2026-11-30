@@ -37,6 +37,31 @@
    RAIL (left sidebar)
    ============================================================ */
 
+/* Đang tải giao dịch của một tháng cũ (pendingMonth): thanh mảnh chạy ở mép trên màn hình. */
+.app-month-loading {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: var(--z-system-notice);
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.app-month-loading::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: var(--color-link);
+  animation: monthLoading 1.1s ease-in-out infinite;
+}
+@keyframes monthLoading {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-month-loading::before { width: 100%; opacity: 0.6; animation: none; }
+}
+
 /* Loi 2.3: Hieu ung chuyen tab muot ma Dashboard <-> Analytics */
 @keyframes viewFadeIn {
   from {

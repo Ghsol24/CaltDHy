@@ -117,7 +117,14 @@ export function TransactionModal() {
   const selectedPeriod = transactionMonth({ date });
   const originalPeriod = transactionMonth(editingTransaction);
   const historicalPeriod = [originalPeriod, selectedPeriod].filter((month) => month && month < getLocalMonthString());
-  const budgetReady = selectedPeriod && (budgetMonth === selectedPeriod || periodBudgets.month === selectedPeriod);
+  // Giao dịch chỉ được tải theo khoảng tháng: ngày ở tháng cũ chưa tải thì tải tháng đó trước khi
+  // tính "còn lại bao nhiêu" cho dòng ngân sách, kẻo tưởng tháng đó chưa chi gì.
+  const periodCovered = useTransactionStore((s) => !selectedPeriod || s.coversMonth(selectedPeriod));
+  const ensureFrom = useTransactionStore((s) => s.ensureFrom);
+  useEffect(() => {
+    if (isOpen && type === 'expense' && selectedPeriod && !periodCovered) void ensureFrom(selectedPeriod);
+  }, [isOpen, type, selectedPeriod, periodCovered, ensureFrom]);
+  const budgetReady = selectedPeriod && periodCovered && (budgetMonth === selectedPeriod || periodBudgets.month === selectedPeriod);
   const applicableBudgets = budgetMonth === selectedPeriod ? budgets : periodBudgets.data;
   const budgetError = budgetMonth !== selectedPeriod && periodBudgets.error && periodBudgets.month === selectedPeriod;
 

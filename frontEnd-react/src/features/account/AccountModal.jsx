@@ -85,7 +85,9 @@ export function AccountModal() {
   const usdAvailable = useCurrencyStore((state) => state.usdAvailable);
   const exchangeRate = useCurrencyStore((state) => state.exchangeRate);
   const confirm = useConfirmStore((state) => state.confirm);
-  const { transactions, budgets, resetAllFinancialData } = useTransactionStore();
+  const { transactions, transactionTotal, budgets, resetAllFinancialData } = useTransactionStore();
+  // Server đếm trên cả sổ; client chỉ tải giao dịch theo khoảng tháng.
+  const transactionCount = transactionTotal ?? transactions.length;
   const isMobile = useIsMobile(720);
   const navigate = useNavigate();
   const headingRef = useRef(null);
@@ -530,7 +532,7 @@ export function AccountModal() {
             {<SettingsSecurityTab activeTab={activeTab} confirmPassword={confirmPassword} currentPassword={currentPassword} handleChangePassword={handleChangePassword} isPwdSaving={isPwdSaving} newPassword={newPassword} pwdMsg={pwdMsg} pwdStrength={pwdStrength} setConfirmPassword={setConfirmPassword} setCurrentPassword={setCurrentPassword} setNewPassword={setNewPassword} setShowConfirmPwd={setShowConfirmPwd} setShowCurrentPwd={setShowCurrentPwd} setShowNewPwd={setShowNewPwd} showConfirmPwd={showConfirmPwd} showCurrentPwd={showCurrentPwd} showNewPwd={showNewPwd} />}
 
             {/* ── TAB 3: DỮ LIỆU & RIÊNG TƯ ── */}
-            {<SettingsDataTab activeTab={activeTab} budgets={budgets} copyError={copyError} copySuccess={copySuccess} exportError={exportError} handleCopyUid={handleCopyUid} handleExportData={handleExportData} isExporting={isExporting} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} setResetError={setResetError} transactions={transactions} user={user} />}
+            {<SettingsDataTab activeTab={activeTab} budgets={budgets} copyError={copyError} copySuccess={copySuccess} exportError={exportError} handleCopyUid={handleCopyUid} handleExportData={handleExportData} isExporting={isExporting} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} setResetError={setResetError} transactionCount={transactionCount} user={user} />}
 
             {<SettingsGeneralTab activeTab={activeTab} displayCurrency={displayCurrency} exchangeRate={exchangeRate} setDisplayCurrency={setDisplayCurrency} setLang={setLang} usdAvailable={usdAvailable} />}
 
@@ -552,7 +554,7 @@ export function AccountModal() {
       </Dialog>
 
       {/* ── Secondary Dialog: Confirmation Reset Financial Data ── */}
-      <ResetDataDialog handleConfirmResetData={handleConfirmResetData} isResetDialogOpen={isResetDialogOpen} isResetting={isResetting} resetConfirmInput={resetConfirmInput} resetError={resetError} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} transactions={transactions} />
+      <ResetDataDialog handleConfirmResetData={handleConfirmResetData} isResetDialogOpen={isResetDialogOpen} isResetting={isResetting} resetConfirmInput={resetConfirmInput} resetError={resetError} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} transactionCount={transactionCount} />
     </>
   );
 }

@@ -586,4 +586,62 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
             }
         } finally { await connection.close(); }
     });
+
+    it('server balances sum income, expense fees and transfers exactly and the wallet list returns them', async () => {
+        const c = await client(), a = await wallet(c, 1000), b = await wallet(c, 250);
+        for (const body of [
+            { type: 'income', walletId: a, amount: 5000, category: 'Salary', date },
+            spending(a, 300, { fee: 7 }),
+            { type: 'transfer', walletId: a, toWalletId: b, amount: 1200, fee: 11, category: 'Chuyển tiền', date: '2026-08-02' },
+            spending(b, 50, { date: '2025-01-15' })
+        ]) {
+            const response = await c.send('post', '/api/spending', body);
+            assert.equal(response.status, 201, JSON.stringify(response.body));
+        }
+        // Reference: the per-row sum the server used before it aggregated in MongoDB.
+        const expected = { [a]: 1000, [b]: 250 };
+        for (const row of await Transaction.find({ userId: c.userId }).lean()) {
+            const id = String(row.walletId), to = row.toWalletId && String(row.toWalletId);
+            if (row.type === 'income') expected[id] += row.amount;
+            else if (row.type === 'expense') expected[id] -= row.amount + row.fee;
+            else { expected[id] -= row.amount + row.fee; expected[to] += row.amount; }
+        }
+        const balances = await getAllWalletBalances(c.userId);
+        assert.equal(balances[a], 1000 + 5000 - 307 - 1211);
+        assert.equal(balances[b], 250 + 1200 - 50);
+        assert.equal(balances[a], expected[a]);
+        assert.equal(balances[b], expected[b]);
+        const list = await c.agent.get('/api/wallets?includeArchived=true');
+        assert.equal(list.status, 200);
+        assert.equal(list.body.balances[a], balances[a]);
+        assert.equal(list.body.balances[b], balances[b]);
+        const direct = await c.agent.get('/api/wallets/balances');
+        assert.deepEqual(direct.body.data, list.body.balances);
+    });
+
+    it('server balances still refuse a stored amount that is fractional or outside the safe range', async () => {
+        for (const amount of [1.5, Number.MAX_SAFE_INTEGER + 2]) {
+            const c = await client(), w = await wallet(c, 100);
+            await Transaction.collection.insertOne({ userId: new mongoose.Types.ObjectId(c.userId), type: 'expense',
+                amount, fee: 0, category: 'Food', date: new Date(date + 'T00:00:00.000Z'), walletId: new mongoose.Types.ObjectId(w) });
+            await assert.rejects(getAllWalletBalances(c.userId), /Invalid stored money value/);
+        }
+    });
+
+    it('the transaction list loads a date window and reports where the whole ledger starts', async () => {
+        const c = await client(), w = await wallet(c, 100000);
+        for (const day of ['2025-11-03', '2026-03-10', '2026-09-01', '2026-09-21']) {
+            const response = await c.send('post', '/api/spending', spending(w, 100, { date: day }));
+            assert.equal(response.status, 201, JSON.stringify(response.body));
+        }
+        const windowed = await c.agent.get('/api/spending?startDate=2026-03-01&range=1');
+        assert.equal(windowed.status, 200);
+        assert.deepEqual(windowed.body.data.map(t => t.date).sort(), ['2026-03-10', '2026-09-01', '2026-09-21']);
+        assert.deepEqual(windowed.body.range, { earliestDate: '2025-11-03', total: 4, hasUserTransactions: true });
+        const older = await c.agent.get('/api/spending?endDate=2026-02-28');
+        assert.deepEqual(older.body.data.map(t => t.date), ['2025-11-03']);
+        assert.equal(older.body.range, undefined);
+        const empty = await (await client()).agent.get('/api/spending?startDate=2026-03-01&range=1');
+        assert.deepEqual(empty.body.range, { earliestDate: null, total: 0, hasUserTransactions: false });
+    });
 });

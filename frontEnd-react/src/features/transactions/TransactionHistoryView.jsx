@@ -4,7 +4,8 @@ import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useWalletStore } from '../../stores/useWalletStore';
 import { useTranslation } from '../../i18n/useTranslation';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, formatMonthYear } from '../../utils/formatters';
+import { getUserErrorMessage } from '../../utils/userErrors';
 import { isRecurringTrendTransaction } from '../../utils/analyticsFilters';
 import { summarizeTransactions, transactionTotal } from '../../utils/transactionInsights';
 import { historyDateRange } from '../../utils/historyDatePresets';
@@ -58,6 +59,11 @@ export function TransactionHistoryView() {
   const loadError = useTransactionStore((state) => state.error);
   const reloadTransactions = useTransactionStore((state) => state.fetchTransactions);
   const openEditTransaction = useTransactionStore((state) => state.openEditTransaction);
+  const loadedFrom = useTransactionStore((state) => state.loadedFrom);
+  const historyComplete = useTransactionStore((state) => state.historyComplete);
+  const loadOlder = useTransactionStore((state) => state.loadOlder);
+  const ensureFrom = useTransactionStore((state) => state.ensureFrom);
+  const [olderLoading, setOlderLoading] = useState(false);
   const wallets = useWalletStore((state) => state.wallets);
   const archivedWallets = useWalletStore((state) => state.archivedWallets);
   const walletHistory = useWalletStore((state) => state.walletHistory);
@@ -92,6 +98,25 @@ export function TransactionHistoryView() {
     type !== 'all' || category !== 'all' || walletId !== 'all' || excludeRecurring || minAmount || maxAmount);
 
   useEffect(() => { setVisibleCount(50); }, [startDate, endDate, type, category, walletId, excludeRecurring, query, minAmount, maxAmount]);
+
+  // Giao dịch chỉ được tải từ đầu tháng `loadedFrom`. Bộ lọc mở về trước mốc đó ("Tất cả", hoặc
+  // ngày bắt đầu cũ hơn) thì vẫn còn giao dịch cũ chưa tải: tổng ở trên chỉ tính phần đã tải.
+  const loadedFromLabel = loadedFrom ? formatMonthYear(`${loadedFrom}-01`, { lowercase: true }) : '';
+  const missingOlder = !historyComplete && Boolean(loadedFrom) && (!startDate || startDate < `${loadedFrom}-01`);
+  const loadOlderWith = (load) => {
+    setOlderLoading(true);
+    void load().then((ok) => {
+      if (!ok) addToast({ type: 'error', message: getUserErrorMessage(null, 'error.load') });
+    }).finally(() => setOlderLoading(false));
+  };
+  // Chọn ngày bắt đầu cũ hơn phần đã tải thì tải luôn tới tháng đó.
+  useEffect(() => {
+    if (!startDate || historyComplete || !loadedFrom || startDate >= `${loadedFrom}-01`) return;
+    setOlderLoading(true);
+    void ensureFrom(startDate.slice(0, 7)).then((ok) => {
+      if (!ok) addToast({ type: 'error', message: getUserErrorMessage(null, 'error.load') });
+    }).finally(() => setOlderLoading(false));
+  }, [startDate, historyComplete, loadedFrom, ensureFrom, addToast]);
 
   const clearFilters = () => {
     setQuery(''); setStartDate(''); setEndDate(''); setType('all');
@@ -282,10 +307,16 @@ export function TransactionHistoryView() {
       <span className="transaction-history-total">{chipCopy.income} <b>{formatCurrency(summary.income)}</b></span>
       <span className="transaction-history-total">{chipCopy.expense} <b>{formatCurrency(summary.expense)}</b></span>
       <span className="transaction-history-total">{chipCopy.difference} <b>{`${summary.income - summary.expense < 0 ? '−' : '+'}${formatCurrency(Math.abs(summary.income - summary.expense))}`}</b></span>
+      {missingOlder && <span className="transaction-history-scope">{chipCopy.loadedFrom(loadedFromLabel)}</span>}
     </div>
     {(!loadError || historyRows.length > 0) && <TransactionRows transactions={filtered.slice(0, visibleCount)}
       onEdit={openEditTransaction} onManage={manageSource} showDate variant="ledger"
-      emptyState={historyRows.length === 0 ? (
+      emptyState={missingOlder ? (
+        // Có thể vẫn còn giao dịch cũ hơn phần đã tải: không nói "chưa có giao dịch nào".
+        <div className="transaction-history-empty">
+          <strong>{chipCopy.noneSince(loadedFromLabel)}</strong>
+        </div>
+      ) : historyRows.length === 0 ? (
         // No data yet and "nothing matches the filters" are different situations (TXN-07).
         <div className="transaction-history-empty">
           <strong>Chưa có giao dịch nào</strong>
@@ -300,6 +331,12 @@ export function TransactionHistoryView() {
     {visibleCount < filtered.length && <button type="button" className="transaction-history-more"
       onClick={() => setVisibleCount((count) => count + 50)}>{t('history.loadMore')}
       <Icon name="chevronDownAlt" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </button>}
+    {missingOlder && visibleCount >= filtered.length && !loadError && <button type="button"
+      className="transaction-history-more transaction-history-older" disabled={olderLoading}
+      aria-busy={olderLoading || undefined} onClick={() => loadOlderWith(loadOlder)}>
+      {olderLoading ? chipCopy.loadingOlder : chipCopy.loadOlder}
+      {!olderLoading && <Icon name="chevronDownAlt" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />}
     </button>}
   </section>;
 }

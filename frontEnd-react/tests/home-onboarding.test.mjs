@@ -40,3 +40,8 @@ test('all three done means the card has nothing left to show', () => {
   assert.equal(result.doneCount, 3);
   assert.equal(result.allDone, true);
 });
+
+test('the transaction step trusts the server count, because only recent months are loaded', () => {
+  assert.deepEqual(ids(getHomeOnboardingSteps({ wallets: [cash], transactions: [], hasUserTransactions: true })), ['transaction']);
+  assert.deepEqual(ids(getHomeOnboardingSteps({ wallets: [cash], transactions: [], hasUserTransactions: false })), []);
+});

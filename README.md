@@ -26,6 +26,7 @@
 - Phiên đăng nhập là cookie **HttpOnly, SameSite=Strict** kèm token CSRF, không lưu credential trong `localStorage`.
 - API có Helmet, CORS whitelist, rate limit theo IP (riêng cho API đăng nhập) và hỗ trợ chạy sau reverse proxy.
 - PWA chỉ cache tài nguyên giao diện tĩnh, không cache `/api` hay dữ liệu tài chính.
+- **Số dư ví do server tính** (cộng gộp trong MongoDB trên toàn bộ sổ giao dịch). Client chỉ **tải giao dịch theo khoảng tháng**: lúc mở app là tháng này và 6 tháng trước; xem một tháng cũ hơn thì tải thêm phần còn thiếu trước khi đổi tháng, còn Lịch sử giao dịch có nút tải giao dịch cũ hơn.
 
 ## Công nghệ
 

@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { jarsService } from '../services/jarsService';
 import { useTransactionStore } from './useTransactionStore';
 import { useWalletStore } from './useWalletStore';
+import { registerSessionStore } from './sessionStores';
 const getStoredJars = () => [];
 
 const saveStoredJars = () => undefined;
@@ -226,3 +227,6 @@ return ({
   }
 });
 });
+
+// Đăng xuất thì đưa về trạng thái ban đầu (sessionStores.js).
+registerSessionStore(useJarStore);

@@ -11,7 +11,7 @@ import { invalidateSession, sessionEpoch, scopedSet, scopedGet } from '../src/se
 const source = (await readFile(new URL('../src/stores/useWalletStore.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '').replace('export const useWalletStore', 'const useWalletStore');
 const factory = new Function('create', 'walletService', 'useTransactionStore', 'calculateWalletBalances',
-  'sessionEpoch', 'scopedSet', 'scopedGet', 'getUserErrorMessage', `${source}\nreturn useWalletStore;`);
+  'sessionEpoch', 'scopedSet', 'scopedGet', 'getUserErrorMessage', 'registerSessionStore', `${source}\nreturn useWalletStore;`);
 const wallet = { id: 'wallet-1', name: 'New wallet', initialBalance: 125000 };
 const activity = { id: 'event-1', walletId: wallet.id, walletName: wallet.name,
   initialBalance: wallet.initialBalance, type: 'wallet_created', date: '2026-10-20' };
@@ -19,7 +19,7 @@ const response = { success: true, data: wallet, activity };
 
 function harness(service) {
   return factory(create, service, { getState: () => ({ transactions: [] }) }, calculateWalletBalances,
-    sessionEpoch, scopedSet, scopedGet, error => error.message || 'Request failed');
+    sessionEpoch, scopedSet, scopedGet, error => error.message || 'Request failed', (store) => store);
 }
 
 test('creation appears immediately, retries do not duplicate history, and reload restores it', async () => {

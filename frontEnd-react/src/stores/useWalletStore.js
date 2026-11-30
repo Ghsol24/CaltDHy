@@ -4,12 +4,9 @@ import { create } from 'zustand';
 import { walletService } from '../services/walletService';
 import { spendingService } from '../services/spendingService';
 import { useTransactionStore } from './useTransactionStore';
-import { calculateWalletBalances } from '../utils/financeMath';
+import { registerSessionStore } from './sessionStores';
+import { calculateWalletBalances, walletBalanceDelta } from '../utils/financeMath';
 import { getLocalDateString } from '../utils/formatters';
-
-const getStoredWallets = () => [];
-
-const saveStoredWallets = () => undefined;
 
 const normalizeWallet = (w) => ({
   id: w._id || w.id,
@@ -24,27 +21,62 @@ const normalizeWallet = (w) => ({
   archived: Boolean(w.archived)
 });
 
+const isBalanceMap = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+// Số dư server tính cho từng ví; ví server chưa kịp tính (vừa tạo) thì là số dư ban đầu.
+const withServerBalances = (list, balances) => list.map((w) => ({
+  ...w, currentBalance: Number.isSafeInteger(balances[w.id]) ? balances[w.id] : w.initialBalance
+}));
+const shiftBalances = (list, delta) => list.map((w) => (delta[w.id]
+  ? { ...w, currentBalance: (Number(w.currentBalance) || 0) + delta[w.id] } : w));
+// Tự cộng từ giao dịch đã tải: chỉ dùng khi server không gửi số dư (bản server cũ, môi trường test).
+const localBalances = (list) => calculateWalletBalances(list, useTransactionStore.getState()?.transactions || []).wallets;
+
+// Mỗi lần hỏi số dư được đánh số; chỉ câu trả lời của lần hỏi mới nhất được ghi vào store.
+let balanceSeq = 0;
+
 export const useWalletStore = create((storeSet, storeGet) => {
 const set = storeSet;
 const get = storeGet;
 return ({
-  wallets: getStoredWallets(),
+  wallets: [],
   archivedWallets: [],
   walletHistory: [],
   selectedWalletId: null,
   isLoading: false,
   loadFailed: false,
   error: null,
+  // true khi số dư lấy từ server (client chỉ tải giao dịch theo khoảng tháng nên không tự cộng được).
+  balancesFromServer: false,
 
   setSelectedWalletId: (id) => set({ selectedWalletId: id }),
 
+  /** Số dư theo sổ giao dịch: hỏi lại server, hoặc tự cộng khi server không gửi số dư. */
   syncWalletBalances: () => {
-    const currentWallets = get().wallets;
-    const currentArchived = get().archivedWallets;
-    const txns = useTransactionStore.getState()?.transactions || [];
-    const { wallets: calculatedActive } = calculateWalletBalances(currentWallets, txns);
-    const { wallets: calculatedArchived } = calculateWalletBalances(currentArchived, txns);
-    set({ wallets: calculatedActive, archivedWallets: calculatedArchived });
+    if (get().balancesFromServer) return get().refreshBalances();
+    set({ wallets: localBalances(get().wallets), archivedWallets: localBalances(get().archivedWallets) });
+    return Promise.resolve(true);
+  },
+
+  /** Cập nhật ngay số dư server đã tính theo giao dịch vừa đổi; syncWalletBalances xác nhận lại sau. */
+  applyBalanceChange: (removed = [], added = []) => {
+    if (!get().balancesFromServer) return;
+    const delta = walletBalanceDelta(removed, added);
+    set((state) => ({ wallets: shiftBalances(state.wallets, delta), archivedWallets: shiftBalances(state.archivedWallets, delta) }));
+  },
+
+  refreshBalances: async () => {
+    const set = scopedSet(sessionEpoch(), storeSet);
+    const seq = ++balanceSeq;
+    try {
+      const res = await walletService.getBalances();
+      if (seq !== balanceSeq || !res?.success || !isBalanceMap(res.data)) return false;
+      set((state) => ({ wallets: withServerBalances(state.wallets, res.data),
+        archivedWallets: withServerBalances(state.archivedWallets, res.data) }));
+      return true;
+    } catch {
+      // Giữ số dư đang hiện (đã cộng phần chênh); lần tải ví sau sẽ đồng bộ lại.
+      return false;
+    }
   },
 
   fetchWallets: async () => {
@@ -55,18 +87,18 @@ return ({
       const res = await walletService.getWallets(true);
       if (res.success && Array.isArray(res.data)) {
         const normalized = res.data.map(normalizeWallet);
-        const activeList = normalized.filter((w) => !w.archived);
-        const archivedList = normalized.filter((w) => w.archived);
-
-        saveStoredWallets(activeList);
-        const txns = useTransactionStore.getState()?.transactions || [];
-        const { wallets: calculatedActive } = calculateWalletBalances(activeList, txns);
-        const { wallets: calculatedArchived } = calculateWalletBalances(archivedList, txns);
+        const fromServer = isBalanceMap(res.balances);
+        const withBalances = (list) => (fromServer ? withServerBalances(list, res.balances) : localBalances(list));
+        const calculatedActive = withBalances(normalized.filter((w) => !w.archived));
+        const calculatedArchived = withBalances(normalized.filter((w) => w.archived));
+        // Bản này mới hơn mọi lần hỏi số dư đang chạy.
+        balanceSeq += 1;
 
         set({
           wallets: calculatedActive,
           archivedWallets: calculatedArchived,
           walletHistory: res.history || [],
+          balancesFromServer: fromServer,
           isLoading: false,
           loadFailed: false
         });
@@ -90,9 +122,10 @@ return ({
           data.isDefault ? { ...w, isDefault: false } : w
         );
         const updated = [...prevWallets, newWallet];
-        saveStoredWallets(updated);
-        const txns = useTransactionStore.getState()?.transactions || [];
-        const { wallets: calculated } = calculateWalletBalances(updated, txns);
+        // Ví mới chưa có giao dịch: số dư hiện tại là số dư ban đầu.
+        const calculated = get().balancesFromServer
+          ? updated.map((w) => (w === newWallet ? { ...w, currentBalance: w.initialBalance } : w))
+          : localBalances(updated);
         const walletHistory = get().walletHistory;
         set({ wallets: calculated, isLoading: false,
           walletHistory: res.activity
@@ -116,15 +149,19 @@ return ({
         throw new Error(getUserErrorMessage(res, 'error.generic'));
       }
       const updatedWallet = normalizeWallet(res.data);
+      const serverMode = get().balancesFromServer;
       const updated = get().wallets.map((w) => {
-        if (w.id === id) return updatedWallet;
+        if (w.id === id) {
+          // Đổi số dư ban đầu thì số dư hiện tại lệch đúng bằng phần đổi đó.
+          return serverMode
+            ? { ...updatedWallet, currentBalance: (Number(w.currentBalance) || 0) + updatedWallet.initialBalance - w.initialBalance }
+            : updatedWallet;
+        }
         if (data.isDefault) return { ...w, isDefault: false };
         return w;
       });
-      saveStoredWallets(updated);
-      const txns = useTransactionStore.getState()?.transactions || [];
-      const { wallets: calculated } = calculateWalletBalances(updated, txns);
-      set({ wallets: calculated, isLoading: false });
+      set({ wallets: serverMode ? updated : localBalances(updated), isLoading: false });
+      if (serverMode) void get().refreshBalances();
       return { success: true, data: updatedWallet };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
@@ -219,3 +256,6 @@ return ({
   }
 });
 });
+
+// Đăng xuất thì đưa về trạng thái ban đầu (sessionStores.js).
+registerSessionStore(useWalletStore);
