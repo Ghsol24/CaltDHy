@@ -42,6 +42,17 @@ const NAV_ICON_SHAPES = {
       <line x1="3" x2="21" y1="10" y2="10" />
     </>
   ),
+  // A notebook with arrows both ways: money lent out and money borrowed in.
+  debts: (
+    <>
+      <path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v18H6.5A2.5 2.5 0 0 1 4 17.5z" />
+      <path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20" />
+      <line x1="8.5" x2="15.5" y1="6.5" y2="6.5" />
+      <polyline points="13.5 4.5 15.5 6.5 13.5 8.5" />
+      <line x1="15.5" x2="8.5" y1="11" y2="11" />
+      <polyline points="10.5 9 8.5 11 10.5 13" />
+    </>
+  ),
   analyticsOverview: (
     <>
       <line x1="18" x2="18" y1="20" y2="10" />

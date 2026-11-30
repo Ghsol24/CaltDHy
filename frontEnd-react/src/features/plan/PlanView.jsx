@@ -1,9 +1,13 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { useSpendingStore } from '../../stores/useSpendingStore';
+import { PageSkeleton } from '../../components/ui/PageSkeleton';
 import { PlanOverviewTab } from './PlanOverviewTab';
 import { WalletsTab } from './WalletsTab';
 import { BudgetsTab } from './BudgetsTab';
 import { RecurringTab } from './RecurringTab';
+
+// Sổ nợ tải riêng khi mở, để các tab Kế hoạch khác không phải tải thêm.
+const DebtsTab = lazy(() => import('./debts/DebtsTab').then((module) => ({ default: module.DebtsTab })));
 
 export function PlanView() {
   const planSubTab = useSpendingStore((s) => s.planSubTab);
@@ -16,6 +20,11 @@ export function PlanView() {
         {planSubTab === 'wallets' && <WalletsTab />}
         {planSubTab === 'budgets' && <BudgetsTab />}
         {planSubTab === 'recurring' && <RecurringTab />}
+        {planSubTab === 'debts' && (
+          <Suspense fallback={<PageSkeleton />}>
+            <DebtsTab />
+          </Suspense>
+        )}
       </div>
     </div>
   );

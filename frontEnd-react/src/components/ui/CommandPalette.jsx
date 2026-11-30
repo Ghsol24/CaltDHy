@@ -25,6 +25,7 @@ const PAGES = [
   ['plan', 'wallets', 'nav.wallets', 'nav.plan', 'wallets'],
   ['plan', 'budgets', 'nav.budgets', 'nav.plan', 'budgets'],
   ['plan', 'recurring', 'nav.recurring', 'nav.plan', 'recurring'],
+  ['plan', 'debts', 'nav.debts', 'nav.plan', 'debts'],
   ['analytics', 'overview', 'nav.analyticsOverview', 'nav.analytics', 'analyticsOverview'],
   ['analytics', 'spending', 'nav.spending', 'nav.analytics', 'spending'],
   ['analytics', 'cash-flow', 'nav.cashFlow', 'nav.analytics', 'cashFlow'],
@@ -98,6 +99,8 @@ export function CommandPalette({ onClose }) {
       run: () => spending.openAddTxnModal({ type: 'income' }) });
     add({ id: 'transfer', group: 'record', icon: glyph('swapHorizontal'), label: t('cmdk.transfer'),
       keywords: [t('cmdk.keywords.transfer')], run: request('plan', 'wallets', 'transfer') });
+    add({ id: 'add-debt', group: 'record', icon: <NavIcon name="debts" size={16} />, label: t('cmdk.addDebt'),
+      keywords: [t('cmdk.keywords.debt')], run: request('plan', 'debts', 'addDebt') });
     const depositKeywords = [t('cmdk.deposit'), t('cmdk.keywords.deposit')];
     if (jars.length === 1) {
       add({ id: 'deposit', group: 'record', icon: glyph('jarGoal'), label: t('cmdk.depositInto', { name: jars[0].name }),

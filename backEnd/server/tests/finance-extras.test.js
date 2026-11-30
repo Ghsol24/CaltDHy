@@ -198,6 +198,32 @@ describe('Tags, split bills, attachments, debts, settings, restore, sessions and
         assert.equal((await request(app).get('/api/debts')).status, 401);
     });
 
+    it('records each debt write once per Idempotency-Key and keeps one spelling per person', async () => {
+        const c = await client();
+        // "Minh  Quân" typed with decomposed accents (NFD) and a double space is stored as NFC with one space.
+        const created = await c.send('post', '/api/debts', { direction: 'lent', person: ' Minh  Quân ', amount: 900000,
+            startDate: '2025-12-05' });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        assert.equal(created.body.data.person, 'Minh Quân');
+        const url = '/api/debts/' + created.body.data.id;
+
+        const key = crypto.randomUUID(), payment = { amount: 300000, date: '2025-12-06', note: 'Đợt 1' };
+        const first = await c.send('post', url + '/payments', payment, key);
+        const retry = await c.send('post', url + '/payments', payment, key);
+        assert.equal(first.status, 201, JSON.stringify(first.body));
+        assert.deepEqual(retry.body, first.body);
+        assert.equal((await c.agent.get('/api/debts')).body.data[0].payments.length, 1);
+        assert.equal((await c.send('post', url + '/payments', { ...payment, amount: 1 }, key)).status, 409);
+
+        const csrf = (await c.agent.get('/api/auth/csrf')).body.csrfToken;
+        const noKey = await c.agent.post(url + '/payments').set('X-CSRF-Token', csrf).send({ amount: 1, date: '2025-12-07' });
+        assert.equal(noKey.status, 400);
+        const early = await c.send('post', url + '/payments', { amount: 1, date: '2025-12-04' });
+        assert.equal(early.status, 400);
+        assert.equal(early.body.message, 'Ngày trả không thể trước ngày bắt đầu khoản nợ.');
+        assert.equal((await c.agent.get('/api/debts')).body.data[0].paid, 300000);
+    });
+
     it('restores an exported backup into another account and leaves data alone on a bad file', async () => {
         const source = await client('Source'), walletId = await wallet(source, 1000000, 'Ví chính');
         await source.send('post', '/api/spending', { type: 'expense', walletId, amount: 120000, category: 'Food', date: '2025-12-20', tags: ['a'], note: 'n' });
