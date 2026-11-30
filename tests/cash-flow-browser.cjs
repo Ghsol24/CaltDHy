@@ -95,6 +95,14 @@ async function check(name, work) {
   async function closePopover() {
     if (await popover.count()) { await page.keyboard.press('Escape'); await expect(popover).toHaveCount(0); }
   }
+  // Đợt 15h: trong lúc trang cuộn và 150ms sau đó (html[data-scrolling]), tấm nội dung tắt
+  // pointer-events. Bấm ngay sau khi tự cuộn thì Playwright thấy nút chưa nhận chuột, tự cuộn lại
+  // để thử tiếp và làm lệch vị trí đang đo. Người dùng thật cũng dừng cuộn rồi mới bấm.
+  async function waitForScrollIdle() {
+    // Sự kiện scroll tới ở khung hình kế tiếp; chờ hai khung để data-scrolling kịp được gắn.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.waitForFunction(() => !('scrolling' in document.documentElement.dataset));
+  }
   async function selectMode(mode, month) {
     await closePopover(); await period.click();
     await popover.locator(`input[type=radio][value="${mode}"]`).locator('..').click();
@@ -347,6 +355,7 @@ async function check(name, work) {
     await display.evaluate(trigger => window.scrollTo({
       top: window.scrollY + trigger.getBoundingClientRect().top - 200, behavior: 'instant',
     }));
+    await waitForScrollIdle();
     await display.click();
     await expect(popover).toBeVisible();
     await expect(popover).not.toHaveAttribute('aria-modal', 'true');
@@ -397,6 +406,7 @@ async function check(name, work) {
     await page.evaluate(() => window.scrollBy({ top: 48, behavior: 'instant' }));
     await expect.poll(async () => (await page.evaluate(() => scrollY)) - afterClose).toBe(48);
     await expect(popover).toHaveCount(0);
+    await waitForScrollIdle();
     await display.click();
     await expect(popover).toBeVisible();
     const reopened = await verifyFit(popover, 'Reopened desktop menu');
@@ -414,6 +424,7 @@ async function check(name, work) {
     await display.evaluate(trigger => window.scrollTo({
       top: window.scrollY + trigger.getBoundingClientRect().top - 140, behavior: 'instant',
     }));
+    await waitForScrollIdle();
     await display.click();
     await expect(popover).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -437,6 +448,7 @@ async function check(name, work) {
     await page.mouse.wheel(0, 120);
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(unlockedScroll);
 
+    await waitForScrollIdle();
     await display.click();
     await expect(popover).toHaveAttribute('aria-modal', 'true');
     await page.setViewportSize({ width: 1440, height: 1000 });
