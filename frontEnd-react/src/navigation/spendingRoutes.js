@@ -1,4 +1,4 @@
-const PLAN_TABS = new Set(['overview', 'wallets', 'budgets', 'recurring']);
+const PLAN_TABS = new Set(['overview', 'wallets', 'budgets', 'recurring', 'debts']);
 const ANALYTICS_TABS = new Set(['overview', 'spending', 'cash-flow', 'reports', 'transactions']);
 // Legacy sub-paths under /spending/jars/* stay valid bookmarks and redirect cleanly to /spending/jars.
 const LEGACY_JARS_PATHS = new Set(['goals', 'list', 'history']);
@@ -10,6 +10,7 @@ const ROUTE_META = {
   'plan:wallets': { groupKey: 'nav.plan', titleKey: 'nav.wallets', focus: '.wallets-v2-heading' },
   'plan:budgets': { groupKey: 'nav.plan', titleKey: 'nav.budgets', focus: '.budgets-view-title' },
   'plan:recurring': { groupKey: 'nav.plan', titleKey: 'nav.recurring', focus: '.recurring-route-heading' },
+  'plan:debts': { groupKey: 'nav.plan', titleKey: 'nav.debts', focus: '.debts-route-heading' },
   'analytics:overview': { groupKey: 'nav.analytics', titleKey: 'nav.analyticsOverview', focus: '#analytics-overview' },
   'analytics:spending': { groupKey: 'nav.analytics', titleKey: 'nav.spending', focus: '#analytics-spending' },
   'analytics:cash-flow': { groupKey: 'nav.analytics', titleKey: 'nav.cashFlow', focus: '#analytics-cashflow' },

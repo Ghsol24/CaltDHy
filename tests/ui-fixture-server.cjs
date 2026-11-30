@@ -87,15 +87,87 @@ function buildFixtures({ now = new Date(), empty = false } = {}) {
     id: '64b7f0c2a1d3e4f5a6b7c8d9', name: 'Trần Gia Huy', email: 'fixture@example.com', avatar: '', emailVerified: true,
     preferences: { analyticsExcludeRecurring: false, cashFlow: { lastUsed: null, pinnedDefault: null }, sidebarPinnedGroups: ['group_plan', 'group_analytics'] }
   };
+  // Sổ nợ: ngày tính lùi / tiến từ "hôm nay" để tình trạng hạn (quá hạn, sắp hạn) luôn đúng.
+  // Có một người vừa cho vay vừa đi vay (Minh Quân), một người có hai khoản cùng chiều (Gia Bảo)
+  // và một người đã xong (Khánh Linh).
+  const dayAt = (offset) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  };
+  let paySeq = 0;
+  const pay = (amount, offset, note = '') => ({ id: `p-${++paySeq}`, amount, date: dayAt(offset), note });
+  const debt = (id, direction, person, amount, start, due, note, payments = []) => ({
+    id, direction, person, amount, startDate: dayAt(start), dueDate: due === null ? null : dayAt(due), note, payments,
+    createdAt: `${dayAt(start)}T08:00:00.000Z`
+  });
+  const debts = [
+    debt('d1', 'lent', 'Minh Quân', 5000000, -46, -2, 'Vé máy bay Đà Nẵng',
+      [pay(1500000, -29, 'Tiền mặt đợt 1'), pay(1500000, -12, 'Chuyển khoản Vietcombank')]),
+    debt('d7', 'borrowed', 'Minh Quân', 800000, -20, null, 'Quân ứng tiền ăn nhóm'),
+    debt('d2', 'lent', 'Gia Bảo', 10000000, -81, 20, 'Xoay vốn nhập hàng', [pay(5000000, -36, 'Trả một nửa đợt 1')]),
+    debt('d8', 'lent', 'Gia Bảo', 1200000, -10, 40, 'Tiền điện thoại'),
+    debt('d3', 'borrowed', 'Thu Hà', 3000000, -29, 3, 'Đặt cọc homestay', [pay(1000000, -15, 'Chuyển khoản đợt 1')]),
+    debt('d4', 'borrowed', 'Anh Tuấn', 2200000, -20, 15, 'Sửa xe máy'),
+    debt('d5', 'lent', 'Hoàng Nam', 500000, -8, null, 'Ứng tiền ăn trưa nhóm'),
+    debt('d6', 'lent', 'Khánh Linh', 2000000, -117, -61, 'Học phí tiếng Anh', [pay(2000000, -66, 'Tất toán qua Techcombank')])
+  ];
   // `empty`: tài khoản vừa đăng ký — chỉ có ví "Tiền mặt" 0 đ server tự tạo, chưa có gì khác
   // (dùng để xem thẻ "Bắt đầu trong 3 bước" ở Trang chủ).
   if (empty) {
     return {
       wallets: [{ _id: 'w-cash', name: 'Tiền mặt', type: 'cash', initialBalance: 0, isDefault: true }],
-      transactions: [], jars: [], installments: [], budgets: {}, user
+      transactions: [], jars: [], installments: [], budgets: {}, debts: [], user
     };
   }
-  return { wallets, transactions, jars, installments, budgets, user };
+  return { wallets, transactions, jars, installments, budgets, debts, user };
+}
+
+// Như toJSON của model Debt: thêm đã trả / còn lại / đã xong.
+function fixtureDebt(debt) {
+  const paid = debt.payments.reduce((sum, payment) => sum + payment.amount, 0);
+  const remaining = Math.max(0, debt.amount - paid);
+  return { ...debt, paid, remaining, settled: remaining === 0 };
+}
+
+// Sổ nợ trong bộ nhớ: đủ để thử thêm / sửa / xoá khoản và lần trả trên trình duyệt.
+function handleDebts(req, res, db, p, body) {
+  const send = (status, data, message) => json(res, status, { success: status < 400, ...(message ? { message } : {}), ...(data ? { data } : {}) });
+  let input = {};
+  try { input = body ? JSON.parse(body) : {}; } catch { return send(400, null, 'Thông tin khoản nợ không hợp lệ.'); }
+  if (p === '/api/debts') {
+    if (req.method === 'GET') return send(200, db.debts.map(fixtureDebt));
+    if (req.method === 'POST') {
+      const created = {
+        id: `d-${Date.now()}`, direction: input.direction === 'borrowed' ? 'borrowed' : 'lent',
+        person: String(input.person || '').normalize('NFC').replace(/\s+/g, ' ').trim(), amount: Number(input.amount),
+        startDate: input.startDate, dueDate: input.dueDate || null, note: input.note || '', payments: [],
+        createdAt: new Date().toISOString()
+      };
+      db.debts.unshift(created);
+      return send(201, fixtureDebt(created), 'Đã thêm khoản nợ.');
+    }
+  }
+  const [, id, sub, paymentId] = p.match(/^\/api\/debts\/([^/]+)(?:\/(payments)(?:\/([^/]+))?)?$/) || [];
+  const found = db.debts.find((item) => item.id === id);
+  if (!found) return send(404, null, 'Không tìm thấy khoản nợ.');
+  if (!sub && req.method === 'PUT') {
+    for (const key of ['person', 'amount', 'startDate', 'dueDate', 'note']) if (input[key] !== undefined) found[key] = input[key];
+    return send(200, fixtureDebt(found), 'Đã cập nhật khoản nợ.');
+  }
+  if (!sub && req.method === 'DELETE') {
+    db.debts = db.debts.filter((item) => item !== found);
+    return send(200, null, 'Đã xóa khoản nợ.');
+  }
+  if (sub && !paymentId && req.method === 'POST') {
+    if (Number(input.amount) > fixtureDebt(found).remaining) return send(400, null, 'Số tiền trả vượt quá số còn nợ.');
+    found.payments.push({ id: `p-${Date.now()}`, amount: Number(input.amount), date: input.date, note: input.note || '' });
+    return send(201, fixtureDebt(found), 'Đã ghi lần trả.');
+  }
+  if (sub && paymentId && req.method === 'DELETE') {
+    found.payments = found.payments.filter((payment) => payment.id !== paymentId);
+    return send(200, fixtureDebt(found), 'Đã xóa lần trả.');
+  }
+  return send(404, null, 'Không tìm thấy khoản nợ.');
 }
 
 function json(res, status, body) {
@@ -163,6 +235,7 @@ function handleApi(req, res, db, body = '') {
   if (p === '/api/spending/budget') return ok(db.budgets);
   if (p === '/api/spending/categories') return ok([]);
   if (p === '/api/spending/expected-days') return ok([]);
+  if (p === '/api/debts' || p.startsWith('/api/debts/')) return handleDebts(req, res, db, p, body);
   if (p === '/api/health') return json(res, 200, { ok: true });
   return ok(null);
 }

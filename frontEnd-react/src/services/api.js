@@ -94,7 +94,7 @@ export async function apiFetch(endpoint, options = {}) {
   const epoch = sessionEpoch();
   const method = (options.method || 'GET').toUpperCase();
   const write = !['GET', 'HEAD'].includes(method);
-  const finance = /^\/api\/(wallets|jars|spending)(?:\/|\?|$)/.test(endpoint);
+  const finance = /^\/api\/(wallets|jars|spending|debts)(?:\/|\?|$)/.test(endpoint);
   const intent = epoch + ':' + method + ':' + endpoint + ':' + (options.body || '');
   let entry = pendingWrites.get(intent);
   if (write && finance && entry?.promise) return entry.promise;
