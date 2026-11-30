@@ -4,6 +4,12 @@ import { useSpendingStore } from '../../stores/useSpendingStore';
 import { buildSpendingPath, getSpendingRouteMeta, parseSpendingPath } from '../../navigation/spendingRoutes';
 import { useTranslation } from '../../i18n/useTranslation';
 
+const canonicalPathOf = (route) => buildSpendingPath({
+  activeView: route.view,
+  planSubTab: route.view === 'plan' ? route.subTab : 'overview',
+  analyticsSubTab: route.view === 'analytics' ? route.subTab : 'overview',
+});
+
 function focusRouteContent(route) {
   const { focus } = getSpendingRouteMeta(route);
   const startedAt = performance.now();
@@ -42,11 +48,7 @@ export function SpendingRouteSync() {
 
   useEffect(() => {
     if (!route) return undefined;
-    const canonicalPath = buildSpendingPath({
-      activeView: route.view,
-      planSubTab: route.view === 'plan' ? route.subTab : 'overview',
-      analyticsSubTab: route.view === 'analytics' ? route.subTab : 'overview',
-    });
+    const canonicalPath = canonicalPathOf(route);
     if (canonicalPath !== location.pathname) {
       const nextSearch = route.openDrawer === 'history'
         ? '?drawer=history'
@@ -60,14 +62,21 @@ export function SpendingRouteSync() {
     document.title = meta.groupKey
       ? `${t(meta.groupKey)} · ${t(meta.titleKey)} – CaltDHy`
       : `${t(meta.titleKey)} – CaltDHy`;
-    const stopFocus = focusRouteContent(route);
     const timerId = window.setTimeout(() => { applyingLocation.current = false; }, 0);
     return () => {
-      stopFocus();
       window.clearTimeout(timerId);
       applyingLocation.current = false;
     };
   }, [location.pathname, location.search, navigate, route?.view, route?.subTab, route?.openDrawer, syncFromRoute, t, lang]);
+
+  // Mỗi màn (pathname) bắt đầu ở đầu trang, focus ở tiêu đề. Chỉ đổi query string — mở/đóng ngăn
+  // Lịch sử hũ (?drawer=history), xóa bộ lọc Lịch sử giao dịch — thì giữ nguyên vị trí cuộn và
+  // focus: trước đây cũng bị kéo về đầu trang, và focus rời nút vừa đóng ngăn.
+  useEffect(() => {
+    const current = parseSpendingPath(location.pathname);
+    if (!current || canonicalPathOf(current) !== location.pathname) return undefined;
+    return focusRouteContent(current);
+  }, [location.pathname]);
 
   useEffect(() => {
     if (applyingLocation.current || routeRevision === 0) return;
