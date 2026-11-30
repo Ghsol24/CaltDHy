@@ -37,7 +37,10 @@ function blendCssColor(color, background) {
 
 (async () => {
   Object.assign(process.env, { NODE_ENV: 'test', JWT_SECRET: crypto.randomBytes(32).toString('hex'),
-    JWT_EXPIRES_IN: '1h', HOST: '127.0.0.1', AUTH_RATE_LIMIT_MAX: '1000', API_RATE_LIMIT_MAX: '100000' });
+    JWT_EXPIRES_IN: '1h', HOST: '127.0.0.1', AUTH_RATE_LIMIT_MAX: '1000', API_RATE_LIMIT_MAX: '100000',
+    // Tỷ giá cố định: test không gọi nguồn tỷ giá thật trên mạng, nên nút USD không còn lúc khóa
+    // (đang tải) lúc mở (đã tải) tùy tốc độ mạng của máy chạy test.
+    FX_VND_PER_USD: '25000', FX_SOURCE: 'Tỷ giá kiểm thử', FX_AS_OF: new Date().toISOString().slice(0, 10) });
   for (const key of ['MONGODB_URI', 'CLIENT_URL', 'CORS_WHITELIST', 'GMAIL_USER', 'GMAIL_PASS', 'COOKIE_SECURE']) delete process.env[key];
   let app;
   server = http.createServer((req, res) => app(req, res));
@@ -553,7 +556,10 @@ function blendCssColor(color, background) {
     const currencyGroup = settingsDialog.getByRole('group', { name: 'Đơn vị tiền hiển thị' });
     await expect(languageGroup.getByRole('button')).toHaveCount(3);
     await expect(currencyGroup.getByRole('button', { name: 'VND' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(currencyGroup.getByRole('button', { name: 'USD' })).toBeDisabled();
+    // Đợt 16c: máy chủ có tỷ giá thì USD bật, kèm dòng tỷ giá và nguồn.
+    await expect(currencyGroup.getByRole('button', { name: 'USD' })).toBeEnabled();
+    await expect(settingsDialog.locator('.settings-info-note')).toContainText('1 USD = 25.000 VND');
+    await expect(settingsDialog.locator('.settings-info-note')).toContainText('Nguồn: Tỷ giá kiểm thử');
     for (const [buttonName, locale, groupTitle] of [
       ['English', 'en', 'Appearance and language'],
       ['简体中文', 'zh-CN', '界面与语言'],
@@ -1497,7 +1503,7 @@ function blendCssColor(color, background) {
     await mobileSettingsDialog.getByRole('button', { name: 'Ngôn ngữ & khu vực', exact: true }).click();
     const mobileCurrencyGroup = mobileSettingsDialog.getByRole('group', { name: 'Đơn vị tiền hiển thị' });
     await expect(mobileCurrencyGroup.getByRole('button', { name: 'VND' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(mobileCurrencyGroup.getByRole('button', { name: 'USD' })).toBeDisabled();
+    await expect(mobileCurrencyGroup.getByRole('button', { name: 'USD' })).toBeEnabled();
     await expect(mobileSettingsDialog.getByRole('button', { name: 'CNY' })).toHaveCount(0);
     await mobileSettingsDialog.getByRole('button', { name: 'Quay lại cài đặt' }).click();
     await expect(mobileSettingsDialog).toHaveAccessibleName('Cài đặt');

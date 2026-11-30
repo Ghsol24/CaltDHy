@@ -73,6 +73,32 @@ async function checkPopover(page, { trigger, popover, name }) {
   await expect(page.locator(popover)).toHaveCount(0);
 }
 
+// Đợt 13d/14a: trên máy tính, lịch của form Giao dịch không còn là popover nổi mà xổ ngay dưới
+// dòng Ngày (đẩy Ghi chú xuống) rồi tự cuộn cho thấy đủ. Form vẫn không được lệch ngang, và lịch
+// phải nằm trọn trong vùng nhìn thấy, không bị chân hộp thoại che.
+async function checkInlineCalendar(page, name) {
+  const before = await formGeometry(page);
+  await page.locator('[role="dialog"] .calt-date-input').click();
+  const calendar = page.locator('#txn-date-input-calendar');
+  await expect(calendar).toBeVisible();
+  await expect(page.locator('.calt-date-popover')).toHaveCount(0);
+  const after = await formGeometry(page);
+  assert.equal(after.scrollLeft, 0, `${name}: dialog body did not scroll sideways`);
+  assert.ok(after.overflowX <= 0, `${name}: nothing overflows the dialog body (${after.overflowX}px)`);
+  assert.deepEqual(after.labels, before.labels, `${name}: labels kept their position`);
+  await expect.poll(() => page.evaluate(() => {
+    const sel = '#txn-date-input-calendar';
+    const r = document.querySelector(sel).getBoundingClientRect();
+    const inset = 14;
+    const points = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + inset, r.top + inset],
+      [r.right - inset, r.top + inset], [r.left + inset, r.bottom - inset], [r.right - inset, r.bottom - inset]];
+    return r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight &&
+      points.every(([x, y]) => document.elementFromPoint(x, y)?.closest(sel));
+  }), { message: `${name}: calendar is scrolled fully into view and nothing covers it` }).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(calendar).toHaveCount(0);
+}
+
 const checks = [];
 const check = (name, run) => checks.push({ name, run });
 
@@ -85,11 +111,11 @@ for (const viewport of VIEWPORTS) {
     await page.locator('.topbar button', { hasText: 'Thêm giao dịch' }).click();
     const dialog = page.getByRole('dialog', { name: 'Thêm giao dịch mới' });
     await expect(dialog).toBeVisible();
-    await checkPopover(page, { trigger: '[role="dialog"] .calt-date-input', popover: '.calt-date-popover', name: 'expense calendar' });
+    await checkInlineCalendar(page, 'expense calendar');
     await checkPopover(page, { trigger: '[role="dialog"] .custom-wallet-trigger', popover: '.custom-wallet-menu', name: 'expense wallet list' });
     await dialog.locator('.txn-type-btn--income').click();
     await expect(page.getByRole('dialog', { name: 'Thêm thu nhập mới' })).toBeVisible();
-    await checkPopover(page, { trigger: '[role="dialog"] .calt-date-input', popover: '.calt-date-popover', name: 'income calendar' });
+    await checkInlineCalendar(page, 'income calendar');
     // Picking still works from the fixed list.
     await page.locator('[role="dialog"] .custom-wallet-trigger').click();
     await page.locator('.custom-wallet-item', { hasText: 'MBbank' }).click();
