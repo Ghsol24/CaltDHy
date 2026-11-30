@@ -1016,6 +1016,11 @@ export const apiMessages = {
     "The repayment is more than the amount still owed.",
     "还款金额超过剩余欠款。"
   ],
+  "Ngày trả không thể trước ngày bắt đầu khoản nợ.": [
+    "Ngày trả không thể trước ngày bắt đầu khoản nợ.",
+    "The repayment date cannot be before the debt's start date.",
+    "还款日期不能早于借贷开始日期。"
+  ],
   "Đã ghi lần trả.": [
     "Đã ghi lần trả.",
     "Repayment recorded.",
