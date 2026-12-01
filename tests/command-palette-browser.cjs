@@ -47,7 +47,7 @@ check('Ctrl/Cmd+K opens a combobox over grouped commands; arrows, Enter and Esc 
   await expect(input).toHaveAttribute('aria-expanded', 'true');
   const listbox = page.getByRole('listbox');
   for (const group of ['Ghi chép', 'Đi tới', 'Khác']) await expect(listbox.getByRole('group', { name: group })).toBeVisible();
-  await expect(listbox.getByRole('group', { name: 'Đi tới' }).getByRole('option')).toHaveCount(12);
+  await expect(listbox.getByRole('group', { name: 'Đi tới' }).getByRole('option')).toHaveCount(13);
   // The first row is active and named by aria-activedescendant; arrows move and wrap.
   const first = await activeOption(page).getAttribute('id');
   assert.equal(await input.getAttribute('aria-activedescendant'), first);

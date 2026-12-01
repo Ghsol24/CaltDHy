@@ -56,7 +56,6 @@ export function CommandPalette({ onClose }) {
   const planSubTab = useSpendingStore((s) => s.planSubTab);
   const analyticsSubTab = useSpendingStore((s) => s.analyticsSubTab);
   const selectedMonth = useSpendingStore((s) => s.selectedMonth);
-  const storeCategories = useTransactionStore((s) => s.categories);
   const transactions = useTransactionStore((s) => s.transactions);
   const jars = useJarStore((s) => s.jars);
   const theme = useThemeStore((s) => s.theme);
@@ -64,10 +63,10 @@ export function CommandPalette({ onClose }) {
   useFocusTrap(panelRef, true, { onEscape: onClose, initialFocusRef: inputRef });
   useBodyScrollLock(true);
 
-  const categoryNames = useMemo(() => [...new Set([
-    ...(storeCategories || []).map((category) => category.name),
-    ...(transactions || []).map((txn) => txn.category),
-  ].filter(Boolean))], [storeCategories, transactions]);
+  // Chỉ danh mục đã có giao dịch: danh mục mặc định chưa dùng (vd. "Other Income" khớp "cơm")
+  // sẽ chen lên trên ô tìm theo chữ mà không dẫn tới giao dịch nào.
+  const categoryNames = useMemo(() => [...new Set((transactions || []).map((txn) => txn.category).filter(Boolean))],
+    [transactions]);
 
   const groups = useMemo(() => {
     const spending = useSpendingStore.getState();

@@ -100,9 +100,3 @@ export function deferred() {
 
 export const ok = (data, extra = {}) => ({ success: true, data, ...extra });
 export const fail = (status, message) => ({ status, body: { success: false, message } });
-
-/** The three numbers the Home screen shows. */
-export const metrics = () => {
-  const { totalBalance, monthlyIncome, monthlyExpense } = useSpendingStore.getState();
-  return { balance: totalBalance, income: monthlyIncome, expense: monthlyExpense };
-};

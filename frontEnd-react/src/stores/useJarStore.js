@@ -5,13 +5,6 @@ import { jarsService } from '../services/jarsService';
 import { useTransactionStore } from './useTransactionStore';
 import { useWalletStore } from './useWalletStore';
 import { registerSessionStore } from './sessionStores';
-const getStoredJars = () => [];
-
-const saveStoredJars = () => undefined;
-
-const getStoredInstallments = () => [];
-
-const saveStoredInstallments = () => undefined;
 
 const normalizeJar = (j) => ({
   id: j._id || j.id,
@@ -60,8 +53,8 @@ const normalizeInstallment = (i) => ({
 
 export const useJarStore = create((storeSet, storeGet) => {
 return ({
-  jars: getStoredJars(),
-  installments: getStoredInstallments(),
+  jars: [],
+  installments: [],
   isLoading: false,
   hasLoaded: false,
   loadFailed: false,
@@ -78,9 +71,6 @@ return ({
       ]);
       const jarsData = (jarsResponse.data || []).map(normalizeJar);
       const instData = (installmentsResponse.data || []).map(normalizeInstallment);
-
-      saveStoredJars(jarsData);
-      saveStoredInstallments(instData);
 
       set({
         jars: jarsData,
@@ -100,7 +90,6 @@ return ({
       const response = await jarsService.createJar(data);
       const newJar = normalizeJar(response.data);
       const updated = [newJar, ...get().jars];
-      saveStoredJars(updated);
       set({ jars: updated });
       return { success: true, data: newJar };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
@@ -114,7 +103,6 @@ return ({
       const response = await jarsService.updateJar(id, data);
       const updatedJar = normalizeJar(response.data);
       const updated = get().jars.map((jar) => (jar.id === id ? updatedJar : jar));
-      saveStoredJars(updated);
       set({ jars: updated });
       return { success: true, data: updatedJar };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
@@ -130,7 +118,6 @@ return ({
         : await jarsService.withdraw(id, amount, reason, walletId);
       const updatedJar = normalizeJar(response.data);
       const updated = get().jars.map((jar) => (jar.id === id ? updatedJar : jar));
-      saveStoredJars(updated);
       set({ jars: updated });
       // Tự động đồng bộ giao dịch và số dư ví sau khi nạp/rút hũ
       useTransactionStore.getState()?.fetchTransactions?.();
@@ -146,7 +133,6 @@ return ({
     try {
       await jarsService.deleteJar(id);
       const updated = get().jars.filter((jar) => jar.id !== id);
-      saveStoredJars(updated);
       set({ jars: updated });
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
@@ -159,7 +145,6 @@ return ({
       const response = await jarsService.createInstallment(data);
       const newInst = normalizeInstallment(response.data);
       const updated = [...get().installments, newInst];
-      saveStoredInstallments(updated);
       set({ installments: updated });
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
@@ -172,7 +157,6 @@ return ({
       const response = await jarsService.updateInstallment(id, data);
       const updatedInst = normalizeInstallment(response.data);
       const updated = get().installments.map((item) => (item.id === id ? updatedInst : item));
-      saveStoredInstallments(updated);
       set({ installments: updated });
 
       // Đồng bộ lại transactions và budgets nếu category hoặc name có thay đổi
@@ -193,7 +177,6 @@ return ({
       const response = await jarsService.payInstallment(id, get().installments.find(item => item.id === id)?.nextDueDate);
       const updatedInst = normalizeInstallment(response.data);
       const updated = get().installments.map((item) => (item.id === id ? updatedInst : item));
-      saveStoredInstallments(updated);
       set({ installments: updated });
       // Tự động đồng bộ giao dịch chi tiêu mới và số dư ví sau khi thanh toán định kỳ
       useTransactionStore.getState()?.fetchTransactions?.();
@@ -209,7 +192,6 @@ return ({
       const response = await jarsService.toggleInstallment(id);
       const updatedInst = normalizeInstallment(response.data);
       const updated = get().installments.map((item) => (item.id === id ? updatedInst : item));
-      saveStoredInstallments(updated);
       set({ installments: updated });
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
@@ -221,7 +203,6 @@ return ({
     try {
       await jarsService.deleteInstallment(id);
       const updated = get().installments.filter((item) => item.id !== id);
-      saveStoredInstallments(updated);
       set({ installments: updated });
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   }

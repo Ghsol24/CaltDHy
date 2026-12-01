@@ -20,8 +20,7 @@ const snapshotSchema = new mongoose.Schema({
     period: { type: String, default: null },
     // Tags are stored joined ("a, b") so a snapshot stays a flat list of comparable values.
     tags: { type: String, default: '' },
-    note: { type: String, default: '' },
-    splitGroupId: { type: String, default: null }
+    note: { type: String, default: '' }
 }, { _id: false });
 
 const transactionRevisionSchema = new mongoose.Schema({

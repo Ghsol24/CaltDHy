@@ -22,10 +22,6 @@ export const useSpendingStore = create((set) => ({
   // Tháng người dùng vừa chọn nhưng đang chờ tải giao dịch; màn hình vẫn giữ tháng cũ tới khi đủ.
   pendingMonth: null,
 
-  totalBalance: 0,
-  monthlyIncome: 0,
-  monthlyExpense: 0,
-
   isAddTxnOpen: false,
   addTxnInitialState: null,
   isSettingsOpen: false,
@@ -92,13 +88,6 @@ export const useSpendingStore = create((set) => ({
       set(ok ? { selectedMonth: month, pendingMonth: null } : { pendingMonth: null });
     });
   },
-
-  setMetrics: ({ balance, income, expense }) =>
-    set((state) => ({
-      totalBalance: balance !== undefined ? balance : state.totalBalance,
-      monthlyIncome: income !== undefined ? income : state.monthlyIncome,
-      monthlyExpense: expense !== undefined ? expense : state.monthlyExpense
-    })),
 
   openAddTxnModal: (initialState = null) =>
     set({ isAddTxnOpen: true, addTxnInitialState: initialState }),

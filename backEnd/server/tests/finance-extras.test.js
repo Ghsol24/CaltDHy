@@ -12,7 +12,8 @@ process.env.API_RATE_LIMIT_MAX = '100000';
 for (const name of ['MONGODB_URI', 'GMAIL_USER', 'GMAIL_PASS', 'CORS_WHITELIST', 'CLIENT_URL']) delete process.env[name];
 const app = require('../server');
 const Transaction = require('../models/Transaction');
-const TransactionAttachment = require('../models/TransactionAttachment');
+const TransactionRevision = require('../models/TransactionRevision');
+const FinanceSetting = require('../models/FinanceSetting');
 const User = require('../models/User');
 const totp = require('../utils/totp');
 const { getAllWalletBalances } = require('../utils/walletBalance');
@@ -45,11 +46,7 @@ async function wallet(c, initialBalance = 1000000, name = 'Extras wallet') {
     assert.equal(response.status, 201, JSON.stringify(response.body));
     return response.body.data.id;
 }
-const PNG = 'data:image/png;base64,' + Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(32, 1)
-]).toString('base64');
-
-describe('Tags, split bills, attachments, debts, settings, restore, sessions and 2FA', { concurrency: false }, () => {
+describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency: false }, () => {
     let db;
     before(async () => {
         db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
@@ -86,67 +83,9 @@ describe('Tags, split bills, attachments, debts, settings, restore, sessions and
         }
     });
 
-    it('splits one bill into sibling transactions atomically and exactly once', async () => {
-        const c = await client(), walletId = await wallet(c, 500000);
-        const body = { type: 'expense', walletId, date: '2025-12-28', desc: 'Siêu thị', tags: ['tuần'],
-            parts: [{ category: 'Food', amount: 200000 }, { category: 'Home', amount: 100000 }] };
-        const key = crypto.randomUUID();
-        const created = await c.send('post', '/api/spending/split', body, key);
-        assert.equal(created.status, 201, JSON.stringify(created.body));
-        assert.deepEqual((await c.send('post', '/api/spending/split', body, key)).body, created.body);
-        const [first, second] = created.body.data;
-        assert.equal(first.splitGroupId, second.splitGroupId);
-        assert.match(first.splitGroupId, /^[a-f0-9]{24}$/);
-        assert.deepEqual(created.body.data.map(item => [item.category, item.amount, item.desc, item.tags[0]]),
-            [['Food', 200000, 'Siêu thị', 'tuần'], ['Home', 100000, 'Siêu thị', 'tuần']]);
-        assert.equal(await Transaction.countDocuments({ userId: c.userId }), 2);
-        assert.equal((await getAllWalletBalances(c.userId))[walletId], 200000);
-
-        // Overspending the wallet rejects the whole bill, not just the part that tips it over.
-        const tooMuch = await c.send('post', '/api/spending/split', { ...body,
-            parts: [{ category: 'Food', amount: 150000 }, { category: 'Home', amount: 150000 }] });
-        assert.ok(tooMuch.status >= 400, String(tooMuch.status));
-        assert.equal(await Transaction.countDocuments({ userId: c.userId }), 2);
-        for (const parts of [[{ category: 'Food', amount: 1 }], [{ category: 'Food', amount: 1 }, { category: '', amount: 1 }],
-            [{ category: 'Food', amount: 1.5 }, { category: 'Home', amount: 1 }], 'x']) {
-            assert.equal((await c.send('post', '/api/spending/split', { ...body, parts })).status, 400);
-        }
-        const other = await client('Other');
-        assert.ok((await other.send('post', '/api/spending/split', body)).status >= 400);
-        assert.equal(await Transaction.countDocuments({ userId: other.userId }), 0);
-    });
-
-    it('keeps receipt images private, typed, capped and removed with reset', async () => {
+    it('saves filters per account', async () => {
         const c = await client(), other = await client('Other'), walletId = await wallet(c);
-        const txn = (await c.send('post', '/api/spending', { type: 'expense', walletId, amount: 1000, category: 'Food', date: '2025-12-28' })).body.data;
-        const url = '/api/spending/' + txn.id + '/attachments';
-        for (const dataUrl of [undefined, 'data:image/gif;base64,AAAA', 'data:image/jpeg;base64,' + PNG.split(',')[1],
-            'data:image/png;base64,' + Buffer.alloc(601 * 1024, 1).toString('base64')]) {
-            assert.equal((await c.send('post', url, { dataUrl })).status, 400);
-        }
-        const saved = await c.send('post', url, { dataUrl: PNG });
-        assert.equal(saved.status, 201, JSON.stringify(saved.body));
-        assert.equal(saved.body.data.mime, 'image/png');
-        assert.equal(saved.body.data.dataUrl, undefined);
-        const list = await c.agent.get(url);
-        assert.deepEqual(list.body.data.map(item => item.id), [saved.body.data.id]);
-        assert.equal((await c.agent.get(url + '/' + saved.body.data.id)).body.data.dataUrl, PNG);
-        assert.equal((await other.agent.get(url)).status, 404);
-        assert.equal((await other.agent.get(url + '/' + saved.body.data.id)).status, 404);
-        assert.equal((await other.send('post', url, { dataUrl: PNG })).status, 404);
-        assert.equal((await other.send('delete', url + '/' + saved.body.data.id)).status, 404);
-        assert.equal((await c.send('post', url, { dataUrl: PNG })).status, 201);
-        assert.equal((await c.send('post', url, { dataUrl: PNG })).status, 201);
-        assert.equal((await c.send('post', url, { dataUrl: PNG })).status, 400);
-        assert.equal((await c.send('delete', url + '/' + saved.body.data.id)).status, 200);
-        assert.equal(await TransactionAttachment.countDocuments({ userId: c.userId }), 2);
-        assert.equal((await request(app).get(url)).status, 401);
-    });
-
-    it('saves filters and advanced budget options per account', async () => {
-        const c = await client(), other = await client('Other'), walletId = await wallet(c);
-        assert.deepEqual((await c.agent.get('/api/spending/settings')).body.data,
-            { savedFilters: [], budget: { totalLimit: 0, weeklyLimit: 0, rollover: false } });
+        assert.deepEqual((await c.agent.get('/api/spending/settings')).body.data, { savedFilters: [] });
         const saved = await c.send('put', '/api/spending/saved-filters', { filters: [
             { name: ' Ăn ngoài ', criteria: { query: 'phở', type: 'expense', walletId, minAmount: 20000, tag: 'công tác', datePreset: 'thisMonth' } }] });
         assert.equal(saved.status, 200, JSON.stringify(saved.body));
@@ -158,12 +97,7 @@ describe('Tags, split bills, attachments, debts, settings, restore, sessions and
             [{ name: 'a', criteria: { type: 'bogus' } }], [{ name: 'a', criteria: { minAmount: -1 } }], [{ name: 'a' }]]) {
             assert.equal((await c.send('put', '/api/spending/saved-filters', { filters })).status, 400);
         }
-        const budget = await c.send('put', '/api/spending/budget-settings', { totalLimit: 9000000, weeklyLimit: 2000000, rollover: true });
-        assert.deepEqual(budget.body.data.budget, { totalLimit: 9000000, weeklyLimit: 2000000, rollover: true });
-        assert.equal(budget.body.data.savedFilters.length, 1);
-        for (const bad of [{ totalLimit: -1 }, { weeklyLimit: 1.5 }, { rollover: 'yes' }, { totalLimit: 1e12 }]) {
-            assert.equal((await c.send('put', '/api/spending/budget-settings', bad)).status, 400);
-        }
+        assert.equal((await c.agent.get('/api/spending/settings')).body.data.savedFilters.length, 1);
         assert.deepEqual((await other.agent.get('/api/spending/settings')).body.data.savedFilters, []);
     });
 
@@ -227,13 +161,13 @@ describe('Tags, split bills, attachments, debts, settings, restore, sessions and
     it('restores an exported backup into another account and leaves data alone on a bad file', async () => {
         const source = await client('Source'), walletId = await wallet(source, 1000000, 'Ví chính');
         await source.send('post', '/api/spending', { type: 'expense', walletId, amount: 120000, category: 'Food', date: '2025-12-20', tags: ['a'], note: 'n' });
-        await source.send('post', '/api/spending/split', { walletId, date: '2025-12-21', desc: 'Bill',
-            parts: [{ category: 'Food', amount: 10000 }, { category: 'Home', amount: 20000 }] });
+        await source.send('post', '/api/spending', { type: 'expense', walletId, amount: 10000, category: 'Food', date: '2025-12-21' });
+        await source.send('post', '/api/spending', { type: 'expense', walletId, amount: 20000, category: 'Home', date: '2025-12-21' });
         await source.send('post', '/api/debts', { direction: 'borrowed', person: 'Bình', amount: 70000, startDate: '2025-12-01' });
         await source.send('put', '/api/spending/saved-filters', { filters: [{ name: 'Ví', criteria: { walletId } }] });
-        await source.send('put', '/api/spending/budget-settings', { totalLimit: 5000000, rollover: true });
         const backup = (await source.agent.get('/api/spending/export')).body.data;
         assert.equal(backup.transactions.length, 3);
+        assert.equal(backup.budgetSettings, undefined);
 
         const target = await client('Target'), oldWallet = await wallet(target, 42, 'Ví cũ');
         const url = '/api/spending/restore-backup';
@@ -256,17 +190,43 @@ describe('Tags, split bills, attachments, debts, settings, restore, sessions and
         const rows = (await target.agent.get('/api/spending')).body.data;
         assert.equal(rows.length, 3);
         assert.ok(rows.every(row => row.walletId === wallets[0].id));
-        const groups = rows.filter(row => row.splitGroupId).map(row => row.splitGroupId);
-        assert.equal(groups.length, 2);
-        assert.equal(groups[0], groups[1]);
         assert.deepEqual(rows.find(row => row.amount === 120000).tags, ['a']);
         assert.equal((await target.agent.get('/api/debts')).body.data[0].person, 'Bình');
         const settings = (await target.agent.get('/api/spending/settings')).body.data;
         assert.equal(settings.savedFilters[0].criteria.walletId, wallets[0].id);
-        assert.deepEqual(settings.budget, { totalLimit: 5000000, weeklyLimit: 0, rollover: true });
+        assert.deepEqual(Object.keys(settings), ['savedFilters']);
         // The source account is untouched, and the restored ledger still accepts new writes.
         assert.equal(await Transaction.countDocuments({ userId: source.userId }), 3);
         assert.equal((await target.send('post', '/api/spending', { type: 'expense', walletId: wallets[0].id, amount: 1, category: 'Food', date: '2025-12-28' })).status, 201);
+    });
+
+    it('restores an old backup that still carries budgetSettings and splitGroupId, ignoring both', async () => {
+        const source = await client('Old source'), walletId = await wallet(source, 500000, 'Ví cũ');
+        const first = (await source.send('post', '/api/spending', { type: 'expense', walletId, amount: 10000, category: 'Food', date: '2025-12-21' })).body.data;
+        await source.send('post', '/api/spending', { type: 'expense', walletId, amount: 20000, category: 'Home', date: '2025-12-21' });
+        assert.equal((await source.send('put', '/api/spending/' + first.id, { type: 'expense', walletId, amount: 15000, category: 'Food', date: '2025-12-21' })).status, 200);
+        const backup = (await source.agent.get('/api/spending/export')).body.data;
+        // Shape written by builds that still had split bills and advanced budgets.
+        const group = new mongoose.Types.ObjectId().toString();
+        for (const item of backup.transactions) item.splitGroupId = group;
+        assert.equal(backup.transactionRevisions.length, 1);
+        for (const side of ['before', 'after']) backup.transactionRevisions[0][side].splitGroupId = group;
+        backup.budgetSettings = { totalLimit: 5000000, weeklyLimit: 1000000, rollover: true };
+
+        const target = await client('Old target');
+        const restored = await target.send('post', '/api/spending/restore-backup', { backup, confirm: 'RESTORE' });
+        assert.equal(restored.status, 200, JSON.stringify(restored.body));
+        assert.equal(restored.body.data.transactions, 2);
+        const rows = (await target.agent.get('/api/spending')).body.data;
+        assert.deepEqual(rows.map(row => row.amount).sort((a, b) => a - b), [15000, 20000]);
+        assert.ok(rows.every(row => !('splitGroupId' in row)));
+        const stored = await Transaction.collection.find({ userId: new mongoose.Types.ObjectId(target.userId) }).toArray();
+        assert.ok(stored.every(row => !('splitGroupId' in row)));
+        const [revision] = await TransactionRevision.collection.find({ userId: new mongoose.Types.ObjectId(target.userId) }).toArray();
+        assert.ok(revision && !('splitGroupId' in revision.before) && !('splitGroupId' in revision.after));
+        const setting = await FinanceSetting.collection.findOne({ userId: new mongoose.Types.ObjectId(target.userId) });
+        assert.equal(setting.budget, undefined);
+        assert.deepEqual(Object.keys((await target.agent.get('/api/spending/settings')).body.data), ['savedFilters']);
     });
 
     it('lists signed-in devices and signs them out remotely', async () => {
