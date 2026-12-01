@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  setup, ok, fail, deferred, metrics, inThisMonth, invalidateSession,
+  setup, ok, fail, deferred, inThisMonth, invalidateSession,
   THIS_MONTH, OLD_MONTH,
   useTransactionStore, useWalletStore, useSpendingStore, useToastStore
 } from './helpers/store-harness.mjs';
@@ -35,37 +35,16 @@ test('loading transactions normalises server records for the screens', async (t)
     id: 'a', type: 'expense', desc: 'Cà phê', amount: 30000, category: 'Food & Dining',
     date: inThisMonth('05'), walletId: 'w1', toWalletId: 'w2', fee: 1500,
     jarId: null, installmentId: null, systemGenerated: false,
-    tags: [], note: '', splitGroupId: null
+    tags: [], note: ''
   });
   assert.deepEqual(store().transactions[1], {
     id: 'b', type: 'income', desc: '', amount: 5000, category: 'Salary',
     date: '', walletId: null, toWalletId: null, fee: 0,
     jarId: null, installmentId: null, systemGenerated: false,
-    tags: [], note: '', splitGroupId: null
+    tags: [], note: ''
   });
   assert.equal(store().isLoading, false);
   assert.equal(store().hasLoadedTransactions, true);
-});
-
-test('the balance counts every month; income and expense count only this month; fees are spending', async (t) => {
-  setup(t, { 'GET /api/spending': () => ok(ledger) });
-
-  await store().fetchTransactions();
-
-  assert.deepEqual(metrics(), {
-    // 10,000,000 + 1,000,000 − (200,000 + 5,000) − (300,000 + 1,000)
-    balance: 10_494_000,
-    income: 10_000_000,
-    expense: 205_000
-  });
-});
-
-test('a transfer between wallets is neither income nor expense and leaves the balance alone', async (t) => {
-  setup(t, { 'GET /api/spending': () => ok([ledger[4]]) });
-
-  await store().fetchTransactions();
-
-  assert.deepEqual(metrics(), { balance: 0, income: 0, expense: 0 });
 });
 
 test('a failed load reports the error, keeps the previous list and stops the spinner', async (t) => {
@@ -81,10 +60,9 @@ test('a failed load reports the error, keeps the previous list and stops the spi
   assert.equal(store().isLoading, false);
   assert.equal(store().hasLoadedTransactions, true);
   assert.deepEqual(store().transactions.map((txn) => txn.id), ['t1']);
-  assert.deepEqual(metrics(), { balance: -30000, income: 0, expense: 30000 });
 });
 
-test('adding a transaction puts it first, updates the totals and the wallet balance', async (t) => {
+test('adding a transaction puts it first and updates the wallet balance', async (t) => {
   const api = setup(t, {
     'GET /api/spending': () => ok([ledger[0]]),
     'GET /api/wallets': () => ok([{ _id: 'w1', name: 'Tiền mặt', initialBalance: 500_000 }]),
@@ -100,7 +78,6 @@ test('adding a transaction puts it first, updates the totals and the wallet bala
   assert.deepEqual(api.sent('POST /api/spending')[0].body, payload);
   assert.equal(result.data.id, 'new');
   assert.deepEqual(store().transactions.map((txn) => txn.id), ['new', 'salary']);
-  assert.deepEqual(metrics(), { balance: 9_877_000, income: 10_000_000, expense: 123_000 });
   assert.equal(useWalletStore.getState().wallets[0].currentBalance, 10_377_000);
   assert.equal(store().isLoading, false);
 });
@@ -111,17 +88,15 @@ test('a rejected add throws, changes nothing and stops the spinner', async (t) =
     'POST /api/spending': () => fail(400, 'Số tiền không hợp lệ.')
   });
   await store().fetchTransactions();
-  const before = metrics();
 
   await assert.rejects(store().addTransaction({ type: 'expense', amount: -1 }), { status: 400 });
 
   assert.deepEqual(store().transactions.map((txn) => txn.id), ['salary']);
-  assert.deepEqual(metrics(), before);
   assert.equal(store().isLoading, false);
   assert.ok(store().error);
 });
 
-test('editing a transaction replaces it in place, recomputes the totals and closes the editor', async (t) => {
+test('editing a transaction replaces it in place and closes the editor', async (t) => {
   const api = setup(t, {
     'GET /api/spending': () => ok([ledger[0], ledger[1]]),
     'PUT /api/spending/lunch': ({ body }) => ok({ ...ledger[1], ...body })
@@ -133,21 +108,19 @@ test('editing a transaction replaces it in place, recomputes the totals and clos
 
   assert.deepEqual(api.sent('PUT /api/spending/lunch')[0].body, { amount: 500_000, fee: 0 });
   assert.deepEqual(store().transactions.map((txn) => [txn.id, txn.amount]), [['salary', 10_000_000], ['lunch', 500_000]]);
-  assert.deepEqual(metrics(), { balance: 9_500_000, income: 10_000_000, expense: 500_000 });
   assert.equal(store().editingTransaction, null);
 });
 
-test('changing an expense into income moves it between the totals', async (t) => {
+test('changing an expense into income stores the new type and drops the fee', async (t) => {
   setup(t, {
     'GET /api/spending': () => ok([ledger[1]]),
     'PUT /api/spending/lunch': ({ body }) => ok({ ...ledger[1], ...body })
   });
   await store().fetchTransactions();
-  assert.deepEqual(metrics(), { balance: -205_000, income: 0, expense: 205_000 });
 
   await store().updateTransaction('lunch', { type: 'income', fee: 0 });
 
-  assert.deepEqual(metrics(), { balance: 200_000, income: 200_000, expense: 0 });
+  assert.deepEqual(store().transactions.map((txn) => [txn.id, txn.type, txn.amount, txn.fee]), [['lunch', 'income', 200_000, 0]]);
 });
 
 test('a rejected edit throws and keeps the original transaction and the open editor', async (t) => {
@@ -166,7 +139,7 @@ test('a rejected edit throws and keeps the original transaction and the open edi
   assert.equal(store().isLoading, false);
 });
 
-test('deleting removes the transaction and its effect; undo restores it once under the same id', async (t) => {
+test('deleting removes the transaction; undo restores it once under the same id', async (t) => {
   setup(t, {
     'GET /api/spending': () => ok([ledger[0], ledger[1]]),
     'DELETE /api/spending/lunch': () => ok(null),
@@ -176,13 +149,11 @@ test('deleting removes the transaction and its effect; undo restores it once und
 
   await store().deleteTransaction('lunch');
   assert.deepEqual(store().transactions.map((txn) => txn.id), ['salary']);
-  assert.deepEqual(metrics(), { balance: 10_000_000, income: 10_000_000, expense: 0 });
 
   const restored = await store().restoreTransaction('lunch');
   assert.equal(restored.data.id, 'lunch');
   await store().restoreTransaction('lunch');
   assert.deepEqual(store().transactions.map((txn) => txn.id).sort(), ['lunch', 'salary']);
-  assert.deepEqual(metrics(), { balance: 9_795_000, income: 10_000_000, expense: 205_000 });
 });
 
 test('a rejected delete throws and keeps the transaction', async (t) => {
@@ -195,7 +166,6 @@ test('a rejected delete throws and keeps the transaction', async (t) => {
   await assert.rejects(store().deleteTransaction('lunch'), { status: 409 });
 
   assert.deepEqual(store().transactions.map((txn) => txn.id), ['lunch']);
-  assert.equal(metrics().expense, 205_000);
 });
 
 test('undoing an add deletes it and tells the person; without an id it does nothing', async (t) => {
@@ -214,7 +184,7 @@ test('undoing an add deletes it and tells the person; without an id it does noth
   assert.equal(useToastStore.getState().toasts[0].type, 'info');
 });
 
-test('resetting financial data empties the ledger, limits and totals, and wallets return to their opening balance', async (t) => {
+test('resetting financial data empties the ledger and limits, and wallets return to their opening balance', async (t) => {
   setup(t, {
     'GET /api/spending': () => ok([ledger[0], ledger[1]]),
     'GET /api/wallets': () => ok([{ _id: 'w1', initialBalance: 500_000 }], { history: [{ id: 'h1' }] }),
@@ -234,7 +204,6 @@ test('resetting financial data empties the ledger, limits and totals, and wallet
   assert.equal(store().budgetMonth, null);
   assert.deepEqual(store().budgetsByMonth, {});
   assert.equal(store().financialResetVersion, version + 1);
-  assert.deepEqual(metrics(), { balance: 0, income: 0, expense: 0 });
   assert.equal(useWalletStore.getState().wallets[0].currentBalance, 500_000);
   assert.deepEqual(useWalletStore.getState().walletHistory, []);
 });
@@ -252,7 +221,6 @@ test('an answer that arrives after the account changed is not written into the n
   assert.equal(result.success, false);
   assert.deepEqual(store().transactions, []);
   assert.equal(store().error, null);
-  assert.deepEqual(metrics(), { balance: 0, income: 0, expense: 0 });
 });
 
 // ── Monthly limits ──────────────────────────────────────────────────────────
@@ -341,7 +309,7 @@ test('saving limits sends them for the month, shows them and drops cached later 
     '2000-12': earlier, [OLD_MONTH]: { data: { B: 2 }, fetchedAt: 1 }, '2001-02': { data: { C: 3 }, fetchedAt: 1 }
   } });
 
-  const result = await store().updateBudgets({ Shopping: 750_000 }, OLD_MONTH);
+  const result = await store().updateBudgetsAndCategories({ Shopping: 750_000 }, null, OLD_MONTH);
 
   const sent = api.sent('PUT /api/spending/budget')[0];
   assert.deepEqual(sent.query, { month: OLD_MONTH });
@@ -371,7 +339,6 @@ test('a rejected save throws and keeps the limits that were shown', async (t) =>
   setup(t, { 'PUT /api/spending/budget': () => fail(400, 'Hạn mức không hợp lệ.') });
   useTransactionStore.setState({ budgets: { Shopping: 1 }, budgetMonth: OLD_MONTH });
 
-  await assert.rejects(store().updateBudgets({ Shopping: -5 }, OLD_MONTH), { status: 400 });
   await assert.rejects(store().updateBudgetsAndCategories({ Shopping: -5 }, null, OLD_MONTH), { status: 400 });
 
   assert.deepEqual(store().budgets, { Shopping: 1 });
@@ -390,7 +357,7 @@ test('a read that started before a save cannot overwrite the limits just saved',
 
   const staleRead = store().fetchBudgets(OLD_MONTH);
   await new Promise((resolve) => setImmediate(resolve));
-  await store().updateBudgets({ Shopping: 999 }, OLD_MONTH);
+  await store().updateBudgetsAndCategories({ Shopping: 999 }, null, OLD_MONTH);
   held.resolve();
   await staleRead;
 

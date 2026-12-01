@@ -1036,66 +1036,6 @@ export const apiMessages = {
     "The tags or note are not valid.",
     "标签或备注无效。"
   ],
-  "Hóa đơn chia nhỏ cần từ 2 đến 10 phần và một ví.": [
-    "Hóa đơn chia nhỏ cần từ 2 đến 10 phần và một ví.",
-    "A split bill needs 2 to 10 parts and one wallet.",
-    "拆分账单需要 2 到 10 个部分和一个钱包。"
-  ],
-  "Đã lưu hóa đơn chia nhỏ!": [
-    "Đã lưu hóa đơn chia nhỏ!",
-    "Split bill saved!",
-    "拆分账单已保存！"
-  ],
-  "Không tìm thấy giao dịch.": [
-    "Không tìm thấy giao dịch.",
-    "Transaction not found.",
-    "未找到该交易。"
-  ],
-  "Không tìm thấy ảnh đính kèm.": [
-    "Không tìm thấy ảnh đính kèm.",
-    "Attached image not found.",
-    "未找到附加图片。"
-  ],
-  "Ảnh không hợp lệ. Chỉ nhận JPEG, PNG hoặc WebP tối đa 600KB.": [
-    "Ảnh không hợp lệ. Chỉ nhận JPEG, PNG hoặc WebP tối đa 600KB.",
-    "That image is not valid. Use a JPEG, PNG or WebP image of up to 600KB.",
-    "图片无效。仅支持不超过 600KB 的 JPEG、PNG 或 WebP 图片。"
-  ],
-  "Mỗi giao dịch chỉ đính kèm tối đa 3 ảnh.": [
-    "Mỗi giao dịch chỉ đính kèm tối đa 3 ảnh.",
-    "Each transaction can have up to 3 images.",
-    "每笔交易最多可附加 3 张图片。"
-  ],
-  "Tài khoản đã đạt giới hạn ảnh đính kèm. Hãy xóa bớt ảnh cũ.": [
-    "Tài khoản đã đạt giới hạn ảnh đính kèm. Hãy xóa bớt ảnh cũ.",
-    "Your account has reached its limit for attached images. Delete some older ones first.",
-    "您的账户已达附加图片上限。请先删除部分旧图片。"
-  ],
-  "Đã đính kèm ảnh.": [
-    "Đã đính kèm ảnh.",
-    "Image attached.",
-    "图片已附加。"
-  ],
-  "Đã xóa ảnh đính kèm.": [
-    "Đã xóa ảnh đính kèm.",
-    "Attached image deleted.",
-    "附加图片已删除。"
-  ],
-  "Không thể tải ảnh đính kèm.": [
-    "Không thể tải ảnh đính kèm.",
-    "Unable to load the attached images.",
-    "无法加载附加图片。"
-  ],
-  "Không thể lưu ảnh đính kèm.": [
-    "Không thể lưu ảnh đính kèm.",
-    "Unable to save the attached image.",
-    "无法保存附加图片。"
-  ],
-  "Không thể xóa ảnh đính kèm.": [
-    "Không thể xóa ảnh đính kèm.",
-    "Unable to delete the attached image.",
-    "无法删除附加图片。"
-  ],
   "Chỉ lưu được tối đa 12 bộ lọc.": [
     "Chỉ lưu được tối đa 12 bộ lọc.",
     "You can save up to 12 filters.",
@@ -1120,21 +1060,6 @@ export const apiMessages = {
     "Không thể tải tùy chọn.",
     "Unable to load your options.",
     "无法加载选项。"
-  ],
-  "Tùy chọn ngân sách không hợp lệ.": [
-    "Tùy chọn ngân sách không hợp lệ.",
-    "The budget options are not valid.",
-    "预算选项无效。"
-  ],
-  "Đã lưu tùy chọn ngân sách.": [
-    "Đã lưu tùy chọn ngân sách.",
-    "Budget options saved.",
-    "预算选项已保存。"
-  ],
-  "Không thể lưu tùy chọn ngân sách.": [
-    "Không thể lưu tùy chọn ngân sách.",
-    "Unable to save the budget options.",
-    "无法保存预算选项。"
   ],
   "Cần xác nhận trước khi khôi phục dữ liệu.": [
     "Cần xác nhận trước khi khôi phục dữ liệu.",

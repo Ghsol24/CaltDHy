@@ -72,15 +72,3 @@ export function estimateJarCompletion(jar, now = new Date()) {
   if (Number.isNaN(date.getTime()) || date.getFullYear() - now.getFullYear() > 30) return { stalled: true };
   return { date: iso(date), monthly: Math.round(daily * 30), late: Boolean(jar.targetDate && iso(date) > jar.targetDate) };
 }
-
-/** Monday-to-Sunday week containing `now`, as ISO dates. */
-export function currentWeekRange(now = new Date()) {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
-  const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
-  return { from: iso(start), to: iso(end) };
-}
-
-export function expenseBetween(transactions, from, to) {
-  return transactions.reduce((sum, transaction) => (transaction.type === 'expense' && transaction.date >= from && transaction.date <= to
-    ? sum + total(transaction) : sum), 0);
-}

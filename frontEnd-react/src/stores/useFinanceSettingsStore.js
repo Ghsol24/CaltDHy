@@ -3,10 +3,10 @@ import { extrasService as spendingService } from '../services/extrasService';
 import { sessionEpoch, scopedSet } from '../services/sessionRuntime';
 import { useAuthStore } from './useAuthStore';
 
-const EMPTY = { savedFilters: [], budget: { totalLimit: 0, weeklyLimit: 0, rollover: false } };
+const EMPTY = { savedFilters: [] };
 let request = null;
 
-/** Saved history filters and advanced budget options (one small document per account). */
+/** Saved history filters (one small document per account). */
 export const useFinanceSettingsStore = create((storeSet, get) => ({
   ...EMPTY, loaded: false,
   load: async ({ force = false } = {}) => {

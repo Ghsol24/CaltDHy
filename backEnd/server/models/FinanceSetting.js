@@ -15,7 +15,7 @@ const criteriaSchema = new mongoose.Schema({
     excludeRecurring: { type: Boolean, default: false }
 }, { _id: false });
 
-// Một bản ghi cho mỗi tài khoản: bộ lọc giao dịch đã lưu và các tùy chọn ngân sách nâng cao.
+// Một bản ghi cho mỗi tài khoản: bộ lọc giao dịch đã lưu.
 // Không chứa số dư hay giao dịch, nên không đi qua hàng rào sổ cái.
 const schema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
@@ -25,13 +25,6 @@ const schema = new mongoose.Schema({
             criteria: { type: criteriaSchema, required: true }
         }, { _id: true })],
         default: []
-    },
-    budget: {
-        // 0 = chưa đặt. Hạn mức tổng áp cho toàn bộ chi tiêu của tháng, kể cả danh mục chưa có hạn mức.
-        totalLimit: { type: Number, default: 0, min: 0, max: 100000000000, validate: Number.isSafeInteger },
-        weeklyLimit: { type: Number, default: 0, min: 0, max: 100000000000, validate: Number.isSafeInteger },
-        // Phần chưa dùng của tháng trước được cộng vào hạn mức danh mục của tháng này.
-        rollover: { type: Boolean, default: false }
     }
 }, { timestamps: true });
 module.exports = mongoose.model('FinanceSetting', schema);

@@ -11,6 +11,7 @@
     "migrate:categories": "node scripts/migrate-budget-categories.js",
     "migrate:categories-collection": "node scripts/migrate-categories-to-collection.js",
     "migrate:jar-transfers": "node scripts/migrate-jar-transfer-types.js",
+    "migrate:drop-extras": "node scripts/migrate-drop-extras.js",
     "test:integration": "node --test --test-concurrency=1 tests/*.test.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"
   },

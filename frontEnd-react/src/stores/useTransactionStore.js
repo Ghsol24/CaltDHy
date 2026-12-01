@@ -8,7 +8,6 @@ import { useToastStore } from './useToastStore';
 import { registerSessionStore } from './sessionStores';
 import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryIcon } from '../utils/categories';
 import { getLocalDateString, getLocalMonthString } from '../utils/formatters';
-import { moneyInteger, MAX_MONEY } from '../utils/moneyPrecision';
 import { isMonthString, shiftMonth, withBudgetEdit } from '../utils/budgetPeriod';
 
 // Limits are cached per month for the session (logout resets the store), so the
@@ -87,8 +86,7 @@ const normalizeTxn = (t) => ({
   installmentId: t.installmentId || null,
   systemGenerated: Boolean(t.systemGenerated),
   tags: Array.isArray(t.tags) ? t.tags : [],
-  note: t.note || '',
-  splitGroupId: t.splitGroupId || null
+  note: t.note || ''
 });
 
 /** Số dư ví theo thay đổi vừa ghi: cập nhật ngay, rồi để server (hoặc sổ đã tải) xác nhận lại. */
@@ -119,7 +117,6 @@ return ({
   budgetCategoryBase: null, // { names, fetchedAt } from the server category list
   expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
   incomeCategories: DEFAULT_INCOME_CATEGORIES,
-  categories: [],
   isLoading: false,
   hasLoadedTransactions: false,
   // True while the last full transaction load failed; screens then show an error, not empty data.
@@ -138,41 +135,6 @@ return ({
   openEditTransaction: (transaction) => set({ editingTransaction: transaction }),
   closeEditTransaction: () => set({ editingTransaction: null }),
 
-  updateSpendingMetrics: (txnsList) => {
-    const list = txnsList || get().transactions;
-    const now = new Date();
-    const curYear = now.getFullYear();
-    const curMonth = String(now.getMonth() + 1).padStart(2, '0');
-    const curPrefix = `${curYear}-${curMonth}`;
-
-    let totalNet = 0n;
-    let monthInc = 0n;
-    let monthExp = 0n;
-
-    list.forEach((t) => {
-      const amt = moneyInteger(t.amount);
-      const fee = moneyInteger(t.fee ?? 0);
-      if (t.type === 'income') {
-        totalNet += amt;
-        if (t.date && t.date.startsWith(curPrefix)) {
-          monthInc += amt;
-        }
-      } else if (t.type === 'expense') {
-        totalNet -= (amt + fee);
-        if (t.date && t.date.startsWith(curPrefix)) {
-          monthExp += (amt + fee);
-        }
-      }
-    });
-
-    const displayValue = value => value > MAX_MONEY || value < -MAX_MONEY ? value : Number(value);
-    useSpendingStore.getState().setMetrics({
-      balance: displayValue(totalNet),
-      income: displayValue(monthInc),
-      expense: displayValue(monthExp)
-    });
-  },
-
   /** Tải (lại) giao dịch từ `loadedFrom` trở đi — lần đầu là tháng này và 6 tháng trước. */
   fetchTransactions: async () => {
     const epoch = sessionEpoch();
@@ -188,7 +150,6 @@ return ({
         const txns = res.data.map(normalizeTxn);
         set({ transactions: txns, loadedFrom: from, ...rangeState(res.range, from),
           isLoading: false, hasLoadedTransactions: true, loadFailed: false });
-        get().updateSpendingMetrics(txns);
 
         // Số dư server tính không đổi khi chỉ tải lại; tự cộng thì cần cộng lại theo sổ mới.
         const walletStore = useWalletStore.getState();
@@ -325,27 +286,6 @@ return ({
     }
   },
 
-  updateBudgets: async (budgetsObj, month = null) => {
-    budgetMutationSeq += 1;
-    const epoch = sessionEpoch();
-    const set = scopedSet(epoch, storeSet);
-    const targetMonth = (typeof month === 'string' && month.trim())
-      ? month.trim()
-      : (useSpendingStore.getState().selectedMonth || getLocalMonthString());
-    set({ isLoading: true });
-    try {
-      const res = await spendingService.updateBudgets(budgetsObj, targetMonth);
-      if (res.success) {
-        budgetMutationSeq += 1;
-        set((state) => ({ budgets: budgetsObj, budgetMonth: targetMonth, isLoading: false,
-          budgetsByMonth: withBudgetEdit(state.budgetsByMonth, targetMonth, budgetsObj) }));
-        return { success: true, data: budgetsObj };
-      } else {
-        throw new Error(getUserErrorMessage(res, 'error.generic'));
-      }
-    } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
-  },
-
   updateBudgetsAndCategories: async (budgetsObj, expenseCats, month = null) => {
     budgetMutationSeq += 1;
     const epoch = sessionEpoch();
@@ -386,7 +326,6 @@ return ({
           earliestDate: earlierDate(state.earliestDate, newTxn.date),
           transactionTotal: state.transactionTotal === null ? null : state.transactionTotal + 1,
           hasUserTransactions: newTxn.systemGenerated ? state.hasUserTransactions : true });
-        get().updateSpendingMetrics(updated);
         syncBalances([], [newTxn]);
         return { success: true, data: newTxn };
       } else {
@@ -414,7 +353,6 @@ return ({
           : [updatedTxn, ...state.transactions];
       set({ transactions: updated, editingTransaction: null, isLoading: false,
         earliestDate: earlierDate(state.earliestDate, updatedTxn.date) });
-      get().updateSpendingMetrics(updated);
       syncBalances(previous ? [previous] : [], [updatedTxn]);
       return { success: true, data: updatedTxn };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
@@ -432,7 +370,6 @@ return ({
       const updated = state.transactions.filter((t) => t.id !== id);
       set({ transactions: updated, isLoading: false,
         transactionTotal: state.transactionTotal === null ? null : Math.max(0, state.transactionTotal - 1) });
-      get().updateSpendingMetrics(updated);
       syncBalances(previous ? [previous] : [], []);
       return { success: true };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
@@ -454,7 +391,6 @@ return ({
     const updated = inLoadedRange(state, restored) ? [...others, restored] : others;
     set({ transactions: updated, earliestDate: earlierDate(state.earliestDate, restored.date),
       transactionTotal: state.transactionTotal === null ? null : state.transactionTotal + 1 });
-    get().updateSpendingMetrics(updated);
     syncBalances([], [restored]);
     return { success: true, data: restored };
   },
@@ -473,7 +409,6 @@ return ({
   resetAllFinancialData: async () => {
     const epoch = sessionEpoch();
     const set = scopedSet(epoch, storeSet);
-    const get = scopedGet(epoch, storeGet);
     set({ isLoading: true });
     try {
       await spendingService.resetFinancialData();
@@ -491,7 +426,6 @@ return ({
         financialResetVersion: state.financialResetVersion + 1,
         isLoading: false
       }));
-      get().updateSpendingMetrics([]);
       const walletStore = useWalletStore.getState();
       useWalletStore.setState({ walletHistory: [] });
       if (walletStore?.syncWalletBalances) {

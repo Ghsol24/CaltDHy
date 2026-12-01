@@ -13,7 +13,6 @@ const Category = require('../models/Category');
 const Jar = require('../models/Jar');
 const Installment = require('../models/Installment');
 const ExpectedHighSpendDay = require('../models/ExpectedHighSpendDay');
-const TransactionAttachment = require('../models/TransactionAttachment');
 const FinanceSetting = require('../models/FinanceSetting');
 const Debt = require('../models/Debt');
 const { cleanTags, cleanNote, snapshotTags } = require('../utils/transactionExtras');
@@ -40,7 +39,7 @@ router.get('/export', async (req, res) => {
             TransactionRevision.find({ userId }).lean(),
             WalletActivity.find({ userId }).lean(),
             Debt.find({ userId }).lean(),
-            FinanceSetting.findOne({ userId }).select('-_id savedFilters budget').lean()
+            FinanceSetting.findOne({ userId }).select('-_id savedFilters').lean()
         ]);
         if (!user) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' });
@@ -64,9 +63,7 @@ router.get('/export', async (req, res) => {
                 transactionRevisions,
                 walletHistory,
                 debts,
-                // Ảnh hóa đơn không nằm trong bản sao lưu: chúng quá lớn cho một file JSON.
-                savedFilters: financeSetting?.savedFilters || [],
-                budgetSettings: financeSetting?.budget || null
+                savedFilters: financeSetting?.savedFilters || []
             }
         });
     } catch {
@@ -138,8 +135,7 @@ function transactionSnapshot(transaction) {
         systemGenerated: Boolean(json.systemGenerated),
         period: json.period || null,
         tags: snapshotTags(json.tags),
-        note: json.note || '',
-        splitGroupId: json.splitGroupId || null
+        note: json.note || ''
     };
 }
 
@@ -1035,7 +1031,6 @@ router.post('/:id/restore', financialRequest(async (req, res) => {
             fee: snapshot.fee || 0,
             tags: cleanTags(String(snapshot.tags || '').split(',')) || [],
             note: cleanNote(snapshot.note) || '',
-            ...(isValidObjectId(snapshot.splitGroupId) ? { splitGroupId: snapshot.splitGroupId } : {}),
             ...(typeof snapshot.period === 'string' ? { period: snapshot.period } : {})
         });
         await Category.ensureCategorySafe(req.user.id, restored.category);
@@ -1062,8 +1057,6 @@ router.post('/reset-data', financialRequest(async (req, res) => {
         await WalletActivity.deleteMany({ userId });
         await Budget.deleteMany({ userId });
         await ExpectedHighSpendDay.deleteMany({ userId });
-        await TransactionAttachment.deleteMany({ userId });
-        await FinanceSetting.updateOne({ userId }, { $set: { budget: { totalLimit: 0, weeklyLimit: 0, rollover: false } } });
 
         // 2. Đặt lại số dư Hũ tiết kiệm và tiến độ Trả góp định kỳ về 0 để bảo toàn tính nhất quán sổ cái
         const canRunExtraModelOps = (mongoose.connection.readyState === 1 || mongoose.connection.readyState === 2) || (Jar.updateMany !== mongoose.Model.updateMany);
@@ -1085,4 +1078,4 @@ router.post('/reset-data', financialRequest(async (req, res) => {
 
 module.exports = router;
 // Dùng chung với routes/spendingExtras.js để hóa đơn chia nhỏ tuân theo đúng luật của giao dịch thường.
-module.exports.helpers = { isValidObjectId, parseTransactionDate, validateTransactionPayload };
+module.exports.helpers = { isValidObjectId, parseTransactionDate };

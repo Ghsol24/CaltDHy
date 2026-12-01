@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { forecastMonthEnd, estimateJarCompletion, currentWeekRange, expenseBetween } from '../src/utils/forecast.js';
+import { forecastMonthEnd, estimateJarCompletion } from '../src/utils/forecast.js';
 import { calculateAvailableToSpend } from '../src/utils/financeMath.js';
 
 const DAY = 86400000;
@@ -99,22 +99,4 @@ test('jar completion uses the last 90 days of net deposits and never invents a d
   assert.deepEqual(estimateJarCompletion({ target: 1e12, current: 0, history: [
     { type: 'deposit', amount: 1_000, date: at(1) },
   ] }, now), { stalled: true }, 'more than 30 years away');
-});
-
-test('current week runs Monday to Sunday for every day of that week', () => {
-  const week = { from: '2026-09-21', to: '2026-09-27' };
-  for (let day = 21; day <= 27; day += 1) assert.deepEqual(currentWeekRange(new Date(2026, 8, day, 23, 59)), week, String(day));
-  assert.deepEqual(currentWeekRange(new Date(2026, 8, 28)), { from: '2026-09-28', to: '2026-10-04' }, 'crosses the month');
-});
-
-test('expenses between two dates include fees and both end days, and nothing but expenses', () => {
-  const list = [
-    tx({ amount: 100, fee: 10, date: '2026-09-21' }),
-    tx({ amount: 200, date: '2026-09-27' }),
-    tx({ amount: 400, date: '2026-09-28' }),
-    tx({ type: 'income', amount: 1_000, date: '2026-09-22' }),
-    tx({ type: 'transfer', amount: 1_000, fee: 5, date: '2026-09-22' }),
-  ];
-  assert.equal(expenseBetween(list, '2026-09-21', '2026-09-27'), 310);
-  assert.equal(expenseBetween([], '2026-09-21', '2026-09-27'), 0);
 });
