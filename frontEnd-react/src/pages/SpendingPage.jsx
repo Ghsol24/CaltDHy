@@ -61,7 +61,10 @@ export function SpendingPage() {
   return (
     <>
       <SpendingRouteSync />
-      <AppShell key={`${lang}-${displayCurrency}`}>
+      <AppShell>
+      {/* Đổi ngôn ngữ/tiền tệ chỉ dựng lại nội dung trang (nhiều thẻ còn đọc formatter mà không
+          subscribe). Shell và modal toàn cục giữ nguyên, nên Cài đặt không mất bản nháp hay focus. */}
+      <React.Fragment key={`${lang}-${displayCurrency}`}>
       <ErrorBoundary resetKey={`${activeView}:${analyticsSubTab}:${planSubTab}`}>
         <MoneyDisplayGuard>
         {loadFailed ? (
@@ -89,6 +92,7 @@ export function SpendingPage() {
         )}
         </MoneyDisplayGuard>
       </ErrorBoundary>
+      </React.Fragment>
 
       {/* Global Modals */}
       <Suspense fallback={null}>

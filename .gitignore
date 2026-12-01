@@ -10,6 +10,7 @@ AGENTS.override.md
 .cursor/
 .vscode/
 .idea/
+Claude outputs/
 
 # Internal planning, audit snapshots, and generated visual evidence
 /docs/local/
