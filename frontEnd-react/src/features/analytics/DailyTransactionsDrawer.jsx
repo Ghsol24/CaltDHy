@@ -4,6 +4,7 @@ import { Dialog } from '../../components/ui/Dialog';
 import { useTranslation } from '../../i18n/useTranslation';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { summarizeTransactions, transactionsForDay } from '../../utils/transactionInsights';
+import '../transactions/transaction-inspection.css';
 import { TransactionRows } from '../transactions/TransactionRows';
 
 import { Icon } from '../../components/ui/AppIcons';

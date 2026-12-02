@@ -172,31 +172,11 @@
   border-radius: var(--radius-full);
   display: inline-flex;
   align-items: center;
-  border: 1px solid transparent;
-}
-
-.pill-positive {
-  background: var(--color-success-bg, #E6F7EF);
-  color: var(--color-success, #008B57);
-  border-color: var(--color-success-border, #C9DED3);
-}
-
-.pill-danger {
-  background: var(--pill-danger-bg);
-  color: var(--pill-danger-text);
-  border-color: var(--pill-danger-border);
-}
-
-.pill-warning {
-  background: var(--pill-warning-bg);
-  color: var(--pill-warning-text);
-  border-color: var(--pill-warning-border);
-}
-
-.pill-neutral {
-  background: var(--color-neutral-bg, #F7FAF8);
-  color: var(--color-neutral-text, #607086);
-  border-color: var(--color-neutral-border, #E3ECE7);
+  /* Màu viền do .pill-* (components/ui/status-pill.css, nạp toàn cục) quyết định:
+     không dùng shorthand `border` ở đây, vì file này tải lười nên đứng sau và sẽ
+     ghi đè border-color của nhãn. */
+  border-width: 1px;
+  border-style: solid;
 }
 
 /* Section Panels */

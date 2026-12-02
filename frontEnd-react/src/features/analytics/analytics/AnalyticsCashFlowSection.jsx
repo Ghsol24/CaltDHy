@@ -1,4 +1,6 @@
 import React from 'react';
+// Hàng "ngày chi bất thường" (.analytics-unusual-*) nằm trong transaction-inspection.css.
+import '../../transactions/transaction-inspection.css';
 import { CashFlowPanel } from '../CashFlowPanel';
 import { formatCurrency, formatDate, getLocalMonthString } from '../../../utils/formatters';
 import { Bar } from 'react-chartjs-2';

@@ -5,6 +5,7 @@ import { formatCurrency, formatDate, formatRelativeDate } from '../../utils/form
 import { transactionTotal } from '../../utils/transactionInsights';
 import { CategoryOutlineIcon, Icon } from '../../components/ui/AppIcons';
 import { WalletOutlineIcon } from '../../components/ui/WalletOutlineIcon';
+import './transaction-inspection.css';
 import { TransactionItem } from './TransactionItem';
 
 export function TransactionRows({ transactions, onEdit, onManage, showDate = false, variant = 'cards', emptyState = null }) {

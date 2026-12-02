@@ -1,5 +1,8 @@
 import { getUserErrorMessage } from '../../utils/userErrors.js';
 import '../../i18n/analyticsTranslations';
+// CSS riêng của Phân tích (đợt 17E): giữ thứ tự cũ, khung trang trước rồi tới nội dung.
+import './analytics-shell.css';
+import './analytics.css';
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   Chart as ChartJS,
