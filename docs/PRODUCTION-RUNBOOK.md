@@ -61,6 +61,25 @@ Cleanup và seed demo chỉ cho phép development/test trên database `caltdhy_d
 
 Nếu ZIP cũ hoặc `.env` từng ra ngoài phạm vi tin cậy, chủ hệ thống phải xoay credential MongoDB/SMTP và khóa phiên tại nhà cung cấp, thu hồi credential cũ, rồi cập nhật cấu hình runtime. Sửa mã nguồn hoặc tạo ZIP sạch không tự thu hồi các bí mật đã lộ.
 
+## Nhắc nhở (email và thông báo đẩy)
+
+Múi giờ nghiệp vụ của ứng dụng cố định là giờ Việt Nam (`APP_TIMEZONE = 'Asia/Ho_Chi_Minh'`, UTC+7, không đặt bằng biến môi trường); mọi phép tính giờ/ngày phía server đi qua `backEnd/server/utils/localDate.js`.
+
+**Cách chạy hiện tại.** Tiến trình web tự kiểm tra bằng `setInterval` mỗi 10 phút (`server.js`). Thông báo đẩy "hôm nay chưa ghi gì" gửi từ giờ người dùng chọn; email chỉ gửi từ 08:00 giờ Việt Nam. Cả hai tự chống gửi trùng nên chạy nhiều lần hoặc nhiều instance vẫn an toàn. Điều kiện:
+
+- Phải đặt `REMINDERS_ENABLED=true` trên dịch vụ web. Mặc định (và trong `render.yaml`) biến này không bật nên không có nhắc nhở nào được gửi.
+- `setInterval` chỉ chạy khi tiến trình đang thức. Render Free cho dịch vụ web ngủ sau khoảng 15 phút không có truy cập, nên cần dịch vụ ping bên ngoài gọi `/api/health` khoảng 10 phút một lần để giữ server thức. Dịch vụ ping hiện có của dự án đảm nhiệm việc này; nếu ngừng ping thì nhắc nhở ngừng theo.
+- Render Free có 750 giờ instance mỗi tháng và một dịch vụ chạy liên tục 31 ngày tốn 744 giờ, nên chỉ vừa đủ cho **một** dịch vụ chạy không nghỉ. Không thêm dịch vụ Free thứ hai trong cùng workspace nếu cần giữ server thức cả tháng.
+- Email còn cần cấu hình gửi email (Brevo/Gmail); thông báo đẩy cần cặp khóa VAPID. Thiếu phần nào thì phần đó bị bỏ qua.
+
+**Nếu bỏ dịch vụ ping.** Tắt `REMINDERS_ENABLED` (để trống/`false`) và chạy `node backEnd/server/scripts/send-reminders.js` theo lịch ngoài, cần `MONGODB_URI` và cấu hình email/VAPID trong môi trường chạy:
+
+- chạy mỗi giờ để thông báo đẩy đúng giờ từng người chọn;
+- ngoài khung 08:00 giờ Việt Nam thì thêm `--push-only` (email vẫn tự chặn trùng nhưng không nên gửi trước 08:00);
+- script thoát với mã 1 nếu có email gửi lỗi, để lịch chạy bên ngoài báo được.
+
+**Thiết kế dự phòng, chưa xây: GitHub Actions gọi endpoint.** Workflow `schedule` chạy mỗi giờ (cron `0 * * * *`, tính theo UTC) gọi `POST /api/internal/reminders/run` với header `Authorization: Bearer ${{ secrets.REMINDERS_RUN_KEY }}`. Endpoint sẽ cần: khóa bí mật `REMINDERS_RUN_KEY` do server đọc từ biến môi trường và so sánh bằng `crypto.timingSafeEqual`; trả 404 khi chưa cấu hình khóa; có rate limit riêng; chỉ gọi `sendDailyPushReminders()` và `sendReminderEmails()` (email chỉ khi `getAppHour() >= 8`); không nhận tham số từ body; không ghi khóa vào log. Lần gọi đầu có thể đánh thức server đang ngủ nên workflow cần retry và timeout khoảng 60 giây. Lịch của GitHub Actions có thể trễ vài phút đến hơn một giờ lúc tải cao, và workflow bị tắt sau 60 ngày repo không hoạt động, nên cách này không chính xác hơn dịch vụ ping.
+
 ## Giới hạn cần theo dõi
 
 Kiểm thử cục bộ và CI không chứng minh cấu hình HTTPS, backup/restore, gửi thư, giám sát hoặc phân quyền hạ tầng production. Cần xác nhận các mục này trên môi trường triển khai. Hiện việc đối soát số dư đọc lịch sử giao dịch của tài khoản trong transaction; theo dõi độ trễ/kích thước dữ liệu và thiết kế ledger tổng hợp có kiểm chứng khi tải tăng. Không tuyên bố chịu tải nhiều instance trước khi có kiểm thử tải và rate limit dùng chung.

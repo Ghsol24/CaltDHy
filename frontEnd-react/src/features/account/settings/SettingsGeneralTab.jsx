@@ -3,6 +3,7 @@ import { LOCALE_META, SUPPORTED_LOCALES } from '../../../i18n/translations';
 import { formatDate, formatNumber } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useCurrencyStore } from '../../../stores/useCurrencyStore';
+import { APP_TIMEZONE } from '../../../utils/appTimezone';
 
 // "Nguồn: X · Cập nhật: Y" với X là liên kết tới nhà cung cấp khi có (điều khoản nguồn yêu cầu ghi nguồn).
 function ExchangeRateMeta({ exchangeRate, lang, t }) {
@@ -62,7 +63,7 @@ export function SettingsGeneralTab({ activeTab, displayCurrency, exchangeRate, s
             <strong>{t('settings.timeZone')}</strong>
             <span>{t('settings.timeZoneHint')}</span>
           </div>
-          <span className="settings-readonly-value">{Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh'}</span>
+          <span className="settings-readonly-value">{Intl.DateTimeFormat().resolvedOptions().timeZone || APP_TIMEZONE}</span>
         </div>
       </div>
   

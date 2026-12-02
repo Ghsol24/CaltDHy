@@ -4,6 +4,7 @@ import { useTranslation } from '../../i18n/useTranslation';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 import { NavIcon } from '../../components/ui/NavIcons';
 import { Icon } from '../../components/ui/AppIcons';
+import { APP_TIMEZONE } from '../../utils/appTimezone';
 import { jarsManagementText } from './jarsManagementCopy';
 import './jars-management.css';
 
@@ -12,7 +13,7 @@ function activityDay(date) {
   const value = new Date(date);
   if (Number.isNaN(value.getTime())) return '';
   const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
+    timeZone: APP_TIMEZONE, year: 'numeric', month: '2-digit', day: '2-digit',
   }).formatToParts(value);
   const part = (name) => parts.find((item) => item.type === name)?.value;
   return `${part('year')}-${part('month')}-${part('day')}`;
