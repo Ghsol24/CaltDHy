@@ -693,6 +693,24 @@ html.is-resizing-sidebar .app-sidebar-nav {
   font-weight: 700;
 }
 
+/* Ảnh và emoji đại diện trong chip tài khoản (trước đây ở account.css, nay tải lười). */
+.user-chip-avatar-img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  display: block;
+}
+
+.user-chip-avatar--emoji {
+  font-size: var(--font-lg);
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .user-chip-name {
   max-width: 120px;
   overflow: hidden;

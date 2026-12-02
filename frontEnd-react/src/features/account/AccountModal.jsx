@@ -1,5 +1,8 @@
 import React, { useState, useRef, useEffect, useEffectEvent, useMemo } from 'react';
 import { useNavigate } from 'react-router';
+// CSS của Cài đặt đi cùng chunk của hộp thoại, đặt trước các tab con để giữ thứ tự cascade cũ
+// (security-extras.css, form-dialog.css của tab con vẫn đứng sau).
+import './account.css';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useThemeStore } from '../../stores/useThemeStore';
