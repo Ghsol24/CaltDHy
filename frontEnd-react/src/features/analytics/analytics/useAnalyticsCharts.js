@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import { formatCurrency, formatDate, getLocalDateString } from '../../../utils/formatters'
 import { formatCompactCurrency } from '../../../utils/compactFormatters';
 import { cashFlowSeriesTypes } from '../../../utils/cashFlowData';
@@ -33,7 +33,10 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
   const unusualDates = useMemo(() => new Set(unusualDays.map((day) => day.date)), [unusualDays]);
   // Unusual days are always highlighted (touch screens have no hover); hovering
   // any bar only deepens its colour.
-  const isUnusualBar = (type, index) => trendMode === 'daily' && type === 'expense' && unusualDates.has(chartRows[index]?.date);
+  const isUnusualBar = useCallback(
+    (type, index) => trendMode === 'daily' && type === 'expense' && unusualDates.has(chartRows[index]?.date),
+    [trendMode, unusualDates, chartRows]
+  );
   const barChartData = useMemo(() => ({
     labels: chartRows.map((row) => row.label),
     datasets: cashFlowSeriesTypes(trendSeries).map((type) => ({
@@ -49,7 +52,7 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
       barPercentage: trendMode === 'daily' ? 0.7 : 0.65,
       categoryPercentage: trendMode === 'daily' ? 0.8 : 0.65,
     })),
-  }), [chartRows, trendSeries, trendMode, chartThemeTokens, t, unusualDates]);
+  }), [chartRows, trendSeries, trendMode, chartThemeTokens, t, isUnusualBar]);
 
   const today = getLocalDateString();
   const chartContextRef = useRef(null);
@@ -126,6 +129,6 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
       } },
     },
   }), [setDrilldown, setMobileWeek, drilldownRevision, trendMode, visibleDailyDays, monthlyTrend, chartRows, barChartData, activeMonth,
-    chartThemeTokens, prefersReducedMotion, isCompactChart, openDay, setSelectedMonth, today, t, lang, unusualDates]);
+    chartThemeTokens, prefersReducedMotion, isCompactChart, openDay, setSelectedMonth, today, t, lang, isUnusualBar]);
   return { barChartData, barOptions, chartContext, today };
 }

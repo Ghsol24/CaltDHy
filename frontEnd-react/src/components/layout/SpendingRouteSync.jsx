@@ -47,6 +47,8 @@ export function SpendingRouteSync() {
   const applyingLocation = useRef(false);
 
   useEffect(() => {
+    // Parsed from the pathname here (not the per-render `route`), so the effect depends only on stable values.
+    const route = parseSpendingPath(location.pathname);
     if (!route) return undefined;
     const canonicalPath = canonicalPathOf(route);
     if (canonicalPath !== location.pathname) {
@@ -67,7 +69,7 @@ export function SpendingRouteSync() {
       window.clearTimeout(timerId);
       applyingLocation.current = false;
     };
-  }, [location.pathname, location.search, navigate, route?.view, route?.subTab, route?.openDrawer, syncFromRoute, t, lang]);
+  }, [location.pathname, location.search, navigate, syncFromRoute, t, lang]);
 
   // Mỗi màn (pathname) bắt đầu ở đầu trang, focus ở tiêu đề. Chỉ đổi query string — mở/đóng ngăn
   // Lịch sử hũ (?drawer=history), xóa bộ lọc Lịch sử giao dịch — thì giữ nguyên vị trí cuộn và

@@ -10,7 +10,7 @@ const subscribe = (listener) => {
   window.addEventListener('online', listener); window.addEventListener('offline', listener);
   return () => { window.removeEventListener('online', listener); window.removeEventListener('offline', listener); };
 };
-export const useOnline = () => useSyncExternalStore(subscribe, () => navigator.onLine !== false, () => true);
+const useOnline = () => useSyncExternalStore(subscribe, () => navigator.onLine !== false, () => true);
 
 /** Tells the person the app is offline, so a failed save is not a surprise. Nothing is queued. */
 export function OfflineSyncNotice() {
