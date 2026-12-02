@@ -2,6 +2,12 @@ import { sessionEpoch, assertSession, trackRequest } from './sessionRuntime.js';
 import { normalizeLocale, translate } from '../i18n/translations.js';
 import { getUserErrorMessage, loadApiErrorMessages } from '../utils/userErrors.js';
 
+/**
+ * Lỗi apiFetch ném ra: `code` là mã lỗi của server hoặc mã nội bộ (NETWORK_ERROR, WRITE_UNCONFIRMED,
+ * INVALID_RESPONSE), `status` là mã HTTP khi server trả lỗi.
+ * @typedef {Error & { code?: string, status?: number }} ApiError
+ */
+
 function message(key) {
   let locale = 'vi';
   try { locale = normalizeLocale(localStorage.getItem('caltdhy_lang')); } catch { /* use Vietnamese */ }
@@ -50,6 +56,7 @@ async function request(endpoint, options, epoch) {
       response = await fetch(endpoint, fetchOptions);
     } catch (cause) {
       if (cause?.name === 'AbortError') throw cause;
+      /** @type {ApiError} */
       const error = new Error(message(['GET', 'HEAD'].includes(method) ? 'error.network' : 'error.writeUnconfirmed'), { cause });
       error.code = ['GET', 'HEAD'].includes(method) ? 'NETWORK_ERROR' : 'WRITE_UNCONFIRMED';
       throw error;
@@ -62,6 +69,7 @@ async function request(endpoint, options, epoch) {
     if (!response.ok) {
       await loadApiErrorMessages();
       assertActive();
+      /** @type {ApiError} */
       const error = new Error(getUserErrorMessage({
         message: data?.message, status: response.status, code: data?.code,
         context: /^\/api\/auth\/(login|oauth\/complete)(?:\?|$)/.test(endpoint) ? 'login' : undefined,
@@ -76,6 +84,7 @@ async function request(endpoint, options, epoch) {
     if (!data || typeof data !== 'object' || Array.isArray(data) || data.success !== true ||
       (sessionResponse && (!data.user || !/^[a-f\d]{24}$/i.test(data.user.id || '')))) {
       const read = ['GET', 'HEAD'].includes(method);
+      /** @type {ApiError} */
       const error = new Error(message(read ? 'error.invalidResponse' : 'error.writeUnconfirmed'));
       error.code = read ? 'INVALID_RESPONSE' : 'WRITE_UNCONFIRMED';
       throw error;

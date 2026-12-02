@@ -98,7 +98,7 @@ const installmentSchema = new mongoose.Schema(
         timestamps: true,
         toJSON: {
             virtuals: true,
-            transform: (doc, ret) => {
+            transform: (doc, /** @type {Record<string, any>} */ ret) => {
                 ret.id = ret._id.toString();
                 ret.type = ret.type === 'income' ? 'income' : 'expense';
                 delete ret.lastReminderPeriod;

@@ -2,6 +2,10 @@ import { apiFetch } from './api';
 
 export const authService = {
   registration: async () => apiFetch('/api/auth/registration'),
+  /**
+   * @param {{ email: string, password: string, totpCode?: string }} credentials
+   * @param {{ signal?: AbortSignal }} [options]
+   */
   login: async (credentials, { signal } = {}) => {
     return await apiFetch('/api/auth/login', {
       method: 'POST',

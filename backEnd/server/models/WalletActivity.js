@@ -13,7 +13,7 @@ const walletActivitySchema = new mongoose.Schema({
 }, {
     timestamps: true,
     toJSON: {
-        transform: (_doc, ret) => {
+        transform: (_doc, /** @type {Record<string, any>} */ ret) => {
             ret.id = ret._id.toString();
             ret.userId = ret.userId.toString();
             ret.walletId = ret.walletId.toString();
