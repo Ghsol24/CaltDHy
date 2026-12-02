@@ -16,12 +16,9 @@ import './components/ui/primitives.css'
 import './components/ui/form-dialog-shell.css'
 import './components/ui/txn-fields.css'
 import './components/ui/custom-wallet-dropdown.css'
-import './features/jars/jar-dialogs.css'
 // Các màn hình (trước đây là components.css)
 import './assets/css/components.css'
 import './components/ui/month-nav.css'
-import './features/jars/jars-shell.css'
-import './features/guide/guide.css'
 import './components/ui/custom-select.css'
 // Ngân sách, khung hộp thoại, Phân tích, in ấn (trước đây là budgets-analytics.css)
 import './components/ui/text-tone.css'

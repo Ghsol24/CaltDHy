@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatCurrency, formatDate } from '../../../utils/formatters';
 import { Icon } from '../../../components/ui/AppIcons';
+import '../jars-shell.css';
 import { DeferredJarGlassGraphic } from './DeferredJarGlassGraphic';
 
 export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, handleDelete, handleDeposit, handleEdit, handleOpenDetail, handleWithdraw, isLoading, jarStatuses, jars, menuTriggerRef, setActiveMenuJarId, viewMode, visibleJars }) {

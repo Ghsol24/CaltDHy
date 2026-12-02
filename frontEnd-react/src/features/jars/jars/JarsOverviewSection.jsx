@@ -1,6 +1,7 @@
 import React from 'react';
 import { formatCurrency, formatPercent } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
+import '../jars-shell.css';
 
 /**
  * Thẻ tóm tắt tổng của trang Hũ tiết kiệm hợp nhất: 3 ô chỉ số gọn + 1 thanh tiến độ tổng.
