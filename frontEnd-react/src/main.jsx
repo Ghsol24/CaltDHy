@@ -1,9 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-// CSS của ứng dụng. Thứ tự nạp chính là thứ tự cascade: đừng đảo các dòng.
-// Landing và các trang đăng nhập tự nạp CSS riêng (pages/landing.css, pages/auth.css);
-// Hũ, dòng tiền, màn đăng nhập động, date picker… nạp CSS cùng chunk của chúng.
+// CSS toàn cục: chỉ phần dùng chung. Thứ tự nạp chính là thứ tự cascade: đừng đảo các dòng.
+// CSS riêng của từng màn hình/hộp thoại (Trang chủ, Kế hoạch, Phân tích, Hũ, Cài đặt, hộp
+// thoại giao dịch, Hướng dẫn, Landing, đăng nhập…) được import trong component của nó và tải
+// cùng chunk (đợt 17E). CSS tải lười luôn đứng SAU mọi file dưới đây, nên rule cùng độ đặc hiệu
+// trong file tải lười sẽ thắng; class dùng chung cho nhiều trang đặt ở components/ui/*.
 // Nền tảng: token (giá trị theo theme), base, khung ứng dụng (topbar, rail)
 import './assets/css/tokens.css'
 import './assets/css/base.css'
@@ -16,11 +18,11 @@ import './components/ui/primitives.css'
 import './components/ui/form-dialog-shell.css'
 import './components/ui/txn-fields.css'
 import './components/ui/custom-wallet-dropdown.css'
-// Các màn hình (trước đây là components.css)
+// Phần chung còn lại của components.css; điều hướng tháng (Kế hoạch + Phân tích)
 import './assets/css/components.css'
 import './components/ui/month-nav.css'
 import './components/ui/custom-select.css'
-// Ngân sách, khung hộp thoại, Phân tích, in ấn (trước đây là budgets-analytics.css)
+// Màu chữ/nhãn trạng thái (Kế hoạch + Phân tích), khung hộp thoại, in ấn, responsive
 import './components/ui/text-tone.css'
 import './components/ui/dialog-shell.css'
 import './components/ui/status-pill.css'

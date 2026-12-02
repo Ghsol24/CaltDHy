@@ -1,5 +1,5 @@
 /* Kế hoạch — tab Ngân sách (phần dùng chung với Phân tích)
-   (tách từ assets/css/components.css — đợt 4; thứ tự nạp giữ nguyên trong main.jsx) */
+   (tách từ assets/css/components.css — đợt 4; từ đợt 17E tải cùng chunk PlanView, thứ tự chốt ở PlanView.jsx) */
 
 /* ── Budgets Tab Styles ── */
 .budgets-tab-container {
