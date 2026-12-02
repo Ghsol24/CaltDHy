@@ -10,10 +10,28 @@ const canonicalPathOf = (route) => buildSpendingPath({
   analyticsSubTab: route.view === 'analytics' ? route.subTab : 'overview',
 });
 
+const isModalOpen = () => Boolean(document.querySelector('[role="dialog"][aria-modal="true"]'));
+const isFocusLost = () => {
+  const active = document.activeElement;
+  return !active || active === document.body || !active.isConnected;
+};
+
 function focusRouteContent(route) {
   const { focus } = getSpendingRouteMeta(route);
   const startedAt = performance.now();
   let frameId;
+  let timerId;
+
+  // Lệnh từ bảng Ctrl+K (Nạp tiền, Chuyển tiền, Thêm khoản nợ, Sửa hạn mức) mở hộp thoại ngay khi
+  // màn tải xong, thường trước khi tìm thấy tiêu đề. Hộp thoại giữ focus; tiêu đề chỉ nhận focus
+  // sau khi hộp thoại đóng mà không trả focus về đâu (người mở là bảng lệnh, đã biến mất).
+  const focusAfterModal = (heading) => {
+    if (isModalOpen()) {
+      timerId = window.setTimeout(() => focusAfterModal(heading), 150);
+      return;
+    }
+    if (heading.isConnected && isFocusLost()) heading.focus({ preventScroll: true });
+  };
 
   const findAndFocus = () => {
     const target = document.querySelector(focus);
@@ -27,14 +45,18 @@ function focusRouteContent(route) {
         top: 0,
         behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
       });
-      heading.focus({ preventScroll: true });
+      if (isModalOpen()) focusAfterModal(heading);
+      else heading.focus({ preventScroll: true });
       return;
     }
     if (performance.now() - startedAt < 2000) frameId = requestAnimationFrame(findAndFocus);
   };
 
   frameId = requestAnimationFrame(findAndFocus);
-  return () => cancelAnimationFrame(frameId);
+  return () => {
+    cancelAnimationFrame(frameId);
+    window.clearTimeout(timerId);
+  };
 }
 
 export function SpendingRouteSync() {
