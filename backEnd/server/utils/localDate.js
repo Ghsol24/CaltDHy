@@ -18,7 +18,12 @@
  * Xem thêm: docs/financial-transaction-rules.md
  */
 
-const VN_TIMEZONE = 'Asia/Ho_Chi_Minh';
+/**
+ * Múi giờ nghiệp vụ DUY NHẤT của ứng dụng (ngày ghi giao dịch, kiểm tra "không ghi ngày tương lai",
+ * giờ gửi nhắc nhở). Chủ đích cố định theo giờ Việt Nam, không cấu hình bằng biến môi trường.
+ * Mọi chỗ cần giờ/ngày Việt Nam phải đi qua các helper trong file này, không tự cộng +7 giờ.
+ */
+const APP_TIMEZONE = 'Asia/Ho_Chi_Minh';
 
 /** Validate a real calendar date without accepting JavaScript's date rollover. */
 function isValidDateString(value) {
@@ -33,7 +38,46 @@ function isValidDateString(value) {
  */
 function getVietnamTodayString() {
     // Locale 'en-CA' format sẵn theo dạng YYYY-MM-DD, khỏi phải tự ghép chuỗi.
-    return new Date().toLocaleDateString('en-CA', { timeZone: VN_TIMEZONE });
+    return new Date().toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE });
+}
+
+const appClockFormatter = new Intl.DateTimeFormat('en-US', {
+    timeZone: APP_TIMEZONE, hourCycle: 'h23',
+    year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
+});
+
+function appClockParts(instant) {
+    const parts = {};
+    for (const { type, value } of appClockFormatter.formatToParts(instant)) parts[type] = Number(value);
+    return parts;
+}
+
+/**
+ * Giờ (0–23) của thời điểm `now` theo múi giờ nghiệp vụ của ứng dụng.
+ * @param {Date} [now]
+ * @returns {number}
+ */
+function getAppHour(now = new Date()) {
+    return appClockParts(now).hour;
+}
+
+/**
+ * Thời điểm UTC của 00:00:00.000 ngày `dateString` ('YYYY-MM-DD') theo múi giờ nghiệp vụ.
+ * Tính bằng Intl (độ lệch thực của múi giờ tại thời điểm đó) thay vì cộng/trừ giờ thủ công.
+ * @param {string} dateString
+ * @returns {Date}
+ */
+function startOfAppDayUtc(dateString) {
+    if (!isValidDateString(dateString)) throw new RangeError('Invalid date string: ' + dateString);
+    const wallClockAsUtc = Date.parse(`${dateString}T00:00:00.000Z`);
+    let instant = wallClockAsUtc;
+    // Lặp lại hai lần để vẫn đúng với múi giờ có DST; Asia/Ho_Chi_Minh hội tụ ngay lần đầu.
+    for (let i = 0; i < 2; i += 1) {
+        const p = appClockParts(new Date(instant));
+        const shown = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+        instant -= shown - wallClockAsUtc;
+    }
+    return new Date(instant);
 }
 
 /**
@@ -48,4 +92,4 @@ function nowAsVietnamDateAnchor() {
     return new Date(`${getVietnamTodayString()}T00:00:00.000Z`);
 }
 
-module.exports = { getVietnamTodayString, nowAsVietnamDateAnchor, isValidDateString };
+module.exports = { APP_TIMEZONE, getVietnamTodayString, nowAsVietnamDateAnchor, isValidDateString, getAppHour, startOfAppDayUtc };

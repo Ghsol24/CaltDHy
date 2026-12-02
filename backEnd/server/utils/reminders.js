@@ -7,7 +7,7 @@ const Transaction = require('../models/Transaction');
 const PushSubscription = require('../models/PushSubscription');
 const { configuredProvider, sendAccountEmail } = require('./accountEmail');
 const { sendPush, vapidConfig } = require('./webPush');
-const { getVietnamTodayString, isValidDateString } = require('./localDate');
+const { getVietnamTodayString, isValidDateString, getAppHour, startOfAppDayUtc, APP_TIMEZONE } = require('./localDate');
 
 // Khoản định kỳ: nhắc một lần cho mỗi kỳ, từ 3 ngày trước hạn đến tối đa 7 ngày sau hạn.
 const REMIND_BEFORE_DAYS = 3;
@@ -218,9 +218,9 @@ async function sendReminderEmails({ today = getVietnamTodayString(), now = new D
  */
 async function sendDailyPushReminders({ now = new Date(), push = sendPush } = {}) {
     if (push === sendPush && !vapidConfig()) return { skipped: 'push_unavailable', sent: 0 };
-    const today = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
-    const hour = (now.getUTCHours() + 7) % 24;
-    const startOfDay = new Date(today + 'T00:00:00.000+07:00');
+    const today = now.toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE });
+    const hour = getAppHour(now);
+    const startOfDay = startOfAppDayUtc(today);
     const users = await User.find({ 'preferences.notifications.dailyReminder.enabled': true,
         'preferences.notifications.dailyReminder.hour': { $lte: hour }, lastDailyPushDate: { $ne: today } }).select('_id').lean();
     let sent = 0;

@@ -269,10 +269,12 @@ if (require.main === module) {
     function startReminders() {
         if (process.env.REMINDERS_ENABLED !== 'true') return;
         const { sendReminderEmails, sendDailyPushReminders } = require('./utils/reminders');
+        const { getAppHour } = require('./utils/localDate');
+        const EMAIL_START_HOUR = 8; // giờ Việt Nam (APP_TIMEZONE)
         const tick = () => {
             if (stopping) return;
             sendDailyPushReminders().catch(() => console.error('[reminders] push_failed'));
-            if ((new Date().getUTCHours() + 7) % 24 < 8) return;
+            if (getAppHour() < EMAIL_START_HOUR) return;
             sendReminderEmails().then(result => {
                 if (result.sent || result.failed) console.log('[reminders] sent=' + result.sent + ' failed=' + result.failed);
             }).catch(() => console.error('[reminders] email_failed'));
