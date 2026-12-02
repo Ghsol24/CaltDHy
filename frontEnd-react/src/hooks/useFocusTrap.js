@@ -30,6 +30,8 @@ export function useFocusTrap(containerRef, isOpen, { onEscape, initialFocusRef, 
     const trap = {};
     openTraps.push(trap);
     const previousFocus = document.activeElement;
+    // Read once on open: the ref may point elsewhere by the time the effect cleans up.
+    const returnTarget = returnFocusRef?.current;
     const focusables = () => [...container.querySelectorAll(FOCUSABLE_SELECTOR)].filter(isVisible);
     const focus = (el) => el?.focus({ preventScroll: true });
 
@@ -66,7 +68,7 @@ export function useFocusTrap(containerRef, isOpen, { onEscape, initialFocusRef, 
       document.removeEventListener('keydown', handleKeyDown);
       openTraps.splice(openTraps.indexOf(trap), 1);
       if (!restoreFocus) return;
-      const opener = previousFocus?.isConnected && previousFocus !== document.body ? previousFocus : returnFocusRef?.current;
+      const opener = previousFocus?.isConnected && previousFocus !== document.body ? previousFocus : returnTarget;
       if (opener?.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
     };
   }, [isOpen, containerRef, initialFocusRef, returnFocusRef, restoreFocus]);

@@ -1,1 +1,24 @@
-export * from '../components/ui/AppIcons';
+export {
+  AlertTriangleOutlineIcon,
+  ArrowDownLeftOutlineIcon,
+  ArrowUpRightOutlineIcon,
+  BookOutlineIcon,
+  BulbOutlineIcon,
+  CategoryOutlineIcon,
+  ChartOutlineIcon,
+  CheckOutlineIcon,
+  ClockOutlineIcon,
+  CloseOutlineIcon,
+  FlameOutlineIcon,
+  FolderOutlineIcon,
+  Icon,
+  InfoOutlineIcon,
+  JarOutlineIcon,
+  RefreshOutlineIcon,
+  SparkleOutlineIcon,
+  StarOutlineIcon,
+  TargetOutlineIcon,
+  TrendOutlineIcon,
+  TrophyOutlineIcon,
+  ZapOutlineIcon
+} from '../components/ui/AppIcons';

@@ -45,7 +45,7 @@ const copy = {
     recurringPending: (unpaid, total) => `${unpaid} chưa trả · ${total} đang theo dõi`,
     recurringNone: 'Chưa theo dõi khoản nào',
     balanceAllocation: 'Phân bổ số dư khả dụng',
-    zeroWalletsSummary: (count, preview) => `${count} ví khác đang có 0 ₫`,
+    zeroWalletsSummary: (count) => `${count} ví khác đang có 0 ₫`,
     zeroWalletsPreview: (preview) => `(${preview})`,
     statusAllPaidTitle: (month) => `Kỳ định kỳ tháng ${month} đã hoàn tất`,
     statusAllPaidBody: (balance) => `Bạn không còn hóa đơn cố định nào đến hạn trong tháng này. Toàn bộ ${balance} trong ví đều khả dụng.`,

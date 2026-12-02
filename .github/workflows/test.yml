@@ -16,6 +16,23 @@ env:
   MONGOMS_DISABLE_POSTINSTALL: '1'
 
 jobs:
+  lint:
+    name: Frontend lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontEnd-react/package-lock.json
+      - run: npm ci --ignore-scripts --prefix frontEnd-react
+      - run: npx --no-install oxlint --deny-warnings
+        working-directory: frontEnd-react
+
   backend-security:
     name: Backend security and money integrity
     runs-on: ubuntu-24.04
@@ -64,7 +81,7 @@ jobs:
 
   release-source:
     name: Verified source release
-    needs: [backend-security, browser-security]
+    needs: [lint, backend-security, browser-security]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
