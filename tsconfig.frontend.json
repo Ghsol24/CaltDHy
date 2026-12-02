@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["./frontEnd-react/node_modules/vite/client"],
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true
+  },
+  "include": [
+    "frontEnd-react/src/utils/**/*.js",
+    "frontEnd-react/src/stores/**/*.js",
+    "frontEnd-react/src/services/**/*.js"
+  ],
+  "exclude": ["frontEnd-react/src/services/authBootstrap.js"]
+}

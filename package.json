@@ -27,12 +27,15 @@
     "test:mobile-tabs": "node tests/mobile-section-nav-browser.cjs",
     "test:ux-polish": "node tests/ux-polish-browser.cjs",
     "test:command-palette": "node tests/command-palette-browser.cjs",
-    "test:dialog-popover": "node tests/dialog-popover-browser.cjs"
+    "test:dialog-popover": "node tests/dialog-popover-browser.cjs",
+    "typecheck": "tsc -p tsconfig.frontend.json && tsc -p tsconfig.backend.json"
   },
   "dependencies": {
     "jsdom": "^29.1.1"
   },
   "devDependencies": {
-    "@playwright/test": "1.58.2"
+    "@playwright/test": "1.58.2",
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
   }
 }
