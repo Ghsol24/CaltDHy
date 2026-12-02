@@ -1,5 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import '../../i18n/homeTranslations';
+// CSS riêng của Trang chủ (đợt 17E), đặt trước các thẻ con.
+import './home.css';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { BUDGET_WARN_PERCENT, calculateMonthlyStats } from '../../utils/financeMath';

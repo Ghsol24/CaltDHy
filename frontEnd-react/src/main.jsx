@@ -19,7 +19,6 @@ import './components/ui/custom-wallet-dropdown.css'
 import './features/jars/jar-dialogs.css'
 // Các màn hình (trước đây là components.css)
 import './assets/css/components.css'
-import './features/home/home.css'
 import './components/ui/month-nav.css'
 import './features/jars/jars-shell.css'
 import './features/guide/guide.css'
