@@ -1,6 +1,8 @@
 import { getUserErrorMessage } from '../../utils/userErrors.js';
 import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import '../../i18n/lazyTranslations';
+// CSS riêng của hộp thoại giao dịch (đợt 17E); ô nhập dùng chung nằm ở components/ui/txn-fields.css.
+import './transaction-modal.css';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useWalletStore } from '../../stores/useWalletStore';

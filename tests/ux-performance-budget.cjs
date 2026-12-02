@@ -23,7 +23,9 @@ const initialJsBytes = [entryMatch[1], ...initialPreloads.filter((asset) => asse
 const assetNames = fs.readdirSync(path.join(distDir, 'assets'));
 
 assert.ok(initialJsBytes <= 350 * 1024, `JavaScript khởi đầu vượt budget 350 KiB: ${initialJsBytes} byte.`);
-assert.ok(cssBytes <= 600 * 1024, `CSS khởi đầu vượt budget 600 KiB: ${cssBytes} byte.`);
+// Đợt 17E: CSS riêng từng trang tải cùng chunk của trang (≈122 KB sau khi tách, trước đó ≈336 KB).
+// Ngưỡng = mức đo được cộng 10%. CSS mới cho một màn hình nên import trong component của màn đó.
+assert.ok(cssBytes <= 131 * 1024, `CSS khởi đầu vượt budget 131 KiB: ${cssBytes} byte.`);
 assert.ok(!initialPreloads.some((asset) => /(AnalyticsView|chart)/i.test(asset)),
   'Analytics/Chart.js không được preload trên Landing/Auth/Home.');
 assert.ok(assetNames.some((asset) => asset.startsWith('AnalyticsView-') && asset.endsWith('.js')),

@@ -1,0 +1,92 @@
+/* Nút chuyển tháng và nhãn tháng: dùng chung cho Phân tích (AnalyticsHeader,
+   AnalyticsMonthPicker) và Kế hoạch › Ngân sách (BudgetsTab). Nạp toàn cục để
+   hai trang luôn có cùng thứ tự cascade (đợt 17E). Ba khối dưới đây giữ nguyên
+   thứ tự cũ trong main.jsx: budgets-tab.css → analytics-shell.css → budgets.css. */
+
+/* Từ features/plan/budgets-tab.css */
+.month-nav-btn {
+  background: transparent;
+  border: none;
+  font-size: var(--font-lg);
+  font-weight: 700;
+  color: var(--text-secondary, #60766A);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm, 4px);
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
+}
+
+.month-nav-btn:hover {
+  background: var(--surface-subtle, #EDF5F0);
+  color: var(--text-primary, #173126);
+}
+
+.month-current-display {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+/* Từ features/analytics/analytics-shell.css */
+.month-nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm, 6px);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary, var(--text-secondary));
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.month-nav-btn:hover {
+  background: var(--color-surface-muted, var(--surface-subtle));
+  color: var(--color-text, var(--text-primary));
+}
+
+.month-nav-btn:disabled {
+  opacity: .4;
+  cursor: default;
+  background: transparent;
+  color: var(--color-text-secondary, var(--text-secondary));
+}
+
+.month-current-display {
+  font-size: var(--font-sm);
+  font-weight: 700;
+  color: var(--color-text, var(--text-primary));
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+/* Từ features/plan/budgets.css */
+.month-nav-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm, 6px);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--month-nav-text);
+  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+.month-nav-btn:hover {
+  background: var(--month-nav-hover-bg);
+  color: var(--color-accent);
+}
+
+.month-current-display {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  white-space: nowrap;
+}

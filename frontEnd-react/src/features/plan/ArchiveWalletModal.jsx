@@ -10,6 +10,7 @@ import { CustomWalletDropdown } from '../../components/ui/CustomWalletDropdown';
 import { useTranslation } from '../../i18n/useTranslation';
 
 import { Button } from '../../components/ui/Button';
+import './wallet-dialogs.css';
 export function ArchiveWalletModal({ isOpen, onClose, wallet = null, onSuccess = null, returnFocusRef }) {
   const { t } = useTranslation();
   const { wallets, archiveWallet } = useWalletStore();

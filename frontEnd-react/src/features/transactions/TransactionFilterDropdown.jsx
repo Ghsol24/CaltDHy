@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useAnchoredPlacement } from '../../hooks/useAnchoredPlacement';
+import './transaction-inspection.css';
 import { BottomSheet } from '../../components/ui/BottomSheet';
 
 import { Icon } from '../../components/ui/AppIcons';

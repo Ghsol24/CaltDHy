@@ -1,5 +1,5 @@
 /* Kế hoạch — trình sửa hạn mức (hộp thoại trên desktop, sheet trên điện thoại)
-   (tách từ assets/css/budgets-analytics.css — đợt 4; thứ tự nạp giữ nguyên trong main.jsx) */
+   (tách từ assets/css/budgets-analytics.css — đợt 4; từ đợt 17E tải cùng chunk PlanView, thứ tự chốt ở PlanView.jsx) */
 
 /* ── 2b. BUDGET LIMIT EDITOR — dialog on desktop, bottom sheet on phones ──
    Limits are typed straight into flat rows; one summary band compares the

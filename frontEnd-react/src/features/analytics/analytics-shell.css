@@ -1,5 +1,5 @@
 /* Phân tích — khung trang
-   (tách từ assets/css/components.css — đợt 4; thứ tự nạp giữ nguyên trong main.jsx) */
+   (tách từ assets/css/components.css — đợt 4; từ đợt 17E import trong AnalyticsView, trước analytics.css) */
 
 /* ============================================================
    ANALYTICS FEATURE VIEW (CaltDHy Light Mint v2)
@@ -11,51 +11,9 @@
   width: 100%;
 }
 
-.month-nav-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-sm, 6px);
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-text-secondary, var(--text-secondary));
-  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
-}
-
-.month-nav-btn:hover {
-  background: var(--color-surface-muted, var(--surface-subtle));
-  color: var(--color-text, var(--text-primary));
-}
-
-.month-nav-btn:disabled {
-  opacity: .4;
-  cursor: default;
-  background: transparent;
-  color: var(--color-text-secondary, var(--text-secondary));
-}
-
-.month-current-display {
-  font-size: var(--font-sm);
-  font-weight: 700;
-  color: var(--color-text, var(--text-primary));
-  padding: 0 8px;
-  white-space: nowrap;
-}
-
-/* Stat Cards Grid */
-
-.pill-positive {
-  background: var(--color-brand-100, var(--primary-light));
-  color: var(--color-link);
-}
-
-.pill-danger {
-  background: var(--color-danger-50, #FFF0EF);
-  color: var(--color-danger, #C94B45);
-}
+/* .month-nav-btn, .month-current-display: xem components/ui/month-nav.css.
+   .pill-positive/.pill-danger cũ ở đây luôn bị analytics.css ghi đè toàn bộ nên đã bỏ;
+   bản còn hiệu lực nằm ở components/ui/status-pill.css (đợt 17E). */
 
 /* Category Breakdown Grid */
 

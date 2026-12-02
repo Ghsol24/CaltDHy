@@ -1,9 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-// CSS của ứng dụng. Thứ tự nạp chính là thứ tự cascade: đừng đảo các dòng.
-// Landing và các trang đăng nhập tự nạp CSS riêng (pages/landing.css, pages/auth.css);
-// Hũ, dòng tiền, màn đăng nhập động, date picker… nạp CSS cùng chunk của chúng.
+// CSS toàn cục: chỉ phần dùng chung. Thứ tự nạp chính là thứ tự cascade: đừng đảo các dòng.
+// CSS riêng của từng màn hình/hộp thoại (Trang chủ, Kế hoạch, Phân tích, Hũ, Cài đặt, hộp
+// thoại giao dịch, Hướng dẫn, Landing, đăng nhập…) được import trong component của nó và tải
+// cùng chunk (đợt 17E). CSS tải lười luôn đứng SAU mọi file dưới đây, nên rule cùng độ đặc hiệu
+// trong file tải lười sẽ thắng; class dùng chung cho nhiều trang đặt ở components/ui/*.
 // Nền tảng: token (giá trị theo theme), base, khung ứng dụng (topbar, rail)
 import './assets/css/tokens.css'
 import './assets/css/base.css'
@@ -14,34 +16,19 @@ import './components/ui/confirm-dialog.css'
 import './components/ui/button.css'
 import './components/ui/primitives.css'
 import './components/ui/form-dialog-shell.css'
-import './features/transactions/transaction-modal.css'
+import './components/ui/txn-fields.css'
 import './components/ui/custom-wallet-dropdown.css'
-import './features/jars/jar-dialogs.css'
-import './features/plan/recurring-modal.css'
-// Các màn hình (trước đây là components.css)
+// Phần chung còn lại của components.css; điều hướng tháng (Kế hoạch + Phân tích)
 import './assets/css/components.css'
-import './features/home/home.css'
-import './features/plan/plan-overview.css'
-import './features/plan/wallets.css'
-import './features/plan/wallets-split.css'
-import './features/plan/wallet-dialogs.css'
-import './features/plan/budgets-tab.css'
-import './features/plan/recurring.css'
-import './features/analytics/analytics-shell.css'
-import './features/jars/jars-shell.css'
-import './features/guide/guide.css'
+import './components/ui/month-nav.css'
 import './components/ui/custom-select.css'
-// Ngân sách, khung hộp thoại, Phân tích, in ấn (trước đây là budgets-analytics.css)
-import './features/plan/budgets.css'
+// Màu chữ/nhãn trạng thái (Kế hoạch + Phân tích), khung hộp thoại, in ấn, responsive
+import './components/ui/text-tone.css'
 import './components/ui/dialog-shell.css'
-import './features/plan/budget-editor.css'
-import './features/analytics/analytics.css'
+import './components/ui/status-pill.css'
 import './assets/css/print.css'
 import './assets/css/modals.css'
-import './features/account/account.css'
 import './assets/css/responsive.css'
-import './features/plan/plan-mobile.css'
-import './features/transactions/transaction-inspection.css'
 import './assets/css/pwa.css'
 import './assets/css/spa-overrides.css'  // Must be LAST — fixes body conflicts in SPA
 

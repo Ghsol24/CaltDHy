@@ -1,5 +1,5 @@
 /* Kế hoạch — tab Ví: số tổng + thanh phân bổ, danh sách ví gom theo loại, chuyển tiền gần đây
-   (tách từ assets/css/components.css — đợt 4; thứ tự nạp giữ nguyên trong main.jsx) */
+   (tách từ assets/css/components.css — đợt 4; từ đợt 17E tải cùng chunk PlanView, thứ tự chốt ở PlanView.jsx) */
 
 /* ── Wallets Tab Styles (Chuẩn Ảnh 3 & Infographic) ── */
 .wallets-v2-container {

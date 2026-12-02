@@ -1,0 +1,28 @@
+/* Màu nhãn trạng thái .pill-*: dùng chung cho Phân tích (thẻ KPI) và Kế hoạch
+   (phần trăm ngân sách). Nạp toàn cục (đợt 17E, tách từ analytics.css); các rule
+   khung nhãn (.kpi-status-pill, .budget-percent-pill) chỉ đặt độ dày và kiểu viền,
+   màu viền lấy từ đây. */
+
+.pill-positive {
+  background: var(--color-success-bg, #E6F7EF);
+  color: var(--color-success, #008B57);
+  border-color: var(--color-success-border, #C9DED3);
+}
+
+.pill-danger {
+  background: var(--pill-danger-bg);
+  color: var(--pill-danger-text);
+  border-color: var(--pill-danger-border);
+}
+
+.pill-warning {
+  background: var(--pill-warning-bg);
+  color: var(--pill-warning-text);
+  border-color: var(--pill-warning-border);
+}
+
+.pill-neutral {
+  background: var(--color-neutral-bg, #F7FAF8);
+  color: var(--color-neutral-text, #607086);
+  border-color: var(--color-neutral-border, #E3ECE7);
+}

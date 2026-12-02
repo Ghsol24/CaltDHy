@@ -1460,24 +1460,6 @@
   }
 }
 
-/* ── Topbar user chip avatar image & emoji ── */
-.user-chip-avatar-img {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-  display: block;
-}
-
-.user-chip-avatar--emoji {
-  font-size: var(--font-lg);
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
 .account-danger-note { margin: 0; font-size: var(--font-xs); font-weight: 600; color: var(--color-danger); }
 
 /* ── Thẻ chọn giao diện (theme) trong Cài đặt ── */

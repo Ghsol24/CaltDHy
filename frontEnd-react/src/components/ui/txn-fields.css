@@ -1,0 +1,135 @@
+/* Ô nhập dùng chung của các form tiền: giao dịch (TransactionModal), định kỳ
+   (RecurringModal, Recurring*Section) và sổ nợ (DebtModal, DebtComposer,
+   DebtPaymentSheet). Nạp toàn cục, đúng vị trí cũ của transaction-modal.css
+   trong main.jsx; phần chỉ thuộc hộp thoại giao dịch tải cùng TransactionModal
+   (đợt 17E, tách từ features/transactions/transaction-modal.css). */
+
+/* Type Toggle Switcher */
+.txn-type-toggle {
+  display: flex;
+  background: var(--control-track-bg);
+  padding: 4px;
+  border-radius: var(--radius-md, 12px);
+  gap: 4px;
+  border: 1px solid var(--color-border);
+}
+
+.txn-type-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--font-base);
+  font-weight: 600;
+  color: var(--segment-text);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
+}
+
+.txn-type-btn:hover:not(.active) {
+  color: var(--color-text);
+  background: var(--segment-hover-bg);
+}
+
+.txn-type-btn--expense.active {
+  background: var(--segment-expense-bg);
+  color: var(--segment-expense-text);
+  border-color: var(--segment-expense-border);
+  box-shadow: var(--segment-expense-shadow);
+}
+
+.txn-type-btn--income.active {
+  background: var(--segment-income-bg);
+  color: var(--segment-income-text);
+  border-color: var(--segment-income-border);
+  box-shadow: var(--segment-income-shadow);
+}
+
+/* Amount Input Box */
+.txn-amount-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.txn-amount-input {
+  width: 100%;
+  padding: 12px 70px 12px 16px;
+  font-family: var(--font-money);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-4xl);
+  font-weight: 700;
+  color: var(--color-text);
+  background: var(--field-bg);
+  border: 1.5px solid var(--field-border);
+  border-radius: var(--radius-md, 12px);
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  font-variant-numeric: tabular-nums;
+}
+
+.txn-amount-input:focus {
+  outline: none;
+  border-color: var(--field-focus-border);
+  box-shadow: var(--field-focus-ring);
+}
+
+/* Error state - chỉ hiển thị khi có class has-error */
+.txn-amount-box.has-error .txn-amount-input {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 20%, transparent);
+}
+
+
+.txn-amount-suffix {
+  position: absolute;
+  right: 14px;
+  font-family: var(--font-sans);
+  font-size: var(--font-sm);
+  font-weight: 700;
+  color: var(--segment-text);
+  background: var(--control-muted-bg);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm, 6px);
+  pointer-events: none;
+}
+
+/* Standard Inputs & Custom Styled Selects */
+.txn-input {
+  width: 100%;
+  padding: 10px 14px;
+  font-family: var(--font-sans);
+  font-size: var(--font-base);
+  color: var(--color-text);
+  background: var(--field-bg);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+/* iOS Safari zooms the whole page when a focused field is under 16px, which
+   happens in the transaction and recurring forms on phones and tablets. */
+@media (max-width: 900px), (pointer: coarse) {
+  .txn-input {
+    font-size: var(--font-lg);
+    text-overflow: ellipsis;
+  }
+}
+
+.txn-input:focus {
+  outline: none;
+  border-color: var(--field-focus-border);
+  box-shadow: var(--field-focus-ring);
+}
+
+@media (max-width: 599px) {
+  .txn-amount-input {
+    padding-block: 14px;
+    font-size: var(--font-6xl);
+  }
+}

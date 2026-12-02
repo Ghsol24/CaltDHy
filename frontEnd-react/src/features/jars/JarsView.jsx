@@ -6,6 +6,10 @@ import { useConfirmStore } from '../../stores/useConfirmStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { useIsMobile } from '../../hooks/useMediaQuery';
 import { useCommandRequest } from '../../hooks/useCommandRequest';
+// jar-dialogs.css và jars-shell.css trước đợt 17E nạp toàn cục (trước mọi CSS Hũ tải lười):
+// import ở đây, trước các component con, để giữ thứ tự cascade cũ trong chunk.
+import './jar-dialogs.css';
+import './jars-shell.css';
 import { JarModal } from './JarModal';
 import { JarTransactionModal } from './JarTransactionModal';
 import { JarDetailModal } from './JarDetailModal';

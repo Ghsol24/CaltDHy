@@ -1,6 +1,19 @@
 import React, { Suspense, lazy } from 'react';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { PageSkeleton } from '../../components/ui/PageSkeleton';
+// CSS nhóm Kế hoạch (đợt 17E). Mỗi tab/hộp thoại tự import file của nó; danh sách
+// dưới đây chỉ chốt thứ tự cascade trong chunk theo đúng thứ tự cũ ở main.jsx
+// (import CSS trùng chỉ tính lần đầu). plan-mobile.css phải đứng cuối.
+import './recurring-modal.css';
+import './plan-overview.css';
+import './wallets.css';
+import './wallets-split.css';
+import './wallet-dialogs.css';
+import './budgets-tab.css';
+import './recurring.css';
+import './budgets.css';
+import './budget-editor.css';
+import './plan-mobile.css';
 import { PlanOverviewTab } from './PlanOverviewTab';
 import { WalletsTab } from './WalletsTab';
 import { BudgetsTab } from './BudgetsTab';

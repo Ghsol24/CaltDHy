@@ -20,6 +20,7 @@ import { WALLET_TYPE_LABELS } from './wallets/walletLabels';
 import { NavIcon } from '../../components/ui/NavIcons';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Icon } from '../../components/ui/AppIcons';
+import './plan-overview.css';
 
 export function PlanOverviewTab() {
   const { label, lang } = useTranslation();

@@ -1,5 +1,5 @@
 /* Kế hoạch — tab Ngân sách: khung, tổng quan, bảng hạng mục
-   (tách từ assets/css/budgets-analytics.css — đợt 4; thứ tự nạp giữ nguyên trong main.jsx) */
+   (tách từ assets/css/budgets-analytics.css — đợt 4; từ đợt 17E tải cùng chunk PlanView, thứ tự chốt ở PlanView.jsx) */
 
 /* ============================================================
    BUDGETS, ANALYTICS & SETUP DIALOG — CaltDHy v2 Mint Design
@@ -79,32 +79,7 @@
   box-shadow: var(--shadow-sm);
 }
 
-.month-nav-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm, 6px);
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--month-nav-text);
-  transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
-}
-
-.month-nav-btn:hover {
-  background: var(--month-nav-hover-bg);
-  color: var(--color-accent);
-}
-
-.month-current-display {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 6px;
-  white-space: nowrap;
-}
+/* .month-nav-btn, .month-current-display: components/ui/month-nav.css (đợt 17E). */
 
 .month-icon {
   position: relative;
@@ -162,26 +137,7 @@
   visibility: hidden;
 }
 
-/* Global financial text colour utilities */
-.text-success {
-  color: var(--color-success, #008B57) !important;
-}
-
-.text-danger {
-  color: var(--color-danger, #E34B45) !important;
-}
-
-.text-warning {
-  color: var(--color-warning, #D9921E) !important;
-}
-
-.text-brand {
-  color: var(--color-link) !important;
-}
-
-.text-muted {
-  color: var(--color-text-muted, #8A98A9) !important;
-}
+/* Tiện ích màu chữ .text-success/-danger/-warning/-brand/-muted: components/ui/text-tone.css (đợt 17E). */
 
 /* Progress fills — used by the plan overview */
 .fill-brand {

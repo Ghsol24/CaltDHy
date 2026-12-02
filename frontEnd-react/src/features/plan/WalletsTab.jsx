@@ -22,6 +22,8 @@ import { useWalletSplit } from './wallets/useWalletSplit';
 import { WalletDetailPane } from './wallets/WalletDetailPane';
 import { WalletsOverviewPane } from './wallets/WalletsOverviewPane';
 import { useCommandRequest } from '../../hooks/useCommandRequest';
+import './wallets.css';
+import './wallets-split.css';
 export { WalletOutlineIcon };
 
 export function WalletsTab() {

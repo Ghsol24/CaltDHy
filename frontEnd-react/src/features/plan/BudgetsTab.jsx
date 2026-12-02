@@ -16,6 +16,8 @@ import { Icon } from '../../components/ui/AppIcons';
 import { Button } from '../../components/ui/Button';
 import { CustomSelect } from '../../components/ui/CustomSelect';
 import { useCommandRequest } from '../../hooks/useCommandRequest';
+import './budgets-tab.css';
+import './budgets.css';
 // Colour follows how much of a limit is used, never the category itself.
 const WARN_PERCENT = BUDGET_WARN_PERCENT;
 // How far (in percentage points) spending may run ahead of the calendar before

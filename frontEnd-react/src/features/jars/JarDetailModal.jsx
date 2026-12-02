@@ -1,5 +1,6 @@
 import React from 'react';
 import { Button } from '../../components/ui/Button';
+import './jar-dialogs.css';
 import { JarDialog } from './JarDialog';
 import { formatCurrency, formatDate, formatPercent } from '../../utils/formatters';
 import { JarGlassGraphic } from './JarGlassGraphic';

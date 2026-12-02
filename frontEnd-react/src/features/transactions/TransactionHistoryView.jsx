@@ -9,6 +9,7 @@ import { getUserErrorMessage } from '../../utils/userErrors';
 import { isRecurringTrendTransaction } from '../../utils/analyticsFilters';
 import { summarizeTransactions, transactionTotal } from '../../utils/transactionInsights';
 import { historyDateRange } from '../../utils/historyDatePresets';
+import './transaction-inspection.css';
 import { TransactionFilterDropdown } from './TransactionFilterDropdown';
 import { TransactionRows } from './TransactionRows';
 import { CustomDatePicker } from '../../components/ui/CustomDatePicker';
