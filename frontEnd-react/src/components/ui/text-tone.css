@@ -1,0 +1,23 @@
+/* Tiện ích màu chữ cho số liệu tài chính (.text-success/-danger/-warning/-brand/-muted):
+   dùng ở Kế hoạch và Phân tích (thẻ KPI, báo cáo). Nạp toàn cục, đúng vị trí cũ của
+   features/plan/budgets.css trong main.jsx (đợt 17E). */
+
+.text-success {
+  color: var(--color-success, #008B57) !important;
+}
+
+.text-danger {
+  color: var(--color-danger, #E34B45) !important;
+}
+
+.text-warning {
+  color: var(--color-warning, #D9921E) !important;
+}
+
+.text-brand {
+  color: var(--color-link) !important;
+}
+
+.text-muted {
+  color: var(--color-text-muted, #8A98A9) !important;
+}

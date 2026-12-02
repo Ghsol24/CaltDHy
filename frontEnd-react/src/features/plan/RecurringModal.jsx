@@ -19,6 +19,7 @@ import { CYCLE_OPTIONS } from './recurring/cycleOptions';
 import { RecurringNotesSection } from './recurring/RecurringNotesSection';
 import { RecurringScheduleSection } from './recurring/RecurringScheduleSection';
 import { RecurringIdentitySection } from './recurring/RecurringIdentitySection';
+import './recurring-modal.css';
 export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
   const { label, lang } = useTranslation();
   const { createInstallment, updateInstallment } = useJarStore();

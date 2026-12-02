@@ -18,29 +18,7 @@
   padding: 6px 12px;
 }
 
-.month-nav-btn {
-  background: transparent;
-  border: none;
-  font-size: var(--font-lg);
-  font-weight: 700;
-  color: var(--text-secondary, #60766A);
-  cursor: pointer;
-  padding: 4px 8px;
-  border-radius: var(--radius-sm, 4px);
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
-}
-
-.month-nav-btn:hover {
-  background: var(--surface-subtle, #EDF5F0);
-  color: var(--text-primary, #173126);
-}
-
-.month-current-display {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 4px;
-}
+/* .month-nav-btn, .month-current-display: components/ui/month-nav.css (đợt 17E). */
 
 .month-name-text {
   font-size: var(--font-base);

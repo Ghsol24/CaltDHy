@@ -454,7 +454,11 @@
   border-radius: var(--radius-full);
   font-family: var(--font-money);
   font-variant-numeric: tabular-nums;
-  border: 1px solid transparent;
+  /* Màu viền do .pill-brand bên dưới hoặc .pill-warning/.pill-danger
+     (components/ui/status-pill.css, toàn cục) quyết định: không dùng shorthand
+     `border`, vì file này tải lười nên đứng sau và sẽ xoá border-color của nhãn. */
+  border-width: 1px;
+  border-style: solid;
   white-space: nowrap;
 }
 
@@ -464,17 +468,8 @@
   color: var(--color-success);
 }
 
-.pill-warning {
-  background: var(--color-warning-bg);
-  border-color: var(--color-warning-border);
-  color: var(--color-warning);
-}
-
-.pill-danger {
-  background: var(--color-danger-bg);
-  border-color: var(--color-danger-border);
-  color: var(--color-danger);
-}
+/* .pill-warning/.pill-danger ở đây trước đợt 17E luôn bị analytics.css ghi đè toàn bộ;
+   bản còn hiệu lực nằm ở components/ui/status-pill.css. */
 
 /* ── Left Card B: Horizontal Recurring Tiles (full titles, no truncation) ── */
 .plan-rec-grid {

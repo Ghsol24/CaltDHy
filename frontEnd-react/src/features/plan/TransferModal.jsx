@@ -12,6 +12,7 @@ import { CustomDatePicker } from '../../components/ui/CustomDatePicker';
 import { sortWalletsByBalance } from '../../utils/walletSort';
 
 import { Icon } from '../../components/ui/AppIcons';
+import './wallet-dialogs.css';
 export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
   const { wallets, transferMoney, fetchWallets } = useWalletStore();
   const { addToast } = useToastStore();

@@ -17,6 +17,7 @@ import { SORT_OPTIONS } from './recurring/recurringOptions';
 import { RecurringList } from './recurring/RecurringList';
 import { RecurringFilterBar } from './recurring/RecurringFilterBar';
 import { RecurringHeaderCard } from './recurring/RecurringHeaderCard';
+import './recurring.css';
 export function RecurringTab() {
   const { t } = useTranslation();
   const { installments, payInstallment, toggleInstallment, deleteInstallment, isLoading } = useJarStore();

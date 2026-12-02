@@ -9,6 +9,7 @@ import { formatCurrency, formatInputNumber } from '../../utils/formatters';
 import { WalletOutlineIcon } from './WalletsTab';
 
 import { Icon } from '../../components/ui/AppIcons';
+import './wallet-dialogs.css';
 const PRESET_COLORS = [
   '#078A59', // Brand Mint Emerald
   '#2563EB', // Royal Blue

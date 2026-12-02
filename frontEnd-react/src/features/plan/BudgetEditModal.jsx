@@ -17,6 +17,7 @@ import { formatCurrency, formatDate, formatInputNumber, formatPercent, getLocalM
 import { BREAKPOINTS } from '../../hooks/useMediaQuery';
 
 import { Icon } from '../../components/ui/AppIcons';
+import './budget-editor.css';
 // Limits are typed straight into each row; the draft only becomes real on "Save".
 const MAX_AMOUNT_DIGITS = 15;
 const SHEET_DISMISS_DISTANCE = 96;
