@@ -145,7 +145,8 @@ export function calculateAvailableToSpend({
  *
  * @param {Array<Object>} transactions - Danh sách giao dịch
  * @param {string} [monthPrefix=''] - Tiền tố tháng 'YYYY-MM'
- * @returns {{ income: number, expense: number, net: number, count: number, byCategory: Object.<string, number> }}
+ * @returns {{ income: number, expense: number, totalIncome: number, totalExpense: number, net: number, count: number,
+ *   byCategory: Object.<string, number> }}
  */
 export function calculateMonthlyStats(transactions = [], monthPrefix = '') {
   let income = 0n;

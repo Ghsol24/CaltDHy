@@ -13,6 +13,7 @@ import { useConfirmStore } from './useConfirmStore';
 
 const EVENT_KEY = 'caltdhy_session_event';
 const LOGOUT_KEY = 'caltdhy_logout_pending';
+/** @type {Promise<unknown>} Hàng đợi lưu tuỳ chọn; mỗi lần lưu nối vào sau lần trước. */
 let preferencesQueue = Promise.resolve();
 const storage = {
   get: key => { try { return localStorage.getItem(key); } catch { return null; } },
@@ -79,6 +80,11 @@ export const useAuthStore = create((set, get) => ({
     initialization = current;
     return current.promise;
   },
+  /**
+   * @param {string} email
+   * @param {string} password
+   * @param {{ signal?: AbortSignal, totpCode?: string }} [options]
+   */
   login: (email, password, { signal, totpCode } = {}) => get().signIn(
     () => authService.login(totpCode ? { email, password, totpCode } : { email, password }, { signal }), signal),
   // Second half of a Google/Facebook sign-in that needed confirmation: the CaltDHy password

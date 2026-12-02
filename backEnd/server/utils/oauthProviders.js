@@ -70,6 +70,7 @@ function authorizationUrl(config, attempt) {
     return url.toString();
 }
 
+/** @returns {Promise<Record<string, any>>} */
 async function readJson(url, options) {
     const response = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) });
     const body = await response.json().catch(() => null);

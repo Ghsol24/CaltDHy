@@ -58,7 +58,10 @@ async function verifyBalances(userId) {
         if (balance < minimum) reject('Số dư ví không đủ hoặc vượt hạn mức tín dụng.', 409);
     }
     let total = Object.values(balances).reduce((sum, value) => sum + BigInt(value), 0n);
-    for (const jar of await Jar.find({ userId }).select('current target').lean()) {
+    // select() bằng chuỗi làm kiểu mongoose suy ra mất kiểu từng trường; ở đây chỉ lấy hai trường số.
+    const jars = /** @type {Array<{ current: number, target: number }>} */ (/** @type {unknown} */ (
+        await Jar.find({ userId }).select('current target').lean()));
+    for (const jar of jars) {
         if (!Number.isSafeInteger(jar.current) || jar.current < 0 || !Number.isSafeInteger(jar.target)) {
             reject('Số dư hũ không hợp lệ.', 409);
         }

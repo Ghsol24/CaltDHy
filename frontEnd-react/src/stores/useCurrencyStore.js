@@ -32,7 +32,11 @@ export const useCurrencyStore = create((set, get) => ({
   usdAvailable: hasUsableUsdRate(),
   exchangeRate: getActiveUsdRate(),
   rateStatus: 'idle', // 'loading' | 'ready' | 'unavailable'
-  /** Fetches the server's reference rate. Resolves to whether USD can be shown. */
+  /**
+   * Fetches the server's reference rate. Resolves to whether USD can be shown.
+   * @param {{ force?: boolean, fetchImpl?: typeof fetch }} [options]
+   * @returns {Promise<boolean>}
+   */
   loadExchangeRate: ({ force = false, fetchImpl } = {}) => {
     if (pendingLoad) return pendingLoad;
     if (!force && loadedAt && Date.now() - loadedAt < REFETCH_MS) return Promise.resolve(get().usdAvailable);
