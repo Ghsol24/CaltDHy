@@ -73,7 +73,7 @@ const jarSchema = new mongoose.Schema(
         timestamps: true,
         toJSON: {
             virtuals: true,
-            transform: (doc, ret) => {
+            transform: (doc, /** @type {Record<string, any>} */ ret) => {
                 ret.id = ret._id.toString();
                 ret.userId = ret.userId.toString();
                 // Làm sạch history items

@@ -40,7 +40,7 @@ const transactionRevisionSchema = new mongoose.Schema({
     after: { type: snapshotSchema, default: null, immutable: true }
 }, {
     toJSON: {
-        transform(doc, ret) {
+        transform(doc, /** @type {Record<string, any>} */ ret) {
             ret.id = ret._id.toString();
             for (const field of ['userId', 'transactionId', 'actorId']) ret[field] = ret[field].toString();
             delete ret._id;

@@ -6,6 +6,7 @@ export const sessionEpoch = () => epoch;
 export function sessionChangedError() {
   let locale = 'vi';
   try { locale = normalizeLocale(localStorage.getItem('caltdhy_lang')); } catch { /* use Vietnamese */ }
+  /** @type {Error & { code?: string }} */
   const error = new Error(translate(locale, 'error.sessionChanged'));
   error.code = 'SESSION_CHANGED';
   return error;

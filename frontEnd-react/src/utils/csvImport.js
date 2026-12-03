@@ -125,6 +125,11 @@ export function guessColumns(headers) {
  * Ghép dòng CSV với ánh xạ cột thành giao dịch.
  * `signMeaning` áp dụng cho một cột số tiền: 'negativeIsExpense' (mặc định, số âm là chi, số dương
  * là thu), 'allExpense' hoặc 'allIncome'. Trả về các dòng hợp lệ và danh sách lỗi theo số dòng trong file.
+ *
+ * @param {string[][]} dataRows
+ * @param {{ date: number, desc: number, category: number, debit: number, credit: number, amount: number }} mapping
+ * @param {{ signMeaning?: 'negativeIsExpense'|'allExpense'|'allIncome', expenseCategory?: string,
+ *   incomeCategory?: string, today?: string, firstLine?: number }} [options]
  */
 export function buildImportRows(dataRows, mapping, {
   signMeaning = 'negativeIsExpense', expenseCategory = 'Other Expense', incomeCategory = 'Other Income',

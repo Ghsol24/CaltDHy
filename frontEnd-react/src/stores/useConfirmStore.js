@@ -18,6 +18,13 @@ export const useConfirmStore = create((set, get) => ({
   _onConfirm: null,
   _onCancel: null,
 
+  /**
+   * Mở hộp thoại xác nhận. Resolve `true` khi người dùng xác nhận (và `onConfirm` xong), `false` khi huỷ.
+   * @param {{ title?: string, message?: string, confirmText?: string, cancelText?: string,
+   *   confirmVariant?: string, returnFocusRef?: { current: HTMLElement | null } | null,
+   *   onConfirm?: () => unknown, onCancel?: () => void }} [options]
+   * @returns {Promise<boolean>}
+   */
   confirm: ({
     title = '',
     message = '',

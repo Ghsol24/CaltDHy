@@ -10,6 +10,17 @@ function clearToastTimer(id) {
 }
 
 /**
+ * @typedef {Object} ToastInput
+ * @property {'success'|'error'|'warning'|'info'} [type='success']
+ * @property {string} [message] - Toast lỗi không có message thì bị bỏ qua
+ * @property {string} [title]
+ * @property {string} [badge]
+ * @property {{ label: string, onClick: () => void }} [action] - Nút hành động
+ * @property {string} [dedupeKey] - Replace an existing toast with the same key
+ * @property {number} [duration=4000] - Thời gian tự ẩn (ms)
+ */
+
+/**
  * Toast Notification Store cho CaltDHy v2.
  * Quản lý danh sách toast notifications hiển thị trên màn hình.
  */
@@ -18,13 +29,8 @@ export const useToastStore = create((set, get) => ({
 
   /**
    * Thêm một thông báo toast mới
-   * @param {Object|string} toast - Cấu hình toast hoặc chuỗi message
-   * @param {'success'|'error'|'warning'|'info'} [toast.type='success']
-   * @param {string} toast.message
-   * @param {Object} [toast.action] - Action button { label: string, onClick: () => void }
-   * @param {string} [toast.dedupeKey] - Replace an existing toast with the same key
-   * @param {number} [toast.duration=4000] - Thời gian tự ẩn (ms)
-   * @returns {string} id của toast
+   * @param {ToastInput|string} toast - Cấu hình toast hoặc chuỗi message
+   * @returns {string|null} id của toast; null khi toast lỗi không có message
    */
   addToast: (toast) => {
     const input = typeof toast === 'string' ? { message: toast } : toast;

@@ -74,6 +74,11 @@ export function resolveDisplayCurrency(options = {}) {
 /**
  * Convert a VND base amount for display only. This helper must never be used by
  * financial calculations, API payloads or persistence code.
+ *
+ * @template T
+ * @param {T} value - Số tiền VND; trả lại nguyên giá trị khi hiển thị VND
+ * @param {{ currency?: string, vndPerUsd?: number }} [options]
+ * @returns {T | number | null} null khi không quy đổi được
  */
 export function convertVndForDisplay(value, { currency, vndPerUsd } = {}) {
   const displayCurrency = resolveDisplayCurrency({ currency, vndPerUsd });

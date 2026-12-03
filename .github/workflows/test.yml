@@ -28,10 +28,17 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: frontEnd-react/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            backEnd/server/package-lock.json
+            frontEnd-react/package-lock.json
       - run: npm ci --ignore-scripts --prefix frontEnd-react
       - run: npx --no-install oxlint --deny-warnings
         working-directory: frontEnd-react
+      # Kiểm tra kiểu cần typescript ở root và kiểu của thư viện frontend lẫn backend.
+      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --prefix backEnd/server
+      - run: npm run typecheck
 
   backend-security:
     name: Backend security and money integrity

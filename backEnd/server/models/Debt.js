@@ -31,7 +31,7 @@ const debtSchema = new mongoose.Schema({
     // Hai lần ghi trả đồng thời không được cùng vượt qua kiểm tra "không trả quá số còn lại".
     optimisticConcurrency: true,
     toJSON: {
-        transform(doc, ret) {
+        transform(doc, /** @type {Record<string, any>} */ ret) {
             ret.id = ret._id.toString();
             ret.userId = ret.userId.toString();
             ret.payments = (ret.payments || []).map(payment => ({

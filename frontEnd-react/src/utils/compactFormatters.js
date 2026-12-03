@@ -6,6 +6,7 @@ import { convertVndForDisplay, formatNumber, formatPercent, resolveDisplayCurren
 const BASE_CURRENCY = 'VND';
 
 // Vietnamese shorthand people already write: 600k, 1,5tr, 2 tỷ (X-04).
+/** @type {Array<[number, string]>} */
 const VI_COMPACT_UNITS = [[1e9, ' tỷ'], [1e6, 'tr'], [1e3, 'k']];
 
 /** Compact axis labels; only the returned label is converted, never the plotted VND value. */
