@@ -14,6 +14,45 @@ The interface supports `vi`, `en` and `zh-CN`. The saved preference is sent as
 `Accept-Language` so API messages use the same locale. Date, number, percentage
 and currency output is centralized in `src/utils/formatters.js`.
 
+Components get those formatters through `useLocaleFormat()`
+(`src/hooks/useLocaleFormat.js`). It subscribes to the language and display
+currency stores and returns `{ locale, currency, formatCurrency, formatDate,
+formatNumber }` with the same signatures as `formatters.js`, already bound to the
+current locale (and currency for amounts). The functions change identity only when
+the language, the display currency or the USD rate in use changes, so they can go
+straight into `useMemo`/`useCallback` dependency lists.
+
+## Hard-coded string report (`?i18nReport=1`, dev only)
+
+`src/i18n/LocalizationObserver.jsx` still translates Vietnamese literals in the DOM
+at run time. To measure how many each screen still has (đợt 19 is done for an area
+when every screen shows 0 in both `en` and `zh-CN`):
+
+1. Run the Vite dev server and switch the interface to English or 中文. Nothing is
+   recorded in `vi`, where the observer does not run.
+2. Open any page with `?i18nReport=1`, for example
+   `http://localhost:5173/spending/home?i18nReport=1`. The flag is kept in
+   `sessionStorage`, so in-app navigation and reloads keep recording in that tab;
+   `?i18nReport=0` turns it off.
+3. Visit the screens, open the tabs and dialogs to measure, then in the console:
+   - `__i18nReport.summary()`: one row per screen and locale. `strings` counts the
+     distinct strings the observer had to translate (digits are folded, so
+     "Còn 3 ngày" and "Còn 12 ngày" count once); `places` counts the same string in
+     different elements separately; `missing` counts Vietnamese the observer left as
+     is, which is mostly user data (wallet names, notes) and sometimes a catalog gap.
+   - `__i18nReport.list('/spending/plan')`: every string with its translation, the
+     attribute (`text`, `aria-label`, `title`…) and the nearest selector. The filter
+     matches part of the screen name or a locale.
+   - `__i18nReport.missing()`, `__i18nReport.reset()`, and
+     `copy(JSON.stringify(__i18nReport))` to export everything.
+
+A screen is the pathname. An open dialog is a screen of its own
+(`/spending/home › #settings-center-title`), and the `/spending` shell outside
+`#main-content` (sidebar, navigation, toasts) is grouped as `/spending (khung)`.
+Only what is actually rendered is recorded, so open every tab and dialog of the
+area being measured. All report code sits behind `import.meta.env.DEV` and is
+removed from production builds.
+
 ## USD display rate
 
 The backend owns a reference USD→VND snapshot and serves it at
