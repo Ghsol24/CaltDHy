@@ -28,7 +28,13 @@ async function newPage(browser, server, viewport, theme = 'light') {
 }
 
 // Where the dialog body and its labels are, so a sideways shift is caught exactly.
-const formGeometry = (page) => page.evaluate(() => {
+// The dialogs are lazy chunks: wait for the body to exist before measuring (on CI it was
+// sometimes still null right after the open click).
+const formGeometry = async (page) => {
+  await page.locator('[role="dialog"] .txn-modal-body').first().waitFor();
+  return measureFormGeometry(page);
+};
+const measureFormGeometry = (page) => page.evaluate(() => {
   const body = document.querySelector('[role="dialog"] .txn-modal-body');
   return {
     scrollLeft: body.scrollLeft,
