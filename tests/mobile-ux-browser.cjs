@@ -306,7 +306,16 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     const alerts = page.getByTestId('plan-attention');
     await expect(alerts.locator('.plan-attention-count')).toHaveText('4');
     await expect(alerts.locator('.plan-attention-lead-detail')).toBeVisible();
-    const before = await alerts.boundingBox();
+    // Measure only once the page has settled: a web font or a card above that finishes loading
+    // late can still move the strip by a few pixels (seen on CI), which is not the sheet's doing.
+    await page.evaluate(() => document.fonts.ready);
+    let before = await alerts.boundingBox();
+    for (let tries = 0; tries < 20; tries += 1) {
+      await page.waitForTimeout(100);
+      const now = await alerts.boundingBox();
+      if (JSON.stringify(now) === JSON.stringify(before)) break;
+      before = now;
+    }
     await alerts.getByRole('button', { name: 'Xem tất cả 4 việc' }).click();
     const sheet = page.getByTestId('plan-attention-sheet');
     await expect(sheet).toBeVisible();
