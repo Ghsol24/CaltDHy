@@ -670,7 +670,10 @@ function blendCssColor(color, background) {
     let intercepted;
     const waiting = new Promise(resolve => { intercepted = resolve; });
     const held = new Promise(resolve => { release = resolve; });
-    await page.route('**/api/spending', async route => {
+    // The transaction list is requested as /api/spending?range=… (month window), so match the path
+    // rather than the glob '**/api/spending', which ignores URLs that carry a query string.
+    const transactionList = url => url.pathname === '/api/spending';
+    await page.route(transactionList, async route => {
       intercepted(); await held;
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true,
         data: [{ id: 'old', desc: 'ALPHA_PRIVATE_STALE', amount: 123, date: '2026-09-21', category: 'Private', type: 'income' }] }) }).catch(() => {});
@@ -680,7 +683,7 @@ function blendCssColor(color, background) {
     assert.equal(await page.evaluate(() => localStorage.getItem('caltdhy_theme')), savedTheme);
     await expect(page.locator('html')).toHaveClass(new RegExp(`${savedTheme}-theme`));
     await second.waitForURL('**/login');
-    release(); await page.unroute('**/api/spending');
+    release(); await page.unroute(transactionList);
     await page.goto('/spending'); await page.waitForURL('**/login');
     await expect(page.locator('body')).not.toContainText('ALPHA_PRIVATE_STALE');
     assert.ok(!await page.evaluate(() => JSON.stringify(localStorage).includes('ALPHA_PRIVATE_STALE')));
