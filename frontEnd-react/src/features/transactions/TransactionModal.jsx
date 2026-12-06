@@ -1,5 +1,5 @@
 import { getUserErrorMessage } from '../../utils/userErrors.js';
-import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useRef, useMemo } from 'react';
 import '../../i18n/lazyTranslations';
 // CSS riêng của hộp thoại giao dịch (đợt 17E); ô nhập dùng chung nằm ở components/ui/txn-fields.css.
 import './transaction-modal.css';
@@ -7,10 +7,9 @@ import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useWalletStore } from '../../stores/useWalletStore';
 import { useConfirmStore } from '../../stores/useConfirmStore';
-import { spendingService } from '../../services/spendingService';
 import { TransactionRevisionHistory } from './TransactionRevisionHistory';
 import { isLockedTransaction, useDeleteTransaction } from './useDeleteTransaction';
-import { previewCategoryBudgets, requiresHistoricalConfirmation, transactionMonth } from '../../utils/transactionEditing';
+import { requiresHistoricalConfirmation, transactionMonth } from '../../utils/transactionEditing';
 import { historicalImpactMessage } from '../../utils/transactionMessages';
 import { useToastStore } from '../../stores/useToastStore';
 import { FormDialog, DialogBody } from '../../components/ui/FormDialog';
@@ -24,7 +23,9 @@ import { BREAKPOINTS, useMediaQuery } from '../../hooks/useMediaQuery';
 import { CategoryPickerList, DateSheetContent, TransactionSheet } from './TransactionMobileFields';
 
 import { Icon } from '../../components/ui/AppIcons';
-import { defaultCategoryName, describeBudgetMetrics, pickQuickCategories } from './modal/transactionModalHelpers';
+import { defaultCategoryName, pickQuickCategories } from './modal/transactionModalHelpers';
+import { useTransactionCategoryMetrics } from './modal/useTransactionCategoryMetrics';
+import { useModalDismiss } from './modal/useModalDismiss';
 import { TransactionHero } from './modal/TransactionHero';
 import { TransactionCategoryRow, TransactionDateRow, TransactionNoteRow, TransactionQuickChips, TransactionWalletRow } from './modal/TransactionListRows';
 import { getTransactionFormCopy } from './modal/transactionFormCopy';
@@ -44,7 +45,6 @@ export function TransactionModal() {
   const { t, label, lang, intlLocale } = useTranslation();
   const isAddTxnOpen = useSpendingStore((s) => s.isAddTxnOpen);
   const addTxnInitialState = useSpendingStore((s) => s.addTxnInitialState);
-  const closeAddTxnModal = useSpendingStore((s) => s.closeAddTxnModal);
   const navigateTo = useSpendingStore((s) => s.navigateTo);
 
   const addTransaction = useTransactionStore((s) => s.addTransaction);
@@ -52,11 +52,8 @@ export function TransactionModal() {
   const undoAddTransaction = useTransactionStore((s) => s.undoAddTransaction);
   const deleteTransaction = useTransactionStore((s) => s.deleteTransaction);
   const editingTransaction = useTransactionStore((s) => s.editingTransaction);
-  const closeEditTransaction = useTransactionStore((s) => s.closeEditTransaction);
   const expenseCategories = useTransactionStore((s) => s.expenseCategories);
   const incomeCategories = useTransactionStore((s) => s.incomeCategories);
-  const budgets = useTransactionStore((s) => s.budgets);
-  const budgetMonth = useTransactionStore((s) => s.budgetMonth);
   const transactions = useTransactionStore((s) => s.transactions);
 
   const wallets = useWalletStore((s) => s.wallets);
@@ -83,8 +80,6 @@ export function TransactionModal() {
   // Lỗi nhập gắn vào ô (date / category); errorMsg chỉ còn cho lỗi lưu.
   const [fieldErrors, setFieldErrors] = useState({});
   const [amountError, setAmountError] = useState('');
-  const [periodBudgets, setPeriodBudgets] = useState({ month: '', data: {}, error: false });
-  const [budgetRetry, setBudgetRetry] = useState(0);
   const [picker, setPicker] = useState(null); // phones: 'category' | 'date' | null
   // Máy tính: popover danh mục của danh sách nhóm đang mở.
   const [categoryRowOpen, setCategoryRowOpen] = useState(false);
@@ -126,70 +121,19 @@ export function TransactionModal() {
 
   const categories = type === 'expense' ? activeExpenseCats : activeIncomeCats;
 
-  const selectedPeriod = transactionMonth({ date });
+  const draftAmount = Number(String(amount).replace(/\D/g, ''));
+  const {
+    selectedPeriod, budgetReady, budgetError, setBudgetRetry, categoryMetrics, baselineMetrics, sortedCategories,
+  } = useTransactionCategoryMetrics({
+    isOpen, type, date, category, draftAmount, editingTransaction, transactions, categories, activeExpenseCats, t,
+  });
   const originalPeriod = transactionMonth(editingTransaction);
   const historicalPeriod = [originalPeriod, selectedPeriod].filter((month) => month && month < getLocalMonthString());
-  // Giao dịch chỉ được tải theo khoảng tháng: ngày ở tháng cũ chưa tải thì tải tháng đó trước khi
-  // tính "còn lại bao nhiêu" cho dòng ngân sách, kẻo tưởng tháng đó chưa chi gì.
-  const periodCovered = useTransactionStore((s) => !selectedPeriod || s.coversMonth(selectedPeriod));
-  const ensureFrom = useTransactionStore((s) => s.ensureFrom);
-  useEffect(() => {
-    if (isOpen && type === 'expense' && selectedPeriod && !periodCovered) void ensureFrom(selectedPeriod);
-  }, [isOpen, type, selectedPeriod, periodCovered, ensureFrom]);
-  const budgetReady = selectedPeriod && periodCovered && (budgetMonth === selectedPeriod || periodBudgets.month === selectedPeriod);
-  const applicableBudgets = budgetMonth === selectedPeriod ? budgets : periodBudgets.data;
-  const budgetError = budgetMonth !== selectedPeriod && periodBudgets.error && periodBudgets.month === selectedPeriod;
-
-  // The modal owns its period data so editing a past entry never changes the dashboard month.
-  useEffect(() => {
-    if (!isOpen || type !== 'expense' || !selectedPeriod || budgetMonth === selectedPeriod) return undefined;
-    let active = true;
-    setPeriodBudgets({ month: '', data: {}, error: false });
-    spendingService.getBudgets(selectedPeriod).then((response) => {
-      if (!response.success) throw new Error('budget');
-      if (active) setPeriodBudgets({ month: selectedPeriod, data: response.data || {}, error: false });
-    }).catch(() => {
-      if (active) setPeriodBudgets({ month: selectedPeriod, data: {}, error: true });
-    });
-    return () => { active = false; };
-  }, [isOpen, type, selectedPeriod, budgetMonth, budgetRetry]);
-
-  const draftAmount = Number(String(amount).replace(/\D/g, ''));
   // Thu nhập mới: cho thấy trước số dư ví sau khi nhận, để người dùng kiểm tra đúng ví và đúng số.
   const incomeWallet = type === 'income' && !editingTransaction
     ? wallets.find((wallet) => String(wallet.id) === String(walletId)) : null;
   const incomeBalanceAfter = incomeWallet && draftAmount > 0 && Number.isSafeInteger(draftAmount)
     ? (incomeWallet.currentBalance ?? incomeWallet.initialBalance ?? 0) + draftAmount : null;
-  const categoryMetrics = useMemo(() => {
-    if (type !== 'expense' || !budgetReady || budgetError) return {};
-    const metrics = previewCategoryBudgets({ transactions, budgets: applicableBudgets,
-      categories: activeExpenseCats, month: selectedPeriod, editingId: editingTransaction?.id,
-      draft: { type, amount: draftAmount, category, date, fee: editingTransaction?.fee || 0 } });
-    return describeBudgetMetrics(metrics, t);
-  }, [type, draftAmount, category, date, selectedPeriod, transactions, applicableBudgets,
-      activeExpenseCats, editingTransaction, budgetReady, budgetError, t]);
-
-  // The budget line compares "left now" with "left after saving" (and tells apart a category that was
-  // already over from one this entry pushes over), so it also needs the budgets without the draft.
-  const baselineMetrics = useMemo(() => {
-    if (type !== 'expense' || !budgetReady || budgetError) return {};
-    const metrics = previewCategoryBudgets({ transactions, budgets: applicableBudgets,
-      categories: activeExpenseCats, month: selectedPeriod, editingId: editingTransaction?.id, draft: null });
-    return describeBudgetMetrics(metrics, t);
-  }, [type, selectedPeriod, transactions, applicableBudgets, activeExpenseCats,
-      editingTransaction, budgetReady, budgetError, t]);
-
-  // Sắp xếp danh mục: Ưu tiên có hạn mức trước, sau đó là chưa đặt hạn mức (giữ nguyên trật tự cấu hình)
-  const sortedCategories = useMemo(() => {
-    if (type !== 'expense') return categories;
-    return [...categories].sort((a, b) => {
-      const mA = categoryMetrics[a.name];
-      const mB = categoryMetrics[b.name];
-      if (mA?.hasLimit && !mB?.hasLimit) return -1;
-      if (!mA?.hasLimit && mB?.hasLimit) return 1;
-      return 0;
-    });
-  }, [type, categories, categoryMetrics]);
 
   // Initialize or reset form values only when modal is opened or target editing transaction changes
   useEffect(() => {
@@ -300,45 +244,28 @@ export function TransactionModal() {
     }
   }, [isOpen, isEditing, isTouch]);
 
-  const close = useCallback(() => {
-    closeAddTxnModal();
-    closeEditTransaction();
-    setPicker(null);
-    setCategoryRowOpen(false);
-    setErrorMsg('');
-    setFieldErrors({});
-    setAmountError('');
-  }, [closeAddTxnModal, closeEditTransaction]);
   // Đóng mà không lưu (X, Esc, nền, vuốt, Hủy): nếu vừa ghi bù vài khoản thì báo tổng một lần.
   // Toast nằm dưới lớp phủ của hộp thoại nên chỉ báo sau khi đóng.
-  const dismiss = useCallback(() => {
+  const announceSavedRun = useCallback(() => {
     const saved = savedCountRef.current;
     savedCountRef.current = 0;
-    close();
     if (saved > 0) {
       addToast({ type: 'success', message: getTransactionFormCopy(lang).runSummary(saved), dedupeKey: 'txn-keep-adding' });
     }
-  }, [close, addToast, lang]);
-  const closePicker = useCallback(() => setPicker(null), []);
+  }, [addToast, lang]);
+  const { close, dismiss, closePicker, requestDismiss, handleEscape } = useModalDismiss({
+    isSubmitting: isSubmitting || isUndoing, confirmationOpen, activePicker, categoryRowOpen,
+    setPicker, setCategoryRowOpen, setErrorMsg, setFieldErrors, setAmountError, onDismiss: announceSavedRun,
+  });
   // Deletes the saved entry (not the draft); the modal closes only once it is gone.
   const handleDelete = () => {
     if (!canDelete || isSubmitting || confirmationOpen) return;
     void requestDelete(editingTransaction, { onDeleted: close });
   };
-  const requestDismiss = useCallback(() => {
-    if (!isSubmitting && !isUndoing && !confirmationOpen) dismiss();
-  }, [dismiss, isSubmitting, isUndoing, confirmationOpen]);
   // Đổi ngày / danh mục thì lỗi của ô đó không còn đúng nữa.
   useEffect(() => {
     setFieldErrors((prev) => (prev.date || prev.category ? {} : prev));
   }, [date, category]);
-
-  // Escape closes an open phone sheet first, then the modal.
-  const handleEscape = () => {
-    if (activePicker) setPicker(null);
-    else if (categoryRowOpen) setCategoryRowOpen(false);
-    else dismiss();
-  };
 
   // Sau khi lưu ở chế độ "Thêm tiếp": chuột/bàn phím thì về ô số tiền; màn cảm ứng không tự bật bàn phím,
   // chỉ cuộn form lên đầu để thấy dòng xác nhận và ô số tiền.

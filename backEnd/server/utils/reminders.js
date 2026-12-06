@@ -164,7 +164,9 @@ async function sendReminderEmails({ today = getVietnamTodayString(), now = new D
         .select('name email preferences.notifications +lastInactivityEmailAt').lean();
     let sent = 0, failed = 0;
     for (const user of users) {
-        const settings = user.preferences?.notifications || {};
+        // select() bằng chuỗi làm kiểu mongoose suy ra mất kiểu từng trường.
+        const settings = /** @type {{ dueEmail?: boolean, inactivityEmail?: boolean, emailPausedUntil?: Date | null }} */ (
+            user.preferences?.notifications || {});
         if (settings.emailPausedUntil && new Date(settings.emailPausedUntil) > now) continue;
 
         const claimed = [];
@@ -186,7 +188,7 @@ async function sendReminderEmails({ today = getVietnamTodayString(), now = new D
         if (settings.inactivityEmail) {
             // Tài khoản chưa từng ghi giao dịch nào được bỏ qua: đó là "chưa bắt đầu", không phải "vắng mặt".
             const latest = await Transaction.findOne({ userId: user._id }).sort({ createdAt: -1 }).select('createdAt').lean();
-            const idleMs = latest?.createdAt ? now - latest.createdAt : 0;
+            const idleMs = latest?.createdAt ? Number(now) - Number(latest.createdAt) : 0;
             if (idleMs >= INACTIVE_DAYS * DAY_MS && (!previousInactivityEmail || previousInactivityEmail < latest.createdAt)) {
                 const claim = await User.updateOne({ _id: user._id, lastInactivityEmailAt: previousInactivityEmail },
                     { $set: { lastInactivityEmailAt: now } });

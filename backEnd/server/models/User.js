@@ -117,7 +117,7 @@ const userSchema = new mongoose.Schema(
         // Tự động map _id -> id và loại bỏ __v khi trả về JSON
         toJSON: {
             virtuals: true,
-            transform: (doc, ret) => {
+            transform: (doc, /** @type {Record<string, any>} */ ret) => {
                 ret.id = ret._id.toString();
                 delete ret._id;
                 delete ret.__v;

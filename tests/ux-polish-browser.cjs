@@ -9,7 +9,16 @@ const { startUiFixtureServer } = require('./ui-fixture-server.cjs');
 
 // Ghim "hôm nay" cho cả dữ liệu mẫu lẫn đồng hồ trang: các kiểm tra lịch tiết kiệm
 // và "Cần chú ý" dựa trên ngày giao dịch, vốn bị kẹp về hôm nay nên đổi theo ngày chạy.
-const FIXTURE_NOW = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 27, 10, 0, 0); })();
+// Ngày 27 của tháng 30 ngày gần nhất (tháng này hoặc lùi về trước): khoản "Giữ xe định kỳ" của
+// dữ liệu mẫu tới hạn ngày 7 tháng sau, nên chỉ ở tháng 30 ngày nó mới cách đúng 10 ngày và nằm
+// trong "Cần chú ý"; tháng 31 ngày (như tháng 12) làm test đếm 5 thay vì 6.
+const FIXTURE_NOW = (() => {
+  const d = new Date();
+  for (let back = 0; ; back += 1) {
+    const daysInMonth = new Date(d.getFullYear(), d.getMonth() - back + 1, 0).getDate();
+    if (daysInMonth === 30) return new Date(d.getFullYear(), d.getMonth() - back, 27, 10, 0, 0);
+  }
+})();
 
 async function newPage(browser, server, { theme = 'green', width = 1440 } = {}) {
   const context = await browser.newContext({
@@ -125,7 +134,7 @@ check('history custom date range uses linked themed pickers', async ({ browser, 
   const range = page.locator('.transaction-filter-custom-dates');
   await expect(range.locator('.calt-date-input')).toHaveCount(2);
   assert.equal(await range.locator('input[type="date"]').count(), 0);
-  const now = new Date();
+  const now = FIXTURE_NOW;
   const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const shown = (day) => `${String(day).padStart(2, '0')}/${ym.slice(5)}/${ym.slice(0, 4)}`;
   await page.getByLabel('Từ ngày').fill(shown(10));
