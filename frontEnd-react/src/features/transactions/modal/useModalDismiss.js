@@ -16,6 +16,7 @@ export function useModalDismiss({
   setErrorMsg,
   setFieldErrors,
   setAmountError,
+  onDismiss,
 }) {
   const closeAddTxnModal = useSpendingStore((s) => s.closeAddTxnModal);
   const closeEditTransaction = useTransactionStore((s) => s.closeEditTransaction);
@@ -29,17 +30,22 @@ export function useModalDismiss({
     setFieldErrors({});
     setAmountError('');
   }, [closeAddTxnModal, closeEditTransaction, setPicker, setCategoryRowOpen, setErrorMsg, setFieldErrors, setAmountError]);
+  // dismiss: đóng mà không lưu (X, Esc, nền, vuốt, Hủy); onDismiss báo những gì đã lưu trong lượt mở này.
+  const dismiss = useCallback(() => {
+    close();
+    onDismiss?.();
+  }, [close, onDismiss]);
   const closePicker = useCallback(() => setPicker(null), [setPicker]);
   const requestDismiss = useCallback(() => {
-    if (!isSubmitting && !confirmationOpen) close();
-  }, [close, isSubmitting, confirmationOpen]);
+    if (!isSubmitting && !confirmationOpen) dismiss();
+  }, [dismiss, isSubmitting, confirmationOpen]);
 
   // Escape closes an open phone sheet first, then the modal.
   const handleEscape = () => {
     if (activePicker) setPicker(null);
     else if (categoryRowOpen) setCategoryRowOpen(false);
-    else close();
+    else dismiss();
   };
 
-  return { close, closePicker, requestDismiss, handleEscape };
+  return { close, dismiss, closePicker, requestDismiss, handleEscape };
 }

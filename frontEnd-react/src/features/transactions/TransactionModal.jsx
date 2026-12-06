@@ -1,5 +1,5 @@
 import { getUserErrorMessage } from '../../utils/userErrors.js';
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useRef, useMemo } from 'react';
 import '../../i18n/lazyTranslations';
 // CSS riêng của hộp thoại giao dịch (đợt 17E); ô nhập dùng chung nằm ở components/ui/txn-fields.css.
 import './transaction-modal.css';
@@ -33,7 +33,9 @@ import { TransactionFooterActions } from './modal/TransactionFooterActions';
 import { TransactionDateField } from './modal/TransactionDateField';
 import { TransactionCategoryField } from './modal/TransactionCategoryField';
 import { TransactionAmountField } from './modal/TransactionAmountField';
+import { KeepAddingToggle, SavedRunStatus } from './modal/TransactionKeepAdding';
 const EMPTY_EXPENSE_CATS = [];
+const EMPTY_SAVED_RUN = Object.freeze({ count: 0, last: null, undone: false });
 // Matches the CSS breakpoint where the dialog becomes a bottom sheet.
 const PHONE_QUERY = `(max-width: ${BREAKPOINTS.phone}px)`;
 // Touch screens, whose on-screen keyboard would cover the form if a field took focus.
@@ -48,6 +50,7 @@ export function TransactionModal() {
   const addTransaction = useTransactionStore((s) => s.addTransaction);
   const updateTransaction = useTransactionStore((s) => s.updateTransaction);
   const undoAddTransaction = useTransactionStore((s) => s.undoAddTransaction);
+  const deleteTransaction = useTransactionStore((s) => s.deleteTransaction);
   const editingTransaction = useTransactionStore((s) => s.editingTransaction);
   const expenseCategories = useTransactionStore((s) => s.expenseCategories);
   const incomeCategories = useTransactionStore((s) => s.incomeCategories);
@@ -80,6 +83,13 @@ export function TransactionModal() {
   const [picker, setPicker] = useState(null); // phones: 'category' | 'date' | null
   // Máy tính: popover danh mục của danh sách nhóm đang mở.
   const [categoryRowOpen, setCategoryRowOpen] = useState(false);
+  // Ghi bù: "Thêm tiếp" giữ form mở sau khi lưu (luôn tắt khi mở form); savedRun là dòng xác nhận + Hoàn tác.
+  const [keepAdding, setKeepAdding] = useState(false);
+  const [savedRun, setSavedRun] = useState(EMPTY_SAVED_RUN);
+  const [isUndoing, setIsUndoing] = useState(false);
+  const savedCountRef = useRef(0);
+  // Tháng cũ đã xác nhận một lần trong lượt mở form này thì các khoản sau cùng tháng không hỏi lại.
+  const confirmedMonthsRef = useRef(new Set());
   const isPhone = useMediaQuery(PHONE_QUERY);
   const isTouch = useMediaQuery(TOUCH_QUERY);
   // Điện thoại: tờ chọn ngày và danh mục; desktop: tờ chọn danh mục đầy đủ từ chip "Thêm…".
@@ -139,6 +149,10 @@ export function TransactionModal() {
     if (isFirstOpen || isEditTargetChanged) {
       prevOpenRef.current = true;
       prevEditIdRef.current = editingTransaction?.id || null;
+      setKeepAdding(false);
+      setSavedRun(EMPTY_SAVED_RUN);
+      savedCountRef.current = 0;
+      confirmedMonthsRef.current = new Set();
 
       if (editingTransaction) {
         setType(editingTransaction.type || 'expense');
@@ -230,9 +244,18 @@ export function TransactionModal() {
     }
   }, [isOpen, isEditing, isTouch]);
 
-  const { close, closePicker, requestDismiss, handleEscape } = useModalDismiss({
-    isSubmitting, confirmationOpen, activePicker, categoryRowOpen,
-    setPicker, setCategoryRowOpen, setErrorMsg, setFieldErrors, setAmountError,
+  // Đóng mà không lưu (X, Esc, nền, vuốt, Hủy): nếu vừa ghi bù vài khoản thì báo tổng một lần.
+  // Toast nằm dưới lớp phủ của hộp thoại nên chỉ báo sau khi đóng.
+  const announceSavedRun = useCallback(() => {
+    const saved = savedCountRef.current;
+    savedCountRef.current = 0;
+    if (saved > 0) {
+      addToast({ type: 'success', message: getTransactionFormCopy(lang).runSummary(saved), dedupeKey: 'txn-keep-adding' });
+    }
+  }, [addToast, lang]);
+  const { close, dismiss, closePicker, requestDismiss, handleEscape } = useModalDismiss({
+    isSubmitting: isSubmitting || isUndoing, confirmationOpen, activePicker, categoryRowOpen,
+    setPicker, setCategoryRowOpen, setErrorMsg, setFieldErrors, setAmountError, onDismiss: announceSavedRun,
   });
   // Deletes the saved entry (not the draft); the modal closes only once it is gone.
   const handleDelete = () => {
@@ -243,6 +266,58 @@ export function TransactionModal() {
   useEffect(() => {
     setFieldErrors((prev) => (prev.date || prev.category ? {} : prev));
   }, [date, category]);
+
+  // Sau khi lưu ở chế độ "Thêm tiếp": chuột/bàn phím thì về ô số tiền; màn cảm ứng không tự bật bàn phím,
+  // chỉ cuộn form lên đầu để thấy dòng xác nhận và ô số tiền.
+  const focusNextEntry = () => {
+    if (!isTouch) {
+      amountInputRef.current?.focus();
+      return;
+    }
+    const reduceMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    modalRef.current?.querySelector('.txn-modal-body')?.scrollTo?.({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  };
+
+  // Giữ loại, ví, ngày, danh mục; xóa số tiền và ghi chú cho khoản kế tiếp.
+  const continueAfterSave = (created, data) => {
+    savedCountRef.current += 1;
+    setSavedRun({ count: savedCountRef.current, undone: false, last: { id: created?.id || null, type: data.type,
+      amount: data.amount, category: data.category, walletId: data.walletId, date: data.date, desc: data.desc } });
+    setAmount('');
+    setDesc('');
+    setAmountError('');
+    setFieldErrors({});
+    setErrorMsg('');
+    setPicker(null);
+    setCategoryRowOpen(false);
+    focusNextEntry();
+  };
+
+  // Hoàn tác khoản vừa lưu; nếu ô số tiền đang trống thì đưa khoản đó lại vào form để sửa rồi lưu lại.
+  const handleUndoLast = async () => {
+    const last = savedRun.last;
+    if (!last?.id || savedRun.undone || isSubmitting || isUndoing || confirmationOpen) return;
+    setIsUndoing(true);
+    setErrorMsg('');
+    try {
+      await deleteTransaction(last.id);
+      savedCountRef.current = Math.max(0, savedCountRef.current - 1);
+      setSavedRun({ count: savedCountRef.current, last, undone: true });
+      if (!String(amount).replace(/\D/g, '')) {
+        setType(last.type);
+        setAmount(formatInputNumber(last.amount));
+        setCategory(last.category);
+        if (last.walletId) setWalletId(last.walletId);
+        setDate(last.date);
+        setDesc(last.desc || '');
+      }
+      if (!isTouch) amountInputRef.current?.focus();
+    } catch (err) {
+      setErrorMsg(getUserErrorMessage(err, 'error.save'));
+    } finally {
+      setIsUndoing(false);
+    }
+  };
 
   // Switch type (expense <-> income) & preserve or reset category
   const handleTypeChange = (newType) => {
@@ -273,7 +348,7 @@ export function TransactionModal() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (isSubmitting || confirmationOpen) return;
+    if (isSubmitting || isUndoing || confirmationOpen) return;
     setErrorMsg('');
     setFieldErrors({});
     setAmountError('');
@@ -334,6 +409,10 @@ export function TransactionModal() {
         const res = await addTransaction(transactionData);
         if (res?.success) {
           const createdTxn = res.data;
+          if (keepAdding) {
+            continueAfterSave(createdTxn, transactionData);
+            return;
+          }
           close();
           addToast({
             type: 'success',
@@ -355,13 +434,19 @@ export function TransactionModal() {
     try {
       const preview = { ...editingTransaction, ...transactionData };
       if (preview.type !== 'transfer') preview.toWalletId = null;
-      if (requiresHistoricalConfirmation(editingTransaction, preview, getLocalMonthString())) {
+      const month = transactionMonth(transactionData);
+      if (requiresHistoricalConfirmation(editingTransaction, preview, getLocalMonthString())
+        && (isEditing || !confirmedMonthsRef.current.has(month))) {
         await confirm({
           title: t('transaction.confirmHistorical'),
           message: historicalImpactMessage(editingTransaction, preview,
             { t, wallets: [...wallets, ...archivedWallets], locale: lang }),
           confirmText: t('transaction.confirmSave'), cancelText: t('common.cancel'),
-          confirmVariant: 'primary', onConfirm: persist
+          confirmVariant: 'primary',
+          onConfirm: async () => {
+            if (!isEditing) confirmedMonthsRef.current.add(month);
+            await persist();
+          }
         });
       } else {
         await persist();
@@ -391,10 +476,10 @@ export function TransactionModal() {
     <FormDialog
       className={isPhone ? undefined : 'txn-modal-card--pinned'}
       onClose={requestDismiss}
-      onCloseButton={close}
+      onCloseButton={dismiss}
       closeDisabled={confirmationOpen}
       onEscape={handleEscape}
-      busy={isSubmitting}
+      busy={isSubmitting || isUndoing}
       panelRef={modalRef}
       titleId="txn-modal-title"
       swipeToClose={!activePicker}
@@ -410,6 +495,8 @@ export function TransactionModal() {
         {/* Form Body */}
         <form onSubmit={handleSubmit} noValidate inert={activePicker ? true : undefined}>
           <DialogBody className={`txn-modal-body--transaction${isPhone ? '' : ' txn-p3'}`}>
+          {!isEditing && <SavedRunStatus run={savedRun} copy={formCopy} onUndo={handleUndoLast}
+            disabled={isSubmitting || isUndoing || confirmationOpen} />}
           {isPhone ? (<>
             {historicalPeriod.length > 0 && <div className="txn-period-notice" role="status">
               <strong>{t('transaction.historicalPeriod', { month: formatDate(`${historicalPeriod[0]}-01`, 'month', { locale: lang }) })}</strong>
@@ -441,7 +528,7 @@ export function TransactionModal() {
             <TransactionAmountField type={type} amount={amount} amountError={amountError} amountInputRef={amountInputRef} handleAmountChange={handleAmountChange} />
 
             {/* 3. Smart Category Selection Grid */}
-            <TransactionCategoryField error={fieldErrors.category} baselineMetrics={baselineMetrics} budgetError={budgetError} budgetReady={budgetReady} category={category} categoryMetrics={categoryMetrics} close={close} draftAmount={draftAmount} isPhone={isPhone} navigateTo={navigateTo} selectedPeriod={selectedPeriod} setBudgetRetry={setBudgetRetry} setCategory={setCategory} setPicker={setPicker} sortedCategories={sortedCategories} type={type} />
+            <TransactionCategoryField error={fieldErrors.category} baselineMetrics={baselineMetrics} budgetError={budgetError} budgetReady={budgetReady} category={category} categoryMetrics={categoryMetrics} close={dismiss} draftAmount={draftAmount} isPhone={isPhone} navigateTo={navigateTo} selectedPeriod={selectedPeriod} setBudgetRetry={setBudgetRetry} setCategory={setCategory} setPicker={setPicker} sortedCategories={sortedCategories} type={type} />
 
             {/* 4. Ví và 5. Ngày: chung một hàng trên desktop (hộp thoại ~600px), xếp dọc trên điện thoại */}
             <div className="txn-field-row">
@@ -475,6 +562,8 @@ export function TransactionModal() {
                 maxLength={100}
               />
             </FormField>
+
+            {!isEditing && <KeepAddingToggle variant="row" checked={keepAdding} onChange={setKeepAdding} copy={formCopy} />}
 
             {isEditing && <TransactionRevisionHistory key={editingTransaction.id}
               transactionId={editingTransaction.id} wallets={[...wallets, ...archivedWallets]} />}
@@ -512,7 +601,7 @@ export function TransactionModal() {
               handleAmountChange={handleAmountChange} category={category} categoryMetrics={categoryMetrics}
               baselineMetrics={baselineMetrics} budgetReady={budgetReady} budgetError={budgetError}
               selectedPeriod={selectedPeriod} draftAmount={draftAmount} setBudgetRetry={setBudgetRetry}
-              onSetLimit={() => { close(); navigateTo('plan', 'budgets'); }}
+              onSetLimit={() => { dismiss(); navigateTo('plan', 'budgets'); }}
               incomeLine={incomeLine}
               periodNotice={historicalPeriod.length > 0 && <div className="txn-period-notice" role="status">
                 <strong>{t('transaction.historicalPeriod', { month: formatDate(`${historicalPeriod[0]}-01`, 'month', { locale: lang }) })}</strong>
@@ -527,7 +616,7 @@ export function TransactionModal() {
               <div className="txn-empty-categories" role="status">
                 <h4 className="txn-empty-title">{t('transaction.noCategory')}</h4>
                 <p className="txn-empty-desc">{t('transaction.noCategoryHint')}</p>
-                <button type="button" className="txn-empty-cta-btn" onClick={() => { close(); navigateTo('plan', 'budgets'); }}>
+                <button type="button" className="txn-empty-cta-btn" onClick={() => { dismiss(); navigateTo('plan', 'budgets'); }}>
                   {t('transaction.setupCategory')}
                 </button>
               </div>
@@ -565,7 +654,8 @@ export function TransactionModal() {
           </DialogBody>
 
           {/* 7. Footer CTA Actions */}
-          <TransactionFooterActions canDelete={canDelete} close={close} draftAmount={draftAmount} handleDelete={handleDelete} isEditing={isEditing} isPhone={isPhone} isSubmitting={isSubmitting} type={type} />
+          <TransactionFooterActions canDelete={canDelete} close={dismiss} draftAmount={draftAmount} handleDelete={handleDelete} isEditing={isEditing} isPhone={isPhone} isSubmitting={isSubmitting || isUndoing} type={type}
+            keepAdding={keepAdding} setKeepAdding={setKeepAdding} />
         </form>
 
         {activePicker === 'category' && (

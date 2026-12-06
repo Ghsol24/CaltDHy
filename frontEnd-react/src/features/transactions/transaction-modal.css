@@ -1368,6 +1368,162 @@
   justify-content: center;
 }
 
+/* Ghi bù — máy tính: nút bật/tắt "Thêm tiếp" bên trái nút Lưu (đúng chỗ "Xóa" đứng khi sửa).
+   Cùng họ nút với Lưu (.btn--lg, cùng chiều cao và bo góc) nhưng là nút phụ: rộng vừa chữ, chữ nhỏ,
+   màu nhạt. Khi bật thì nhuốm màu hành động và đổi dấu + thành dấu tích. */
+.txn-modal-footer--p3 .txn-keep-adding {
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 8px 14px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-sm);
+  white-space: nowrap;
+}
+
+.txn-modal-footer--p3 .txn-keep-adding:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.txn-modal-footer--p3 .txn-keep-adding[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-action-bg) 12%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-action-bg) 45%, transparent);
+  color: var(--color-link);
+}
+
+.txn-modal-footer--p3 .txn-keep-adding[aria-pressed="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-action-bg) 18%, var(--color-surface));
+  color: var(--color-link);
+}
+
+/* Ghi bù — điện thoại: dòng công tắc cuối form (track/thumb theo mẫu .recurring-term-switch,
+   chép lại vì class đó nằm trong CSS của nhóm Kế hoạch, tải ở chunk khác) */
+.txn-keep-adding-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 10px 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md, 10px);
+  cursor: pointer;
+}
+
+.txn-keep-adding-row__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-xs);
+  line-height: 1.35;
+}
+
+.txn-keep-adding-row__copy strong {
+  color: var(--color-text);
+  font-size: var(--font-sm);
+  font-weight: 650;
+}
+
+.txn-keep-adding-row input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.txn-keep-adding-row__switch {
+  position: relative;
+  display: inline-block;
+  width: 42px;
+  height: 24px;
+  flex: 0 0 42px;
+  border-radius: 99px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-neutral-bg);
+  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease;
+}
+
+.txn-keep-adding-row__switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast) ease;
+}
+
+.txn-keep-adding-row input:checked + .txn-keep-adding-row__switch {
+  background: var(--color-action-bg);
+  border-color: var(--color-action-bg);
+}
+
+.txn-keep-adding-row input:checked + .txn-keep-adding-row__switch::after {
+  transform: translateX(18px);
+}
+
+.txn-keep-adding-row input:focus-visible + .txn-keep-adding-row__switch {
+  outline: 2px solid var(--color-link);
+  outline-offset: 3px;
+}
+
+/* Ghi bù: một dòng xác nhận sau mỗi lần lưu, kèm Hoàn tác cho khoản vừa lưu */
+.txn-run-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--color-success-border);
+  border-radius: var(--radius-md, 10px);
+  background: var(--color-success-bg);
+  color: var(--color-text);
+  font-size: var(--font-sm);
+}
+
+.txn-run-status__icon {
+  flex: 0 0 auto;
+  color: var(--color-success);
+}
+
+.txn-run-status__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.txn-run-status__undo {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  color: var(--color-link);
+  font-family: var(--font-sans);
+  font-size: var(--font-sm);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.txn-run-status__undo:hover {
+  text-decoration: underline;
+}
+
+.txn-run-status__undo:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
 .txn-btn-delete--text {
   display: inline-flex;
   align-items: center;

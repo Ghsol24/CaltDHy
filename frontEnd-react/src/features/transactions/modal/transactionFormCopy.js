@@ -10,7 +10,14 @@ const COPY = {
     balanceAfter: ({ wallet, amount }) => `Sau khi nạp · ${wallet} đạt ${amount}`,
     balanceNow: ({ wallet, amount }) => `Nhận vào ${wallet} · số dư ${amount}`,
     saveIncome: 'Lưu thu nhập', saveChanges: 'Lưu thay đổi',
-    chooseCategory: 'Chọn danh mục', noCategories: 'Chưa có danh mục'
+    chooseCategory: 'Chọn danh mục', noCategories: 'Chưa có danh mục',
+    keepAdding: 'Thêm tiếp', keepAddingRow: 'Thêm tiếp sau khi lưu',
+    keepAddingHint: 'Giữ ngày và ví cho khoản kế tiếp',
+    runSaved: (count) => `Đã lưu ${count} khoản`,
+    // Số tiền đứng trước để màn hẹp có cắt "…" thì vẫn thấy khoản vừa lưu.
+    runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
+    runUndone: 'Đã hoàn tác khoản vừa lưu',
+    runSummary: (count) => `Đã thêm ${count} giao dịch.`
   },
   en: {
     rowCategory: 'Category', rowIncomeSource: 'Source',
@@ -21,7 +28,13 @@ const COPY = {
     balanceAfter: ({ wallet, amount }) => `After this · ${wallet} reaches ${amount}`,
     balanceNow: ({ wallet, amount }) => `Into ${wallet} · balance ${amount}`,
     saveIncome: 'Save income', saveChanges: 'Save changes',
-    chooseCategory: 'Choose a category', noCategories: 'No categories yet'
+    chooseCategory: 'Choose a category', noCategories: 'No categories yet',
+    keepAdding: 'Add another', keepAddingRow: 'Keep adding after saving',
+    keepAddingHint: 'Keeps the date and account for the next entry',
+    runSaved: (count) => `${count} saved`,
+    runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
+    runUndone: 'Last entry undone',
+    runSummary: (count) => (count === 1 ? 'Added 1 transaction.' : `Added ${count} transactions.`)
   },
   'zh-CN': {
     rowCategory: '分类', rowIncomeSource: '来源',
@@ -32,7 +45,13 @@ const COPY = {
     balanceAfter: ({ wallet, amount }) => `存入后 · ${wallet} 余额 ${amount}`,
     balanceNow: ({ wallet, amount }) => `存入 ${wallet} · 余额 ${amount}`,
     saveIncome: '保存收入', saveChanges: '保存更改',
-    chooseCategory: '选择分类', noCategories: '暂无分类'
+    chooseCategory: '选择分类', noCategories: '暂无分类',
+    keepAdding: '继续添加', keepAddingRow: '保存后继续添加',
+    keepAddingHint: '为下一笔保留日期和账户',
+    runSaved: (count) => `已保存 ${count} 笔`,
+    runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
+    runUndone: '已撤销上一笔',
+    runSummary: (count) => `已添加 ${count} 笔交易。`
   }
 };
 
