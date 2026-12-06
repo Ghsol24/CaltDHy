@@ -890,9 +890,10 @@ async function check(name, work) {
   await check('desktop "Thêm tiếp" keeps the form open with date, wallet and category; undo refills the form', async () => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await openAdd();
-    const keep = addDialog.locator('.txn-keep-adding input');
-    await expect(keep).not.toBeChecked();
-    await keep.check();
+    const keep = addDialog.getByRole('button', { name: 'Thêm tiếp', exact: true });
+    await expect(keep).toHaveAttribute('aria-pressed', 'false');
+    await keep.click();
+    await expect(keep).toHaveAttribute('aria-pressed', 'true');
     await addDialog.locator('.txn-day-chip', { hasText: 'Hôm qua' }).click();
     await saveEntry('12000', 'Ghi bù 1');
     await expect(runStatus).toContainText('Đã lưu 1 khoản');
@@ -901,7 +902,7 @@ async function check(name, work) {
     await expect(addDialog.locator('#txn-amount-input')).toBeFocused();
     await expect(addDialog.locator('#txn-desc-input')).toHaveValue('');
     await expect(addDialog.locator('.txn-day-chip', { hasText: 'Hôm qua' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(keep).toBeChecked();
+    await expect(keep).toHaveAttribute('aria-pressed', 'true');
     await saveEntry('8000', 'Ghi bù 2');
     await expect(runStatus).toContainText('Đã lưu 2 khoản');
     await expect(runStatus).toContainText(/8\.000\s*₫/);
@@ -930,7 +931,7 @@ async function check(name, work) {
 
     await page.getByRole('button', { name: 'Thêm giao dịch', exact: true }).first().click();
     await expect(addDialog).toBeVisible();
-    await expect(keep).not.toBeChecked();
+    await expect(keep).toHaveAttribute('aria-pressed', 'false');
     await expect(runStatus).toHaveCount(0);
     await expect(addDialog.locator('.txn-day-chip', { hasText: 'Hôm nay' })).toHaveAttribute('aria-pressed', 'true');
     await addDialog.locator('.txn-modal-close-btn').click();
@@ -939,7 +940,7 @@ async function check(name, work) {
 
   await check('"Thêm tiếp" asks once per past month while the form stays open', async () => {
     await openAdd();
-    await addDialog.locator('.txn-keep-adding input').check();
+    await addDialog.getByRole('button', { name: 'Thêm tiếp', exact: true }).click();
     await addDialog.locator('#txn-date-input').fill('2026-09-15');
     await saveEntry('3000', 'Ghi bù tháng 9 — 1');
     await expect(confirmation).toBeVisible();

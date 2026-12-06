@@ -1368,31 +1368,31 @@
   justify-content: center;
 }
 
-/* Ghi bù — máy tính: ô "Thêm tiếp" bên trái nút Lưu (đúng chỗ "Xóa" đứng khi sửa) */
-.txn-keep-adding {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 4px;
+/* Ghi bù — máy tính: nút bật/tắt "Thêm tiếp" bên trái nút Lưu (đúng chỗ "Xóa" đứng khi sửa).
+   Cùng họ nút với Lưu (.btn--lg, cùng chiều cao và bo góc) nhưng là nút phụ: rộng vừa chữ, chữ nhỏ,
+   màu nhạt. Khi bật thì nhuốm màu hành động và đổi dấu + thành dấu tích. */
+.txn-modal-footer--p3 .txn-keep-adding {
+  flex: 0 0 auto;
+  gap: 6px;
+  padding: 8px 14px;
   color: var(--color-text-secondary);
   font-size: var(--font-sm);
-  font-weight: 600;
   white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
 }
 
-.txn-keep-adding:hover {
+.txn-modal-footer--p3 .txn-keep-adding:hover:not(:disabled) {
   color: var(--color-text);
 }
 
-.txn-keep-adding input {
-  width: 18px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--color-action-bg);
-  cursor: pointer;
+.txn-modal-footer--p3 .txn-keep-adding[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--color-action-bg) 12%, var(--color-surface));
+  border-color: color-mix(in srgb, var(--color-action-bg) 45%, transparent);
+  color: var(--color-link);
+}
+
+.txn-modal-footer--p3 .txn-keep-adding[aria-pressed="true"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-action-bg) 18%, var(--color-surface));
+  color: var(--color-link);
 }
 
 /* Ghi bù — điện thoại: dòng công tắc cuối form (track/thumb theo mẫu .recurring-term-switch,

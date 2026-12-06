@@ -1,10 +1,11 @@
 import React, { useId } from 'react';
 import { Icon } from '../../../components/ui/AppIcons';
+import { Button } from '../../../components/ui/Button';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { formatCurrency, formatDate } from '../../../utils/formatters';
 
 /**
- * Ghi bù: ô "Thêm tiếp" giữ form mở sau khi lưu. Máy tính là ô tick cạnh nút Lưu (variant "footer"),
+ * Ghi bù: "Thêm tiếp" giữ form mở sau khi lưu. Máy tính là nút bật/tắt cạnh nút Lưu (variant "footer"),
  * điện thoại là dòng công tắc ở cuối form (variant "row"). Luôn tắt mỗi lần mở form.
  */
 export function KeepAddingToggle({ variant = 'footer', checked, onChange, copy, disabled = false }) {
@@ -24,13 +25,15 @@ export function KeepAddingToggle({ variant = 'footer', checked, onChange, copy, 
       </label>
     );
   }
-  // Gợi ý nằm ngoài <label> để tên của ô chỉ là "Thêm tiếp"; gợi ý đọc như mô tả.
+  // Máy tính: nút bật/tắt cùng họ với nút Lưu (btn--lg) nhưng kiểu phụ, chỉ rộng vừa chữ.
   return (
     <>
-      <label className="txn-keep-adding" title={copy.keepAddingHint}>
-        <input type="checkbox" checked={checked} onChange={handleChange} disabled={disabled} aria-describedby={hintId} />
+      <Button size="lg" className="txn-keep-adding" aria-pressed={checked} disabled={disabled}
+        onClick={() => onChange(!checked)} title={copy.keepAddingHint} aria-describedby={hintId}>
+        <Icon name={checked ? 'check' : 'plus'} width="16" height="16" fill="none" stroke="currentColor"
+          strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
         <span>{copy.keepAdding}</span>
-      </label>
+      </Button>
       <span id={hintId} className="u-sr-only">{copy.keepAddingHint}</span>
     </>
   );
