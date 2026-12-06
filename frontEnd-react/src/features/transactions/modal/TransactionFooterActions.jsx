@@ -5,15 +5,20 @@ import { DialogFooter } from '../../../components/ui/FormDialog';
 import { formatCurrency } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { getTransactionFormCopy } from './transactionFormCopy';
+import { KeepAddingToggle } from './TransactionKeepAdding';
 
-export function TransactionFooterActions({ canDelete, close, draftAmount, handleDelete, isEditing, isPhone, isSubmitting, type }) {
+export function TransactionFooterActions({ canDelete, close, draftAmount, handleDelete, isEditing, isPhone, isSubmitting, type,
+  keepAdding = false, setKeepAdding }) {
   const { t, lang } = useTranslation();
   if (!isPhone) {
-    // Máy tính, "Phương án 3": thêm mới chỉ có một nút chính rộng hết (đóng bằng X / Esc);
+    // Máy tính, "Phương án 3": thêm mới có ô "Thêm tiếp" bên trái nút chính (đóng bằng X / Esc);
     // sửa thì "Xóa" dạng chữ đỏ bên trái và "Lưu thay đổi".
     const copy = getTransactionFormCopy(lang);
     return (
       <DialogFooter className={`txn-modal-footer--p3${canDelete ? ' txn-modal-footer--with-delete' : ''}`}>
+        {!isEditing && setKeepAdding && (
+          <KeepAddingToggle variant="footer" checked={keepAdding} onChange={setKeepAdding} copy={copy} />
+        )}
         {canDelete && (
           <button
             type="button"

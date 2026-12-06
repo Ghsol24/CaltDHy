@@ -871,6 +871,125 @@ async function check(name, work) {
       await modal.locator('.txn-modal-close-btn').click();
     } finally { await page.unroute(septemberBudget); }
   });
+
+  // Ghi bù: "Thêm tiếp" giữ form mở, giữ ngày/ví/danh mục, xóa số tiền + ghi chú; luôn tắt khi mở lại.
+  const addDialog = page.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true });
+  const runStatus = addDialog.locator('.txn-run-status');
+  const summaryToast = text => page.locator('.toast-item__message', { hasText: text });
+  async function openAdd() {
+    await page.goto('/spending/home');
+    await page.getByRole('button', { name: 'Thêm giao dịch', exact: true }).first().click();
+    await expect(addDialog).toBeVisible();
+  }
+  async function saveEntry(amount, note) {
+    await addDialog.locator('#txn-amount-input').fill(amount);
+    await addDialog.locator('#txn-desc-input').fill(note);
+    await addDialog.locator('.txn-btn-submit').click();
+  }
+
+  await check('desktop "Thêm tiếp" keeps the form open with date, wallet and category; undo refills the form', async () => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await openAdd();
+    const keep = addDialog.locator('.txn-keep-adding input');
+    await expect(keep).not.toBeChecked();
+    await keep.check();
+    await addDialog.locator('.txn-day-chip', { hasText: 'Hôm qua' }).click();
+    await saveEntry('12000', 'Ghi bù 1');
+    await expect(runStatus).toContainText('Đã lưu 1 khoản');
+    await expect(addDialog).toBeVisible();
+    await expect(addDialog.locator('#txn-amount-input')).toHaveValue('');
+    await expect(addDialog.locator('#txn-amount-input')).toBeFocused();
+    await expect(addDialog.locator('#txn-desc-input')).toHaveValue('');
+    await expect(addDialog.locator('.txn-day-chip', { hasText: 'Hôm qua' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(keep).toBeChecked();
+    await saveEntry('8000', 'Ghi bù 2');
+    await expect(runStatus).toContainText('Đã lưu 2 khoản');
+    await expect(runStatus).toContainText(/8\.000\s*₫/);
+    let saved = await ledger();
+    const one = saved.find(tx => tx.desc === 'Ghi bù 1'), two = saved.find(tx => tx.desc === 'Ghi bù 2');
+    assert.ok(one && two, 'Both entries are saved');
+    assert.equal(one.date, '2026-10-01');
+    assert.equal(two.date, '2026-10-01', 'The date stays for the next entry');
+    assert.equal(two.walletId, one.walletId, 'The wallet stays for the next entry');
+    assert.equal(two.category, one.category, 'The category stays for the next entry');
+    assert.equal(one.walletId, primary.id);
+
+    await runStatus.locator('.txn-run-status__undo').click();
+    await expect(runStatus).toContainText('Đã hoàn tác khoản vừa lưu');
+    await expect(runStatus).toContainText('Đã lưu 1 khoản');
+    await expect(runStatus.locator('.txn-run-status__undo')).toHaveCount(0);
+    await expect(addDialog.locator('#txn-amount-input')).toHaveValue('8.000');
+    await expect(addDialog.locator('#txn-desc-input')).toHaveValue('Ghi bù 2');
+    saved = await ledger();
+    assert.ok(!saved.some(tx => tx.desc === 'Ghi bù 2'), 'Undo deletes the last entry');
+    assert.ok(saved.some(tx => tx.desc === 'Ghi bù 1'), 'Undo keeps the earlier entry');
+
+    await addDialog.locator('.txn-modal-close-btn').click();
+    await expect(addDialog).toHaveCount(0);
+    await expect(summaryToast('Đã thêm 1 giao dịch.')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Thêm giao dịch', exact: true }).first().click();
+    await expect(addDialog).toBeVisible();
+    await expect(keep).not.toBeChecked();
+    await expect(runStatus).toHaveCount(0);
+    await expect(addDialog.locator('.txn-day-chip', { hasText: 'Hôm nay' })).toHaveAttribute('aria-pressed', 'true');
+    await addDialog.locator('.txn-modal-close-btn').click();
+    await expect(addDialog).toHaveCount(0);
+  });
+
+  await check('"Thêm tiếp" asks once per past month while the form stays open', async () => {
+    await openAdd();
+    await addDialog.locator('.txn-keep-adding input').check();
+    await addDialog.locator('#txn-date-input').fill('2026-09-15');
+    await saveEntry('3000', 'Ghi bù tháng 9 — 1');
+    await expect(confirmation).toBeVisible();
+    await confirmation.locator('.confirm-dialog-btn').last().click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(runStatus).toContainText('Đã lưu 1 khoản');
+    await saveEntry('4000', 'Ghi bù tháng 9 — 2');
+    await expect(runStatus).toContainText('Đã lưu 2 khoản');
+    await expect(confirmation).toHaveCount(0, { message: 'The same past month is confirmed only once' });
+    const saved = (await ledger()).filter(tx => tx.desc.startsWith('Ghi bù tháng 9'));
+    assert.deepEqual(saved.map(tx => tx.date).sort(), ['2026-09-15', '2026-09-15']);
+    await page.keyboard.press('Escape');
+    await expect(addDialog).toHaveCount(0);
+    await expect(summaryToast('Đã thêm 2 giao dịch.')).toBeVisible();
+  });
+
+  await check('phone "Thêm tiếp" is a switch row at the end of the form and never opens the keyboard', async () => {
+    const phone = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block', timezoneId: 'Asia/Ho_Chi_Minh',
+      viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await context.storageState() });
+    try {
+      const touch = await phone.newPage();
+      touch.on('pageerror', error => errors.push(error.message));
+      await touch.goto('/spending/home');
+      await touch.getByRole('button', { name: 'Thêm giao dịch', exact: true }).first().tap();
+      const sheet = touch.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true });
+      await expect(sheet).toBeVisible();
+      const row = sheet.locator('.txn-keep-adding-row');
+      const toggle = row.getByRole('switch', { name: 'Thêm tiếp sau khi lưu' });
+      await expect(toggle).not.toBeChecked();
+      await expect(sheet.locator('.txn-keep-adding')).toHaveCount(0, { message: 'Phones have no footer checkbox' });
+      await expect(sheet.locator('.txn-btn-cancel')).toBeVisible();
+      await expect(sheet.locator('.txn-btn-submit')).toBeVisible();
+      await row.scrollIntoViewIfNeeded();
+      await row.tap();
+      await expect(toggle).toBeChecked();
+      await sheet.locator('#txn-amount-input').fill('5000');
+      await sheet.locator('#txn-desc-input').fill('Ghi bù điện thoại');
+      await sheet.locator('.txn-btn-submit').tap();
+      await expect(sheet.locator('.txn-run-status')).toContainText('Đã lưu 1 khoản');
+      await expect(sheet).toBeVisible();
+      await expect(sheet.locator('#txn-amount-input')).toHaveValue('');
+      await touch.waitForTimeout(150);
+      assert.equal(await touch.evaluate(() => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)), false,
+        'Saving with "Thêm tiếp" on a phone must not open the keyboard');
+      if (saveEvidence) await touch.screenshot({ path: path.join(evidenceDir, 'keep-adding-mobile.png') });
+      await sheet.locator('.txn-modal-close-btn').tap();
+      await expect(sheet).toHaveCount(0);
+      await expect(touch.locator('.toast-item__message', { hasText: 'Đã thêm 1 giao dịch.' })).toBeVisible();
+    } finally { await phone.close(); }
+  });
   assert.deepEqual(errors, []);
   console.log(`PASS ${passed} transaction period/browser scenarios; screenshots: ${evidenceDir}`);
   await context.close();
