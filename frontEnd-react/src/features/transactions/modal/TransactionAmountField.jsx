@@ -2,7 +2,8 @@ import React from 'react';
 import { FormField } from '../../../components/ui/FormField';
 import { useTranslation } from '../../../i18n/useTranslation';
 
-export function TransactionAmountField({ amount, amountError, amountInputRef, handleAmountChange, type = 'expense' }) {
+/** Ô số tiền trên điện thoại; `inputProps` đến từ useMoneyField (bàn phím số riêng hoặc bàn phím của máy). */
+export function TransactionAmountField({ amountError, amountInputRef, inputProps, type = 'expense' }) {
   const { t } = useTranslation();
   return (
     <FormField label={t('transaction.amount')} htmlFor="txn-amount-input" error={amountError || undefined}>
@@ -13,11 +14,10 @@ export function TransactionAmountField({ amount, amountError, amountInputRef, ha
             id="txn-amount-input"
             ref={amountInputRef}
             type="text"
-            inputMode="numeric"
+            autoComplete="off"
             className="txn-amount-input"
             placeholder="0"
-            value={amount}
-            onChange={handleAmountChange}
+            {...inputProps}
             required
             aria-required="true"
             aria-invalid={invalid || undefined}
