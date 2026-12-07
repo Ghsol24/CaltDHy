@@ -75,7 +75,7 @@
   background: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-money);
-  font-size: var(--font-sm, 14px);
+  font-size: var(--font-sm);
   font-weight: 600;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -93,7 +93,7 @@
   overflow: hidden;
   color: var(--color-text-secondary);
   font-family: var(--font-money);
-  font-size: var(--font-base, 16px);
+  font-size: var(--font-lg);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -122,7 +122,7 @@
   box-shadow: 0 1px 0 var(--color-border);
   color: var(--color-text);
   font-family: var(--font-money);
-  font-size: 24px;
+  font-size: var(--font-4xl);
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
@@ -145,7 +145,7 @@
   box-shadow: none;
   color: var(--color-on-action);
   font-family: var(--font-sans);
-  font-size: var(--font-base, 16px);
+  font-size: var(--font-lg);
   font-weight: 700;
 }
 
@@ -155,7 +155,7 @@
 
 .money-keypad__key--action.is-equals {
   font-family: var(--font-money);
-  font-size: 26px;
+  font-size: var(--font-4xl);
 }
 
 .money-keypad__key--action:active {
@@ -172,7 +172,7 @@
 
 /* Ô tiền đang hiện phép tính: chữ nhỏ lại cho vừa "1.250.000 + 300.000". */
 .txn-amount-input[data-expression] {
-  font-size: var(--font-3xl, 28px);
+  font-size: var(--font-4xl);
 }
 
 @media (prefers-reduced-motion: reduce) {

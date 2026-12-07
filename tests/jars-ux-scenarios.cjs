@@ -87,7 +87,8 @@ module.exports = async function runJarsUxScenarios({ page, check, backend, user,
     await fit(dialog, label);
     const result = await dialog.evaluate(element => {
       const box = element.getBoundingClientRect();
-      const footer = element.querySelector('.jar-dialog-footer')?.getBoundingClientRect();
+      // Điện thoại: khi bàn phím số đang mở, nó thay chỗ footer (phím Nạp/Rút nằm trong bàn phím).
+      const footer = (element.querySelector('.money-keypad') || element.querySelector('.jar-dialog-footer'))?.getBoundingClientRect();
       const header = element.querySelector('.txn-modal-header').getBoundingClientRect();
       return { left: box.left, top: box.top, right: box.right, bottom: box.bottom,
         width: box.width, height: box.height, viewportWidth: innerWidth, viewportHeight: innerHeight,

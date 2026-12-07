@@ -13,7 +13,7 @@
     "test:transaction-period": "node tests/transaction-period-browser.cjs",
     "test:budget-month": "node tests/budget-month-browser.cjs",
     "test:ux-budget": "node tests/ux-performance-budget.cjs",
-    "test:e2e": "npm run build --prefix frontEnd-react && npm run test:ux-budget && npm run test:browser && npm run test:transaction-period && npm run test:budget-month && npm run test:cash-flow && npm run test:mobile-ux && node tests/theme-contrast-browser.cjs && node tests/mobile-section-nav-browser.cjs && node tests/ux-polish-browser.cjs && node tests/dialog-popover-browser.cjs && node tests/command-palette-browser.cjs",
+    "test:e2e": "npm run build --prefix frontEnd-react && npm run test:ux-budget && npm run test:browser && npm run test:transaction-period && npm run test:budget-month && npm run test:cash-flow && npm run test:mobile-ux && node tests/theme-contrast-browser.cjs && node tests/mobile-section-nav-browser.cjs && node tests/ux-polish-browser.cjs && node tests/dialog-popover-browser.cjs && node tests/command-palette-browser.cjs && node tests/money-keypad-browser.cjs",
     "test:all": "npm test && npm run test:e2e && npm run check:release",
     "check:release": "node scripts/release.cjs --check",
     "prepare:release": "node scripts/release.cjs --prepare",
