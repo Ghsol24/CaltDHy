@@ -18,6 +18,7 @@ import { Icon } from '../../components/ui/AppIcons';
 import { CYCLE_OPTIONS } from './recurring/cycleOptions';
 import { RecurringNotesSection } from './recurring/RecurringNotesSection';
 import { RecurringScheduleSection } from './recurring/RecurringScheduleSection';
+import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import { RecurringIdentitySection } from './recurring/RecurringIdentitySection';
 import './recurring-modal.css';
 export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
@@ -121,6 +122,16 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
   const walRef = useRef(null);
   const cycRef = useRef(null);
   const newCatInputRef = useRef(null);
+  const amountInputRef = useRef(null);
+  // Điện thoại: Số tiền mỗi kỳ dùng bàn phím số riêng; "Xong" thu bàn phím.
+  const amountField = useMoneyField({
+    inputRef: amountInputRef,
+    value: amount,
+    onValueChange: (formatted) => {
+      setFieldErrors((prev) => (prev.amount ? { ...prev, amount: undefined } : prev));
+      setAmount(formatted);
+    },
+  });
 
 
   // Đổi ngày / ví thì lỗi của các ô đó không còn đúng nữa.
@@ -266,17 +277,6 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
     setIsAddingNewCategory(false);
   };
 
-  const handleAmountChange = (e) => {
-    setFieldErrors((prev) => (prev.amount ? { ...prev, amount: undefined } : prev));
-    const rawVal = e.target.value.replace(/\D/g, '');
-    if (!rawVal) {
-      setAmount('');
-      return;
-    }
-    const num = parseInt(rawVal, 10);
-    setAmount(num ? formatInputNumber(num) : '');
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -393,7 +393,7 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
             )}
             <RecurringIdentitySection errors={fieldErrors} isIncome={isIncome} catRef={catRef} category={category} categoryDisplayName={categoryDisplayName} handleCreateNewCategory={handleCreateNewCategory} handleNameChange={handleNameChange} isAddingNewCategory={isAddingNewCategory} isCategoryDropdownOpen={isCategoryDropdownOpen} name={name} nameInputRef={nameInputRef} newCatInputName={newCatInputName} newCatInputRef={newCatInputRef} setCategory={setCategory} setIsAddingNewCategory={setIsAddingNewCategory} setIsCategoryDropdownOpen={setIsCategoryDropdownOpen} setIsCycleDropdownOpen={setIsCycleDropdownOpen} setIsWalletDropdownOpen={setIsWalletDropdownOpen} setNewCatInputName={setNewCatInputName} syncedExpenseCategories={activeCategories} />
 
-            <RecurringScheduleSection errors={fieldErrors} isIncome={isIncome} amount={amount} cycRef={cycRef} cycle={cycle} endDate={endDate} handleAmountChange={handleAmountChange} hasArchivedWallet={hasArchivedWallet} hasEndDate={hasEndDate} installmentToEdit={installmentToEdit} isCycleDropdownOpen={isCycleDropdownOpen} isWalletDropdownOpen={isWalletDropdownOpen} nextDueDate={nextDueDate} selectedCycleLabel={selectedCycleLabel} selectedWallet={selectedWallet} setCycle={setCycle} setEndDate={setEndDate} setHasEndDate={setHasEndDate} setIsCategoryDropdownOpen={setIsCategoryDropdownOpen} setIsCycleDropdownOpen={setIsCycleDropdownOpen} setIsWalletDropdownOpen={setIsWalletDropdownOpen} setNextDueDate={setNextDueDate} setWalletId={setWalletId} walRef={walRef} wallets={wallets} />
+            <RecurringScheduleSection errors={fieldErrors} isIncome={isIncome} amountInputRef={amountInputRef} amountInputProps={amountField.inputProps} cycRef={cycRef} cycle={cycle} endDate={endDate} hasArchivedWallet={hasArchivedWallet} hasEndDate={hasEndDate} installmentToEdit={installmentToEdit} isCycleDropdownOpen={isCycleDropdownOpen} isWalletDropdownOpen={isWalletDropdownOpen} nextDueDate={nextDueDate} selectedCycleLabel={selectedCycleLabel} selectedWallet={selectedWallet} setCycle={setCycle} setEndDate={setEndDate} setHasEndDate={setHasEndDate} setIsCategoryDropdownOpen={setIsCategoryDropdownOpen} setIsCycleDropdownOpen={setIsCycleDropdownOpen} setIsWalletDropdownOpen={setIsWalletDropdownOpen} setNextDueDate={setNextDueDate} setWalletId={setWalletId} walRef={walRef} wallets={wallets} />
 
             <RecurringNotesSection note={note} setNote={setNote} />
 
@@ -415,6 +415,7 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
             </Button>
           </DialogFooter>
         </form>
+        {amountField.keypad}
     </FormDialog>
   );
 }

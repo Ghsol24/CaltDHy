@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
+import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import { Button } from '../../components/ui/Button';
 import { useJarStore } from '../../stores/useJarStore';
 import { useToastStore } from '../../stores/useToastStore';
@@ -52,10 +53,9 @@ export function JarModal({ isOpen, onClose, jarToEdit = null, returnFocusRef }) 
   const cleanTarget = parseAmount(target);
   const current = isEditing ? Number(jarToEdit.current) || 0 : parseAmount(initialAmount);
   const remaining = Math.max(0, cleanTarget - current);
-  const updateAmount = (setter) => (event) => {
-    const digits = event.target.value.replace(/\D/g, '');
-    setter(digits ? formatInputNumber(digits) : '');
-  };
+  // Điện thoại: Mục tiêu và Số ban đầu dùng bàn phím số riêng; "Xong" thu bàn phím.
+  const targetField = useMoneyField({ inputRef: targetInputRef, value: target, onValueChange: (formatted) => setTarget(formatted) });
+  const initialField = useMoneyField({ inputRef: initialInputRef, value: initialAmount, onValueChange: (formatted) => setInitialAmount(formatted) });
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -118,8 +118,8 @@ export function JarModal({ isOpen, onClose, jarToEdit = null, returnFocusRef }) 
           <FormField label={text('target')} htmlFor={`${id}-target`} id={`${id}-target-field`} error={error?.field === 'target' ? error.message : undefined}>
             {({ describedBy, invalid }) => (
               <div className="jm-money-box">
-                <input id={`${id}-target`} ref={targetInputRef} className="jm-input jm-money-input" inputMode="numeric"
-                  value={target} onChange={updateAmount(setTarget)} placeholder="0" required disabled={isSubmitting}
+                <input id={`${id}-target`} ref={targetInputRef} className="jm-input jm-money-input" autoComplete="off"
+                  {...targetField.inputProps} placeholder="0" required disabled={isSubmitting}
                   aria-invalid={invalid || undefined} aria-describedby={describedBy} />
                 <span className="jm-money-suffix" aria-hidden="true">₫</span>
               </div>
@@ -140,8 +140,8 @@ export function JarModal({ isOpen, onClose, jarToEdit = null, returnFocusRef }) 
             hint={text('initialHint')} error={error?.field === 'initial' ? error.message : undefined}>
             {({ describedBy, invalid }) => (
               <div className="jm-money-box">
-                <input id={`${id}-initial`} ref={initialInputRef} className="jm-input jm-money-input" inputMode="numeric"
-                  value={initialAmount} onChange={updateAmount(setInitialAmount)} placeholder="0" disabled={isSubmitting}
+                <input id={`${id}-initial`} ref={initialInputRef} className="jm-input jm-money-input" autoComplete="off"
+                  {...initialField.inputProps} placeholder="0" disabled={isSubmitting}
                   aria-invalid={invalid || undefined} aria-describedby={describedBy} />
                 <span className="jm-money-suffix" aria-hidden="true">₫</span>
               </div>
@@ -168,6 +168,8 @@ export function JarModal({ isOpen, onClose, jarToEdit = null, returnFocusRef }) 
         {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
         {error?.field === 'save' && <p className="jm-error" role="alert">{error.message}</p>}
       </form>
+      {targetField.keypad}
+      {initialField.keypad}
     </JarDialog>
   );
 }

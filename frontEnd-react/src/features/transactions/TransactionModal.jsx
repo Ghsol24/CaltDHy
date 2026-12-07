@@ -23,7 +23,9 @@ import { BREAKPOINTS, useMediaQuery } from '../../hooks/useMediaQuery';
 import { CategoryPickerList, DateSheetContent, TransactionSheet } from './TransactionMobileFields';
 
 import { Icon } from '../../components/ui/AppIcons';
-import { defaultCategoryName, pickQuickCategories } from './modal/transactionModalHelpers';
+import { defaultCategoryName, pickFrequentAmounts, pickQuickCategories } from './modal/transactionModalHelpers';
+import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
+import { getMoneyKeypadCopy } from '../../components/ui/money-keypad/moneyKeypadCopy';
 import { useTransactionCategoryMetrics } from './modal/useTransactionCategoryMetrics';
 import { useModalDismiss } from './modal/useModalDismiss';
 import { TransactionHero } from './modal/TransactionHero';
@@ -99,6 +101,34 @@ export function TransactionModal() {
   const amountInputRef = useRef(null);
   const prevOpenRef = useRef(false);
   const prevEditIdRef = useRef(null);
+
+  // Số tiền đã định dạng (50000 → 50.000) từ bàn phím số riêng hoặc bàn phím của máy (useMoneyField).
+  const setAmountValue = useCallback((formatted, num) => {
+    setAmount(formatted);
+    if (num > 0) {
+      setAmountError('');
+      setErrorMsg('');
+      setFieldErrors({});
+    }
+  }, []);
+  // Điện thoại: dải gợi ý trên bàn phím số là các số tiền hay dùng của danh mục đang chọn.
+  const frequentAmounts = useMemo(
+    () => (isPhone ? pickFrequentAmounts(transactions, { type, category }).map((value) => ({ value })) : []),
+    [isPhone, transactions, type, category]
+  );
+  const keypadCopy = getMoneyKeypadCopy(lang);
+  const amountField = useMoneyField({
+    inputRef: amountInputRef,
+    value: amount,
+    onValueChange: setAmountValue,
+    action: 'submit',
+    actionLabel: isEditing ? keypadCopy.update : keypadCopy.save,
+    actionTone: type === 'income' ? 'income' : undefined,
+    suggestions: frequentAmounts,
+    suggestionsLabel: keypadCopy.suggestions(category ? label(category) : ''),
+    // Thêm mới trên điện thoại: bàn phím số mở sẵn; sửa thì chỉ mở khi chạm ô số tiền.
+    autoOpen: isOpen && !isEditing,
+  });
 
 
   // Fetch wallets if list is empty
@@ -267,12 +297,17 @@ export function TransactionModal() {
     setFieldErrors((prev) => (prev.date || prev.category ? {} : prev));
   }, [date, category]);
 
-  // Sau khi lưu ở chế độ "Thêm tiếp": chuột/bàn phím thì về ô số tiền; màn cảm ứng không tự bật bàn phím,
-  // chỉ cuộn form lên đầu để thấy dòng xác nhận và ô số tiền.
+  // Sau khi lưu ở chế độ "Thêm tiếp": chuột/bàn phím thì về ô số tiền; màn cảm ứng không tự bật bàn phím
+  // của máy, chỉ cuộn form lên đầu để thấy dòng xác nhận và ô số tiền — có bàn phím số riêng thì giữ nó mở
+  // để gõ ngay khoản kế tiếp.
   const focusNextEntry = () => {
     if (!isTouch) {
       amountInputRef.current?.focus();
       return;
+    }
+    if (amountField.enabled) {
+      amountInputRef.current?.focus({ preventScroll: true });
+      amountField.open();
     }
     const reduceMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     modalRef.current?.querySelector('.txn-modal-body')?.scrollTo?.({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -330,21 +365,6 @@ export function TransactionModal() {
     }
   };
 
-  // Realtime thousand group formatting (e.g. 50000 -> 50.000)
-  const handleAmountChange = (e) => {
-    const rawVal = e.target.value.replace(/\D/g, '');
-    if (!rawVal) {
-      setAmount('');
-      return;
-    }
-    const num = parseInt(rawVal, 10);
-    setAmount(num ? formatInputNumber(num) : '');
-    if (num > 0) {
-      setAmountError('');
-      setErrorMsg('');
-      setFieldErrors({});
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -359,6 +379,7 @@ export function TransactionModal() {
     if (!numAmount || numAmount <= 0) {
       setAmountError(t('transaction.amountPositive'));
       amountInputRef.current?.focus();
+      amountField.open();
       return;
     }
 
@@ -525,7 +546,7 @@ export function TransactionModal() {
             </div>
 
             {/* 2. Amount field */}
-            <TransactionAmountField type={type} amount={amount} amountError={amountError} amountInputRef={amountInputRef} handleAmountChange={handleAmountChange} />
+            <TransactionAmountField type={type} amountError={amountError} amountInputRef={amountInputRef} inputProps={amountField.inputProps} />
 
             {/* 3. Smart Category Selection Grid */}
             <TransactionCategoryField error={fieldErrors.category} baselineMetrics={baselineMetrics} budgetError={budgetError} budgetReady={budgetReady} category={category} categoryMetrics={categoryMetrics} close={dismiss} draftAmount={draftAmount} isPhone={isPhone} navigateTo={navigateTo} selectedPeriod={selectedPeriod} setBudgetRetry={setBudgetRetry} setCategory={setCategory} setPicker={setPicker} sortedCategories={sortedCategories} type={type} />
@@ -598,7 +619,7 @@ export function TransactionModal() {
 
             <TransactionHero
               type={type} amount={amount} amountError={amountError} amountInputRef={amountInputRef}
-              handleAmountChange={handleAmountChange} category={category} categoryMetrics={categoryMetrics}
+              handleAmountChange={amountField.inputProps.onChange} category={category} categoryMetrics={categoryMetrics}
               baselineMetrics={baselineMetrics} budgetReady={budgetReady} budgetError={budgetError}
               selectedPeriod={selectedPeriod} draftAmount={draftAmount} setBudgetRetry={setBudgetRetry}
               onSetLimit={() => { dismiss(); navigateTo('plan', 'budgets'); }}
@@ -657,6 +678,7 @@ export function TransactionModal() {
           <TransactionFooterActions canDelete={canDelete} close={dismiss} draftAmount={draftAmount} handleDelete={handleDelete} isEditing={isEditing} isPhone={isPhone} isSubmitting={isSubmitting || isUndoing} type={type}
             keepAdding={keepAdding} setKeepAdding={setKeepAdding} />
         </form>
+        {amountField.keypad}
 
         {activePicker === 'category' && (
           <TransactionSheet title={t('transaction.chooseCategory')} onClose={closePicker}>

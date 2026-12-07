@@ -5,13 +5,14 @@ import { useToastStore } from '../../stores/useToastStore';
 import { FormDialog, DialogBody, DialogFooter } from '../../components/ui/FormDialog';
 import { FormField } from '../../components/ui/FormField';
 import { Button } from '../../components/ui/Button';
-import { formatCurrency, formatInputNumber, getLocalDateString } from '../../utils/formatters';
+import { formatCurrency, getLocalDateString } from '../../utils/formatters';
 import { WalletOutlineIcon } from './WalletsTab';
 import { CustomWalletDropdown } from '../../components/ui/CustomWalletDropdown';
 import { CustomDatePicker } from '../../components/ui/CustomDatePicker';
 import { sortWalletsByBalance } from '../../utils/walletSort';
 
 import { Icon } from '../../components/ui/AppIcons';
+import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import './wallet-dialogs.css';
 export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
   const { wallets, transferMoney, fetchWallets } = useWalletStore();
@@ -31,6 +32,25 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
 
   const modalRef = useRef(null);
   const amountInputRef = useRef(null);
+  const feeInputRef = useRef(null);
+  // Điện thoại: bàn phím số riêng; ô số tiền tự focus khi mở nên bàn phím mở sẵn.
+  const amountField = useMoneyField({
+    inputRef: amountInputRef,
+    value: amount,
+    onValueChange: (formatted) => {
+      setAmount(formatted);
+      setFieldErrors((prev) => (prev.amount ? { ...prev, amount: undefined } : prev));
+    },
+    action: 'submit',
+    actionLabel: 'Chuyển',
+  });
+  const feeField = useMoneyField({
+    inputRef: feeInputRef,
+    value: fee,
+    onValueChange: (formatted) => setFee(formatted),
+    action: 'submit',
+    actionLabel: 'Chuyển',
+  });
 
 
   useEffect(() => {
@@ -72,26 +92,6 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
 
   if (!isOpen) return null;
 
-  const handleAmountChange = (e) => {
-    const rawVal = e.target.value.replace(/\D/g, '');
-    if (!rawVal) {
-      setAmount('');
-      return;
-    }
-    const num = parseInt(rawVal, 10);
-    setAmount(num ? formatInputNumber(num) : '');
-  };
-
-  const handleFeeChange = (e) => {
-    const rawVal = e.target.value.replace(/\D/g, '');
-    if (!rawVal) {
-      setFee('');
-      return;
-    }
-    const num = parseInt(rawVal, 10);
-    setFee(num ? formatInputNumber(num) : '');
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
@@ -116,6 +116,7 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
     if (!cleanAmount || cleanAmount <= 0) {
       setFieldErrors({ amount: 'Vui lòng nhập số tiền chuyển hợp lệ (> 0).' });
       amountInputRef.current?.focus();
+      amountField.open();
       return;
     }
 
@@ -241,14 +242,10 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
                       id="transfer-amount"
                       ref={amountInputRef}
                       type="text"
-                      inputMode="numeric"
+                      autoComplete="off"
                       className="modal-pro-amount-input"
                       placeholder="0"
-                      value={amount}
-                      onChange={(e) => {
-                        handleAmountChange(e);
-                        if (fieldErrors.amount) setFieldErrors((prev) => ({ ...prev, amount: undefined }));
-                      }}
+                      {...amountField.inputProps}
                       required
                       aria-invalid={invalid || undefined}
                       aria-describedby={describedBy}
@@ -278,12 +275,12 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
                     </div>
                     <input
                       id="transfer-fee"
+                      ref={feeInputRef}
                       type="text"
-                      inputMode="numeric"
+                      autoComplete="off"
                       className="modal-pro-amount-input"
                       placeholder="0"
-                      value={fee}
-                      onChange={handleFeeChange}
+                      {...feeField.inputProps}
                       aria-describedby={describedBy}
                     />
                     <span className="modal-pro-amount-suffix">₫</span>
@@ -341,6 +338,8 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
             </Button>
           </DialogFooter>
         </form>
+        {amountField.keypad}
+        {feeField.keypad}
     </FormDialog>
   );
 }

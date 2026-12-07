@@ -1,6 +1,7 @@
 const copy = {
   vi: {
     depositTitle: 'Nạp tiền vào hũ', withdrawTitle: 'Rút tiền từ hũ',
+    keypadDeposit: 'Nạp', keypadWithdraw: 'Rút',
     depositAmountLabel: 'Số tiền nạp', withdrawAmountLabel: 'Số tiền rút',
     quickAmounts: 'Chọn nhanh số tiền', fillGoal: 'Nạp đủ mục tiêu', withdrawAll: 'Rút tất cả',
     sourceWallet: 'Chuyển từ ví', destinationWallet: 'Nhận vào ví',
@@ -23,6 +24,7 @@ const copy = {
   },
   en: {
     depositTitle: 'Add money to jar', withdrawTitle: 'Withdraw from jar',
+    keypadDeposit: 'Add', keypadWithdraw: 'Withdraw',
     depositAmountLabel: 'Amount to add', withdrawAmountLabel: 'Amount to withdraw',
     quickAmounts: 'Quick amounts', fillGoal: 'Fill to goal', withdrawAll: 'Withdraw all',
     sourceWallet: 'Transfer from wallet', destinationWallet: 'Receive into wallet',
@@ -45,6 +47,7 @@ const copy = {
   },
   'zh-CN': {
     depositTitle: '存入储蓄罐', withdrawTitle: '从储蓄罐取款',
+    keypadDeposit: '存入', keypadWithdraw: '取出',
     depositAmountLabel: '存入金额', withdrawAmountLabel: '取出金额',
     quickAmounts: '快捷金额', fillGoal: '存满目标', withdrawAll: '全部取出',
     sourceWallet: '转出钱包', destinationWallet: '收款钱包',

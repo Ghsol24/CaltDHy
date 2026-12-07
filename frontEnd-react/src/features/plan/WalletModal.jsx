@@ -9,6 +9,7 @@ import { formatCurrency, formatInputNumber } from '../../utils/formatters';
 import { WalletOutlineIcon } from './WalletsTab';
 
 import { Icon } from '../../components/ui/AppIcons';
+import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import './wallet-dialogs.css';
 const PRESET_COLORS = [
   '#078A59', // Brand Mint Emerald
@@ -47,6 +48,11 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
 
   const modalRef = useRef(null);
   const nameInputRef = useRef(null);
+  const balanceInputRef = useRef(null);
+  const limitInputRef = useRef(null);
+  // Điện thoại: Số dư và Hạn mức dùng bàn phím số riêng; "Xong" thu bàn phím để về các ô còn lại.
+  const balanceField = useMoneyField({ inputRef: balanceInputRef, value: initialBalance, onValueChange: (formatted) => setInitialBalance(formatted) });
+  const limitField = useMoneyField({ inputRef: limitInputRef, value: creditLimit, onValueChange: (formatted) => setCreditLimit(formatted) });
 
 
   useEffect(() => {
@@ -94,26 +100,6 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
   // Handle Type Change
   const handleTypeChange = (newType) => {
     setType(newType);
-  };
-
-  const handleBalanceChange = (e) => {
-    const rawVal = e.target.value.replace(/\D/g, '');
-    if (!rawVal) {
-      setInitialBalance('');
-      return;
-    }
-    const num = parseInt(rawVal, 10);
-    setInitialBalance(num ? formatInputNumber(num) : '');
-  };
-
-  const handleLimitChange = (e) => {
-    const rawVal = e.target.value.replace(/\D/g, '');
-    if (!rawVal) {
-      setCreditLimit('');
-      return;
-    }
-    const num = parseInt(rawVal, 10);
-    setCreditLimit(num ? formatInputNumber(num) : '');
   };
 
   const handleSubmit = async (e) => {
@@ -250,12 +236,12 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
                   </div>
                   <input
                     id="wallet-balance"
+                    ref={balanceInputRef}
                     type="text"
-                    inputMode="numeric"
+                    autoComplete="off"
                     className="modal-pro-amount-input"
                     placeholder="0"
-                    value={initialBalance}
-                    onChange={handleBalanceChange}
+                    {...balanceField.inputProps}
                     aria-describedby={describedBy}
                   />
                   <div className="amount-currency-pill" title="Đơn vị tiền tệ">
@@ -275,12 +261,12 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
                   </div>
                   <input
                     id="wallet-limit"
+                    ref={limitInputRef}
                     type="text"
-                    inputMode="numeric"
+                    autoComplete="off"
                     className="modal-pro-amount-input"
                     placeholder="0"
-                    value={creditLimit}
-                    onChange={handleLimitChange}
+                    {...limitField.inputProps}
                   />
                   <div className="amount-currency-pill">
                     <span>₫</span>
@@ -414,6 +400,8 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
             </Button>
           </DialogFooter>
         </form>
+        {balanceField.keypad}
+        {limitField.keypad}
     </FormDialog>
   );
 }

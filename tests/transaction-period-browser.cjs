@@ -476,16 +476,15 @@ async function check(name, work) {
       const plain = await touch.locator('.txn-item[role="button"]').nth(1).evaluate(element => getComputedStyle(element).backgroundColor);
       assert.equal(tint, plain, 'The tapped row keeps no hover tint');
       if (saveEvidence) await touch.screenshot({ path: path.join(evidenceDir, 'home-rows-after-tap-mobile.png') });
-      // Adding on a touch phone does not focus the amount either: the person taps it when ready.
+      // Adding on a touch phone starts in the amount with the app's own number pad: the field has
+      // inputmode="none", so the phone keyboard stays down.
       await touch.getByRole('button', { name: 'Thêm giao dịch', exact: true }).first().tap();
       const addSheet = touch.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true });
       await expect(addSheet).toBeVisible();
-      await touch.waitForTimeout(150);
-      assert.equal(await touch.evaluate(() => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)), false,
-        'Opening the add sheet must not open the phone keyboard');
-      if (saveEvidence) await touch.screenshot({ path: path.join(evidenceDir, 'add-sheet-no-keyboard-mobile.png') });
-      await addSheet.locator('#txn-amount-input').tap();
+      await expect(addSheet.locator('.money-keypad')).toBeVisible();
       await expect(addSheet.locator('#txn-amount-input')).toBeFocused();
+      await expect(addSheet.locator('#txn-amount-input')).toHaveAttribute('inputmode', 'none');
+      if (saveEvidence) await touch.screenshot({ path: path.join(evidenceDir, 'add-sheet-keypad-mobile.png') });
       await addSheet.locator('.txn-modal-close-btn').tap();
       await expect(addSheet).toHaveCount(0);
     } finally { await phone.close(); }
@@ -957,7 +956,7 @@ async function check(name, work) {
     await expect(summaryToast('Đã thêm 2 giao dịch.')).toBeVisible();
   });
 
-  await check('phone "Thêm tiếp" is a switch row at the end of the form and never opens the keyboard', async () => {
+  await check('phone "Thêm tiếp" is a switch row at the end of the form; the number pad stays open for the next entry', async () => {
     const phone = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block', timezoneId: 'Asia/Ho_Chi_Minh',
       viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: await context.storageState() });
     try {
@@ -967,24 +966,36 @@ async function check(name, work) {
       await touch.getByRole('button', { name: 'Thêm giao dịch', exact: true }).first().tap();
       const sheet = touch.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true });
       await expect(sheet).toBeVisible();
+      // Thêm mới: bàn phím số mở sẵn; footer [Hủy][Lưu] nhường chỗ cho phím Lưu trong bàn phím.
+      const keypad = sheet.locator('.money-keypad');
+      const amountInput = sheet.locator('#txn-amount-input');
+      await expect(keypad).toBeVisible();
+      await expect(sheet.locator('.txn-btn-submit')).toBeHidden();
       const row = sheet.locator('.txn-keep-adding-row');
       const toggle = row.getByRole('switch', { name: 'Thêm tiếp sau khi lưu' });
       await expect(toggle).not.toBeChecked();
       await expect(sheet.locator('.txn-keep-adding')).toHaveCount(0, { message: 'Phones have no footer checkbox' });
-      await expect(sheet.locator('.txn-btn-cancel')).toBeVisible();
-      await expect(sheet.locator('.txn-btn-submit')).toBeVisible();
       await row.scrollIntoViewIfNeeded();
       await row.tap();
       await expect(toggle).toBeChecked();
-      await sheet.locator('#txn-amount-input').fill('5000');
+      for (const key of ['5', '000']) await keypad.locator(`[data-key="${key}"]`).tap();
+      await expect(amountInput).toHaveValue('5.000');
+      // Ô Ghi chú cần bàn phím của máy: bàn phím số thu lại và footer hiện lại.
       await sheet.locator('#txn-desc-input').fill('Ghi bù điện thoại');
-      await sheet.locator('.txn-btn-submit').tap();
+      await expect(keypad).toHaveCount(0);
+      await expect(sheet.locator('.txn-btn-cancel')).toBeVisible();
+      await expect(sheet.locator('.txn-btn-submit')).toBeVisible();
+      await amountInput.tap();
+      await expect(keypad).toBeVisible();
+      await keypad.locator('[data-key="action"]').tap();
       await expect(sheet.locator('.txn-run-status')).toContainText('Đã lưu 1 khoản');
       await expect(sheet).toBeVisible();
-      await expect(sheet.locator('#txn-amount-input')).toHaveValue('');
-      await touch.waitForTimeout(150);
-      assert.equal(await touch.evaluate(() => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)), false,
-        'Saving with "Thêm tiếp" on a phone must not open the keyboard');
+      await expect(amountInput).toHaveValue('');
+      // Khoản kế tiếp gõ ngay: ô số tiền vẫn focus và bàn phím số vẫn mở, bàn phím của máy không bật.
+      await expect(amountInput).toBeFocused();
+      await expect(keypad).toBeVisible();
+      assert.equal(await touch.evaluate(() => document.activeElement?.inputMode), 'none',
+        'Saving with "Thêm tiếp" on a phone must not open the phone keyboard');
       if (saveEvidence) await touch.screenshot({ path: path.join(evidenceDir, 'keep-adding-mobile.png') });
       await sheet.locator('.txn-modal-close-btn').tap();
       await expect(sheet).toHaveCount(0);

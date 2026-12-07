@@ -1,0 +1,188 @@
+/* Bàn phím số riêng (điện thoại). Tải cùng chunk của các form có ô tiền, không vào CSS ban đầu. */
+
+.money-keypad-slot {
+  flex-shrink: 0;
+}
+
+.money-keypad-slot:empty {
+  display: none;
+}
+
+/* Bàn phím đang mở thì footer của hộp thoại tạm ẩn: nút hành động đã nằm trong bàn phím,
+   còn Hủy là nút ✕ trên tiêu đề. Chạm ô chữ khác / ⌄ thì footer hiện lại. */
+.txn-modal-card:has(> .money-keypad-slot:not(:empty)) .txn-modal-footer,
+.blimit-dialog:has(> .money-keypad-slot:not(:empty)) .blimit-foot,
+.calt-sheet:has(> .money-keypad-slot:not(:empty)) .calt-sheet-footer {
+  display: none;
+}
+
+.money-keypad {
+  --mk-key-h: 52px;
+  --mk-gap: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mk-gap);
+  padding: 4px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  background: var(--color-surface-muted);
+  border-top: 1px solid var(--color-border);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+  animation: moneyKeypadIn 180ms var(--ease-smooth, ease-out);
+}
+
+/* Máy thấp (iPhone SE…): phím thấp lại để thân form vẫn thấy ô Số tiền và Danh mục. */
+@media (max-height: 700px) {
+  .money-keypad {
+    --mk-key-h: 46px;
+    --mk-gap: 5px;
+  }
+}
+
+@keyframes moneyKeypadIn {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* Dải trên cùng luôn giữ chỗ, để bàn phím không nhảy khi gợi ý hay kết quả xuất hiện. */
+.money-keypad__strip {
+  display: flex;
+  align-items: center;
+  height: 40px;
+  min-width: 0;
+}
+
+.money-keypad__chips {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0 2px;
+}
+
+.money-keypad__chips::-webkit-scrollbar {
+  display: none;
+}
+
+.money-keypad__chip {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-money);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.money-keypad__chip[aria-pressed='true'] {
+  border-color: var(--color-link);
+  background: color-mix(in srgb, var(--color-link) 10%, var(--color-surface));
+  color: var(--color-link);
+}
+
+.money-keypad__result {
+  margin: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-family: var(--font-money);
+  font-size: var(--font-lg);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.money-keypad__result.is-error {
+  color: var(--color-danger);
+}
+
+.money-keypad__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: var(--mk-key-h);
+  gap: var(--mk-gap);
+}
+
+.money-keypad__key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md, 12px);
+  background: var(--color-surface);
+  box-shadow: 0 1px 0 var(--color-border);
+  color: var(--color-text);
+  font-family: var(--font-money);
+  font-size: var(--font-4xl);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 80ms ease-out, background-color 80ms ease-out;
+}
+
+.money-keypad__key--fn {
+  background: color-mix(in srgb, var(--color-text) 6%, var(--color-surface));
+  color: var(--color-text-secondary);
+}
+
+.money-keypad__key:active {
+  background: color-mix(in srgb, var(--color-text) 14%, var(--color-surface));
+  transform: scale(0.96);
+}
+
+.money-keypad__key--action {
+  background: var(--color-action-bg);
+  box-shadow: none;
+  color: var(--color-on-action);
+  font-family: var(--font-sans);
+  font-size: var(--font-lg);
+  font-weight: 700;
+}
+
+.money-keypad__key--action.is-income {
+  background: var(--color-income-solid);
+}
+
+.money-keypad__key--action.is-equals {
+  font-family: var(--font-money);
+  font-size: var(--font-4xl);
+}
+
+.money-keypad__key--action:active {
+  background: color-mix(in srgb, var(--color-action-bg) 86%, black);
+}
+
+.money-keypad__key--action.is-income:active {
+  background: color-mix(in srgb, var(--color-income-solid) 86%, black);
+}
+
+.money-keypad__key--action[aria-disabled='true'] {
+  opacity: 0.5;
+}
+
+/* Ô tiền đang hiện phép tính: chữ nhỏ lại cho vừa "1.250.000 + 300.000". */
+.txn-amount-input[data-expression] {
+  font-size: var(--font-4xl);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .money-keypad {
+    animation: none;
+  }
+
+  .money-keypad__key,
+  .money-keypad__key:active {
+    transform: none;
+    transition: none;
+  }
+}

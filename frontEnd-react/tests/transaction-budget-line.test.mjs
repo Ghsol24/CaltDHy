@@ -93,3 +93,36 @@ test('the chosen category always has a quick chip, replacing the last one', asyn
   assert.deepEqual(pickQuickCategories(cats, [], 'expense', 'f').map((c) => c.name), ['A', 'B', 'C', 'F']);
   assert.deepEqual(pickQuickCategories(cats.slice(0, 2), [], 'expense', 'A').map((c) => c.name), ['A', 'B']);
 });
+
+// Bàn phím số (điện thoại): dải gợi ý số tiền hay dùng của danh mục đang chọn.
+test('frequent amounts: repeated amounts of the chosen category, top 3 by count then recency, shown ascending', async () => {
+  const { pickFrequentAmounts } = await import('../src/features/transactions/modal/transactionModalHelpers.js');
+  const now = new Date(2026, 11, 7);
+  const eat = (amount, date, extra = {}) => ({ type: 'expense', category: 'Food & Dining', amount, date, ...extra });
+  const txns = [
+    eat(30000, '2026-12-06'), eat(30000, '2026-12-01'), eat(30000, '2026-11-20'),
+    eat(35000, '2026-12-05'), eat(35000, '2026-11-02'),
+    eat(40000, '2026-11-30'), eat(40000, '2026-11-01'),
+    eat(25000, '2026-10-01'), eat(25000, '2026-10-02'), // cùng 2 lần nhưng cũ hơn 40.000 → bị đẩy ra
+    eat(120000, '2026-12-04'), // chỉ 1 lần → không phải "hay dùng"
+  ];
+  assert.deepEqual(pickFrequentAmounts(txns, { type: 'expense', category: 'food & dining', now }), [30000, 35000, 40000]);
+});
+
+test('frequent amounts skip old, automatic, other-type and other-category entries', async () => {
+  const { pickFrequentAmounts } = await import('../src/features/transactions/modal/transactionModalHelpers.js');
+  const now = new Date(2026, 11, 7);
+  const base = { type: 'expense', category: 'Coffee', amount: 35000 };
+  const txns = [
+    { ...base, date: '2026-08-01' }, { ...base, date: '2026-08-02' }, // quá 90 ngày
+    { ...base, date: '2026-12-01', jarId: 'j1' }, { ...base, date: '2026-12-02', jarId: 'j1' },
+    { ...base, date: '2026-12-01', installmentId: 'i1' }, { ...base, date: '2026-12-02', installmentId: 'i1' },
+    { ...base, date: '2026-12-01', systemGenerated: true }, { ...base, date: '2026-12-02', systemGenerated: true },
+    { ...base, type: 'income', date: '2026-12-01' }, { ...base, type: 'income', date: '2026-12-02' },
+    { ...base, category: 'Food & Dining', date: '2026-12-01' }, { ...base, category: 'Food & Dining', date: '2026-12-02' },
+    { ...base, amount: 0, date: '2026-12-01' }, { ...base, amount: 0, date: '2026-12-02' },
+  ];
+  assert.deepEqual(pickFrequentAmounts(txns, { type: 'expense', category: 'Coffee', now }), []);
+  assert.deepEqual(pickFrequentAmounts(txns, { type: 'expense', category: '', now }), []);
+  assert.deepEqual(pickFrequentAmounts([], { type: 'expense', category: 'Coffee', now }), []);
+});

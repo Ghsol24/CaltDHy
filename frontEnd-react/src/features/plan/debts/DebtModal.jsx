@@ -1,4 +1,5 @@
 import React, { useId, useRef, useState } from 'react';
+import { useMoneyField } from '../../../components/ui/money-keypad/useMoneyField';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useDebtStore } from '../../../stores/useDebtStore';
 import { useToastStore } from '../../../stores/useToastStore';
@@ -29,6 +30,7 @@ export function DebtModal({ debt, presetPerson = '', personNames, onClose, onSav
   const [direction, setDirection] = useState(debt?.direction || 'lent');
   const [person, setPerson] = useState(debt?.person || presetPerson);
   const [amount, setAmount] = useState(debt ? formatInputNumber(debt.amount) : '');
+  const amountRef = useRef(null);
   const [startDate, setStartDate] = useState(debt?.startDate || getLocalDateString());
   const [hasDue, setHasDue] = useState(Boolean(debt?.dueDate));
   const [dueDate, setDueDate] = useState(debt?.dueDate || '');
@@ -79,6 +81,12 @@ export function DebtModal({ debt, presetPerson = '', personNames, onClose, onSav
   };
 
   const clearError = (key) => setErrors((current) => (current[key] ? { ...current, [key]: undefined } : current));
+  // Điện thoại: Số tiền nợ dùng bàn phím số riêng; "Xong" thu bàn phím để điền tiếp ngày, ghi chú.
+  const amountField = useMoneyField({
+    inputRef: amountRef,
+    value: amount,
+    onValueChange: (formatted) => { setAmount(formatted); clearError('amount'); },
+  });
   const datalistId = `${baseId}-people`;
 
   return (
@@ -148,13 +156,12 @@ export function DebtModal({ debt, presetPerson = '', personNames, onClose, onSav
               <div className={`txn-amount-box${invalid ? ' has-error' : ''}`}>
                 <input
                   id={`${baseId}-amount`}
+                  ref={amountRef}
                   type="text"
-                  inputMode="numeric"
                   autoComplete="off"
                   className="txn-amount-input"
                   placeholder="0"
-                  value={amount}
-                  onChange={(e) => { setAmount(formatInputNumber(e.target.value)); clearError('amount'); }}
+                  {...amountField.inputProps}
                   aria-invalid={invalid || undefined}
                   aria-describedby={describedBy}
                 />
@@ -229,6 +236,7 @@ export function DebtModal({ debt, presetPerson = '', personNames, onClose, onSav
           </Button>
         </DialogFooter>
       </form>
+      {amountField.keypad}
     </FormDialog>
   );
 }
