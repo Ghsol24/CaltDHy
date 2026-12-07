@@ -106,6 +106,44 @@ export function pickQuickCategories(categories, transactions, type, selectedName
   return visible;
 }
 
+/** Số chip "số tiền hay dùng" trên dải gợi ý của bàn phím số (điện thoại). */
+export const FREQUENT_AMOUNT_COUNT = 3;
+/** Một số tiền phải lặp lại ít nhất chừng này lần mới được coi là "hay dùng". */
+export const FREQUENT_AMOUNT_MIN_COUNT = 2;
+
+/**
+ * Số tiền hay dùng của một danh mục: đếm đúng từng số tiền trong các giao dịch tự ghi cùng loại
+ * trong QUICK_CHIP_WINDOW_DAYS ngày gần nhất, chỉ giữ số lặp lại ≥ minCount lần, xếp theo số lần
+ * (hoà thì dùng gần nhất), lấy `count` số đầu rồi trả về theo thứ tự tăng dần để dễ dò.
+ */
+export function pickFrequentAmounts(transactions, {
+  type, category, now = new Date(), windowDays = QUICK_CHIP_WINDOW_DAYS,
+  count = FREQUENT_AMOUNT_COUNT, minCount = FREQUENT_AMOUNT_MIN_COUNT,
+} = {}) {
+  const key = String(category || '').toLowerCase();
+  if (!key || !type) return [];
+  const since = isoDaysAgo(windowDays, now);
+  const stats = new Map();
+  for (const txn of transactions || []) {
+    if (txn.type !== type || txn.installmentId || txn.jarId || txn.systemGenerated) continue;
+    if (String(txn.category || '').toLowerCase() !== key) continue;
+    const date = String(txn.date || '');
+    if (date < since) continue;
+    const amount = Number(txn.amount);
+    if (!Number.isSafeInteger(amount) || amount <= 0) continue;
+    const entry = stats.get(amount) || { amount, count: 0, last: '' };
+    entry.count += 1;
+    if (date > entry.last) entry.last = date;
+    stats.set(amount, entry);
+  }
+  return [...stats.values()]
+    .filter((entry) => entry.count >= minCount)
+    .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last) || a.amount - b.amount)
+    .slice(0, count)
+    .map((entry) => entry.amount)
+    .sort((a, b) => a - b);
+}
+
 /**
  * Danh mục chọn sẵn khi mở form hay đổi loại: điện thoại chỉ thấy danh mục đang chọn nên lấy mục dùng
  * gần nhất; máy tính lấy chip nhanh đứng đầu (dùng nhiều nhất), để mục chọn sẵn trùng chip đầu tiên.
