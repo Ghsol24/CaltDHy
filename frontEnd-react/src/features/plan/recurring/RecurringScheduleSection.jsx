@@ -7,7 +7,7 @@ import { CustomDatePicker } from '../../../components/ui/CustomDatePicker';
 import { FormField } from '../../../components/ui/FormField';
 import { AnchoredMenu } from '../../../components/ui/AnchoredMenu';
 
-export function RecurringScheduleSection({ errors = {}, amount, cycRef, cycle, endDate, handleAmountChange, hasArchivedWallet, hasEndDate, installmentToEdit, isCycleDropdownOpen, isIncome = false, isWalletDropdownOpen, nextDueDate, selectedCycleLabel, selectedWallet, setCycle, setEndDate, setHasEndDate, setIsCategoryDropdownOpen, setIsCycleDropdownOpen, setIsWalletDropdownOpen, setNextDueDate, setWalletId, walRef, wallets }) {
+export function RecurringScheduleSection({ errors = {}, amountInputRef, amountInputProps, cycRef, cycle, endDate, hasArchivedWallet, hasEndDate, installmentToEdit, isCycleDropdownOpen, isIncome = false, isWalletDropdownOpen, nextDueDate, selectedCycleLabel, selectedWallet, setCycle, setEndDate, setHasEndDate, setIsCategoryDropdownOpen, setIsCycleDropdownOpen, setIsWalletDropdownOpen, setNextDueDate, setWalletId, walRef, wallets }) {
   const walletAnchorRef = useRef(null);
   const cycleAnchorRef = useRef(null);
   return (
@@ -18,12 +18,12 @@ export function RecurringScheduleSection({ errors = {}, amount, cycRef, cycle, e
               <div className={`txn-amount-box${invalid ? ' has-error' : ''}`}>
                 <input
                   id="rec-amount"
+                  ref={amountInputRef}
                   type="text"
-                  inputMode="numeric"
+                  autoComplete="off"
                   className="txn-amount-input"
                   placeholder="0"
-                  value={amount}
-                  onChange={handleAmountChange}
+                  {...amountInputProps}
                   required
                   aria-invalid={invalid || undefined}
                   aria-describedby={describedBy}

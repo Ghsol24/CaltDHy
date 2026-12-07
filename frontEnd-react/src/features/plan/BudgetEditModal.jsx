@@ -17,6 +17,8 @@ import { formatCurrency, formatDate, formatInputNumber, formatPercent, getLocalM
 import { BREAKPOINTS } from '../../hooks/useMediaQuery';
 
 import { Icon } from '../../components/ui/AppIcons';
+import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
+import { MoneyKeypadSlot } from '../../components/ui/money-keypad/MoneyKeypadSlot';
 import './budget-editor.css';
 // Limits are typed straight into each row; the draft only becomes real on "Save".
 const MAX_AMOUNT_DIGITS = 15;
@@ -50,6 +52,22 @@ function safeDomId(prefix, name) {
     .map((ch) => (/[A-Za-z0-9_-]/.test(ch) ? ch : `_${ch.codePointAt(0).toString(16)}`))
     .join('');
   return `${prefix}-${token}`;
+}
+
+/**
+ * Ô hạn mức (mỗi dòng + dòng thêm mới). Trên điện thoại dùng bàn phím số riêng, gắn vào
+ * MoneyKeypadSlot ở đáy sheet; "Xong" thu bàn phím để về nút Lưu.
+ */
+function BudgetAmountInput({ value, onValueChange, onKeyDown, ...rest }) {
+  const inputRef = useRef(null);
+  const field = useMoneyField({ inputRef, value, onValueChange: (formatted) => onValueChange(formatted) });
+  return (
+    <>
+      <input ref={inputRef} type="text" autoComplete="off" className="blimit-amount__input"
+        {...rest} {...field.inputProps} onKeyDown={onKeyDown} />
+      {field.keypad}
+    </>
+  );
 }
 
 function TrashIcon() {
@@ -477,15 +495,11 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
                     </div>
 
                     <div className="blimit-amount">
-                      <input
+                      <BudgetAmountInput
                         id={`input-amount-${row.name}`}
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="off"
-                        className="blimit-amount__input"
                         placeholder={t('budgetEditor.unlimited')}
                         value={row.input}
-                        onChange={(e) => handleRowInputChange(row.name, e.target.value)}
+                        onValueChange={(formatted) => handleRowInputChange(row.name, formatted)}
                         aria-label={t('budgetEditor.limitFor', { name: label(row.name) })}
                         aria-describedby={spentId}
                       />
@@ -547,15 +561,11 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
                   }}
                 />
                 <div className="blimit-amount">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    className="blimit-amount__input"
+                  <BudgetAmountInput
                     placeholder={t('budgetEditor.newCategoryAmount')}
                     aria-label={t('budgetEditor.newCategoryAmount')}
                     value={newCatAmount}
-                    onChange={(e) => setNewCatAmount(toAmountInput(e.target.value))}
+                    onValueChange={(formatted) => setNewCatAmount(toAmountInput(formatted))}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
@@ -610,6 +620,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
             </div>
           </footer>
         </form>
+        <MoneyKeypadSlot inert={Boolean(deletingName)} />
     </Dialog>
   );
 }

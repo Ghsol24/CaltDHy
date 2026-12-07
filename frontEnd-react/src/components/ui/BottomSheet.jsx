@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTranslation } from '../../i18n/useTranslation';
+import { MoneyKeypadSlot } from './money-keypad/MoneyKeypadSlot';
 import './bottom-sheet.css';
 
 import { Icon } from './AppIcons';
@@ -44,6 +45,7 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
         </header>
         <div className="calt-sheet-body">{children}</div>
         {footer && <footer className="calt-sheet-footer">{footer}</footer>}
+        <MoneyKeypadSlot />
       </section>
     </div>,
     document.body

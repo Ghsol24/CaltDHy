@@ -1,22 +1,30 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Icon } from '../../components/ui/AppIcons';
 import { formatInputNumber } from '../../utils/formatters';
+import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import './transaction-extras.css';
 
-const digits = (value) => Number(String(value || '').replace(/\D/g, '')) || 0;
 const shown = (value) => (value ? formatInputNumber(value) : '');
+
+/** Một ô số tiền của bộ lọc: số (hoặc null); trong sheet điện thoại dùng bàn phím số riêng. */
+function AmountFilterInput({ value, onValue, placeholder }) {
+  const inputRef = useRef(null);
+  const field = useMoneyField({ inputRef, value: shown(value), onValueChange: (_formatted, number) => onValue(number || null) });
+  return <>
+    <input ref={inputRef} type="text" autoComplete="off" placeholder={placeholder} {...field.inputProps} />
+    {field.keypad}
+  </>;
+}
 
 /** Two amount inputs shared by the desktop popover and the phone filter sheet. */
 export function AmountRangeInputs({ copy, min, max, onChange, className = 'history-sheet-amount' }) {
   return <div className={className}>
     <label>{copy.minAmount}
-      <input type="text" inputMode="numeric" value={shown(min)} placeholder="0"
-        onChange={(event) => onChange(digits(event.target.value) || null, max)} />
+      <AmountFilterInput value={min} placeholder="0" onValue={(next) => onChange(next, max)} />
     </label>
     <label>{copy.maxAmount}
-      <input type="text" inputMode="numeric" value={shown(max)} placeholder="∞"
-        onChange={(event) => onChange(min, digits(event.target.value) || null)} />
+      <AmountFilterInput value={max} placeholder="∞" onValue={(next) => onChange(min, next)} />
     </label>
   </div>;
 }

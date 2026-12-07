@@ -10,7 +10,9 @@
 
 /* Bàn phím đang mở thì footer của hộp thoại tạm ẩn: nút hành động đã nằm trong bàn phím,
    còn Hủy là nút ✕ trên tiêu đề. Chạm ô chữ khác / ⌄ thì footer hiện lại. */
-.txn-modal-card:has(> .money-keypad-slot:not(:empty)) .txn-modal-footer {
+.txn-modal-card:has(> .money-keypad-slot:not(:empty)) .txn-modal-footer,
+.blimit-dialog:has(> .money-keypad-slot:not(:empty)) .blimit-foot,
+.calt-sheet:has(> .money-keypad-slot:not(:empty)) .calt-sheet-footer {
   display: none;
 }
 
