@@ -1,4 +1,4 @@
-import React, { useEffect, useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { FormDialog, DialogBody, DialogFooter } from '../../../components/ui/FormDialog';
 import { FormField } from '../../../components/ui/FormField';
@@ -8,6 +8,8 @@ import { formatCurrency, formatInputNumber } from '../../../utils/formatters';
 import { givenName } from './debtModel';
 import { debtTitle } from './debtText';
 import { useDebtPayment } from './useDebtPayment';
+import { useMoneyField } from '../../../components/ui/money-keypad/useMoneyField';
+import { getMoneyKeypadCopy } from '../../../components/ui/money-keypad/moneyKeypadCopy';
 
 /**
  * Ghi lần trả trên màn hẹp: mở từ nút chiều ở đáy luồng, chiều đã chọn sẵn theo nút đó (bấm nhầm
@@ -15,11 +17,25 @@ import { useDebtPayment } from './useDebtPayment';
  * bám theo bàn phím ảo nên nút xác nhận không bị che.
  */
 export function DebtPaymentSheet({ person, direction, today, onClose, returnFocusRef }) {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const baseId = useId();
+  const amountRef = useRef(null);
   const name = givenName(person.name);
   const theyPay = direction === 'lent';
   const pay = useDebtPayment({ person, direction, today });
+  // Điện thoại: chip Một nửa / Toàn bộ lên dải gợi ý của bàn phím số. Ô tiền mở ra trống và bàn phím
+  // chỉ mở khi chạm ô, để không lỡ tay tất toán.
+  const amountField = useMoneyField({
+    inputRef: amountRef,
+    value: pay.amount,
+    onValueChange: (formatted) => pay.setAmount(formatted),
+    action: 'submit',
+    actionLabel: getMoneyKeypadCopy(lang).save,
+    suggestions: [
+      ...(pay.half ? [{ value: pay.half, label: t('debts.composer.half', { amount: formatInputNumber(pay.half) }) }] : []),
+      ...(pay.full ? [{ value: pay.full, label: t('debts.composer.full', { amount: formatInputNumber(pay.full) }) }] : []),
+    ],
+  });
 
   // Khoản vừa được tất toán ở nơi khác: không còn gì để ghi.
   const nothingLeft = !pay.debt;
@@ -76,13 +92,12 @@ export function DebtPaymentSheet({ person, direction, today, onClose, returnFocu
               <div className={`txn-amount-box${invalid ? ' has-error' : ''}`}>
                 <input
                   id={`${baseId}-amount`}
+                  ref={amountRef}
                   type="text"
-                  inputMode="numeric"
                   autoComplete="off"
                   className="txn-amount-input"
                   placeholder="0"
-                  value={pay.amount}
-                  onChange={(e) => pay.setAmount(e.target.value)}
+                  {...amountField.inputProps}
                   aria-invalid={invalid || undefined}
                   aria-describedby={describedBy}
                 />
@@ -91,7 +106,7 @@ export function DebtPaymentSheet({ person, direction, today, onClose, returnFocu
             )}
           </FormField>
 
-          <div className="debts-pay-chips">
+          {!amountField.enabled && <div className="debts-pay-chips">
             {pay.half && (
               <button type="button" className="debts-chip" onClick={() => pay.fill(pay.half)}>
                 {t('debts.composer.half', { amount: formatInputNumber(pay.half) })}
@@ -100,7 +115,7 @@ export function DebtPaymentSheet({ person, direction, today, onClose, returnFocu
             <button type="button" className="debts-chip" onClick={() => pay.fill(pay.full)}>
               {t('debts.composer.full', { amount: formatInputNumber(pay.full) })}
             </button>
-          </div>
+          </div>}
 
           <div className="debts-pay-grid">
             <FormField label={t('debts.composer.date')} htmlFor={`${baseId}-date`}>
@@ -136,6 +151,7 @@ export function DebtPaymentSheet({ person, direction, today, onClose, returnFocu
           </Button>
         </DialogFooter>
       </form>
+      {amountField.keypad}
     </FormDialog>
   );
 }

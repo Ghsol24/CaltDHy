@@ -12,6 +12,7 @@ import { CustomWalletDropdown } from '../../components/ui/CustomWalletDropdown';
 import { JarDialog } from './JarDialog';
 import { FormField } from '../../components/ui/FormField';
 import { getJarTransactionCopy } from './jarTransactionCopy';
+import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import './jar-transaction.css';
 
 const QUICK_AMOUNTS = [50000, 100000, 250000, 500000];
@@ -61,11 +62,32 @@ export function JarTransactionModal({ isOpen, onClose, jar, initialAction = 'dep
     setSelectedWalletId(defaultWallet?.id || '');
   }, [isOpen, jar?.id, initialAction, initialAmount, activeWallets]);
 
+  const isDeposit = action === 'deposit';
+  const currentBalance = Number(jar?.current || 0);
+  const remaining = Math.max(0, Number(jar?.target || 0) - currentBalance);
+  // Điện thoại: các chip chọn nhanh chuyển lên dải gợi ý của bàn phím số.
+  const goalAmount = isDeposit ? remaining : currentBalance;
+  const amountSuggestions = useMemo(() => [
+    ...QUICK_AMOUNTS.map((value) => ({ value })),
+    ...(goalAmount > 0 ? [{ value: goalAmount, label: isDeposit ? copy.fillGoal : copy.withdrawAll }] : []),
+  ], [goalAmount, isDeposit, copy]);
+  const amountField = useMoneyField({
+    inputRef: amountInputRef,
+    value: amount,
+    onValueChange: (formatted) => {
+      if (submittingRef.current) return;
+      setAmount(formatted);
+      setErrorMsg('');
+    },
+    action: 'submit',
+    actionLabel: isDeposit ? copy.keypadDeposit : copy.keypadWithdraw,
+    suggestions: amountSuggestions,
+    suggestionsLabel: copy.quickAmounts,
+    autoOpen: Boolean(isOpen && jar),
+  });
+
   if (!isOpen || !jar) return null;
 
-  const isDeposit = action === 'deposit';
-  const currentBalance = Number(jar.current || 0);
-  const remaining = Math.max(0, Number(jar.target || 0) - currentBalance);
   const enteredAmount = amountNumber(amount);
   const validAmount = Number.isSafeInteger(enteredAmount) && enteredAmount > 0;
   const selectedWallet = activeWallets.find((wallet) => wallet.id === selectedWalletId);
@@ -105,6 +127,7 @@ export function JarTransactionModal({ isOpen, onClose, jar, initialAction = 'dep
     setErrorMsg('');
     if (amountError) {
       amountInputRef.current?.focus();
+      amountField.open();
       return;
     }
     if (walletError) {
@@ -167,13 +190,12 @@ export function JarTransactionModal({ isOpen, onClose, jar, initialAction = 'dep
           {({ describedBy, invalid }) => (
             <>
               <div className={`jar-transfer-amount-box input-shell${invalid ? ' is-invalid' : ''}`}>
-                <input id={amountId} ref={amountInputRef} type="text" inputMode="numeric" autoComplete="off"
-                  value={amount} placeholder="0" required disabled={isSubmitting}
-                  aria-invalid={invalid || undefined} aria-describedby={describedBy}
-                  onChange={(event) => { setAmount(formatInputNumber(event.target.value)); setErrorMsg(''); }} />
+                <input id={amountId} ref={amountInputRef} type="text" autoComplete="off"
+                  placeholder="0" required disabled={isSubmitting} {...amountField.inputProps}
+                  aria-invalid={invalid || undefined} aria-describedby={describedBy} />
                 <span>₫</span>
               </div>
-              <div className="jar-transfer-presets" role="group" aria-label={copy.quickAmounts}>
+              {!amountField.enabled && <div className="jar-transfer-presets" role="group" aria-label={copy.quickAmounts}>
                 {QUICK_AMOUNTS.map((value) => <button key={value} type="button"
                   className={enteredAmount === value ? 'is-selected' : ''} disabled={isSubmitting}
                   onClick={() => setEnteredAmount(value)}>{presetMoney(value)}</button>)}
@@ -182,7 +204,7 @@ export function JarTransactionModal({ isOpen, onClose, jar, initialAction = 'dep
                   onClick={() => setEnteredAmount(isDeposit ? remaining : currentBalance)}>
                   {isDeposit ? copy.fillGoal : copy.withdrawAll}
                 </button>}
-              </div>
+              </div>}
             </>
           )}
         </FormField>
@@ -232,6 +254,7 @@ export function JarTransactionModal({ isOpen, onClose, jar, initialAction = 'dep
         </FormField>
         {errorMsg && <div className="jar-transfer-server-error" role="alert">{errorMsg}</div>}
       </form>
+      {amountField.keypad}
     </JarDialog>
   );
 }
