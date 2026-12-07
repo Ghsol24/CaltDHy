@@ -4,6 +4,7 @@ import { Icon } from './AppIcons';
 import { useTranslation } from '../../i18n/useTranslation';
 import { BREAKPOINTS, useMediaQuery } from '../../hooks/useMediaQuery';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
+import { MoneyKeypadSlot } from './money-keypad/MoneyKeypadSlot';
 
 // Matches the CSS breakpoint where the dialog becomes a bottom sheet (form-dialog-shell.css).
 const PHONE_QUERY = `(max-width: ${BREAKPOINTS.phone}px)`;
@@ -124,6 +125,7 @@ export function FormDialog({
         </div>
       </div>
       {children}
+      <MoneyKeypadSlot inert={headerInert} />
     </Dialog>
   );
 }

@@ -4,6 +4,7 @@ import { formatDate, formatNumber } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { useCurrencyStore } from '../../../stores/useCurrencyStore';
 import { APP_TIMEZONE } from '../../../utils/appTimezone';
+import { setMoneyKeypadPreference, useMoneyKeypadPreference } from '../../../components/ui/money-keypad/moneyKeypadPref';
 
 // "Nguồn: X · Cập nhật: Y" với X là liên kết tới nhà cung cấp khi có (điều khoản nguồn yêu cầu ghi nguồn).
 function ExchangeRateMeta({ exchangeRate, lang, t }) {
@@ -20,6 +21,7 @@ export function SettingsGeneralTab({ activeTab, displayCurrency, exchangeRate, s
   const { lang, t } = useTranslation();
   const rateStatus = useCurrencyStore((state) => state.rateStatus);
   const loadExchangeRate = useCurrencyStore((state) => state.loadExchangeRate);
+  const moneyKeypad = useMoneyKeypadPreference();
   const isGeneral = activeTab === 'general';
   useEffect(() => {
     if (isGeneral) void loadExchangeRate();
@@ -64,6 +66,20 @@ export function SettingsGeneralTab({ activeTab, displayCurrency, exchangeRate, s
             <span>{t('settings.timeZoneHint')}</span>
           </div>
           <span className="settings-readonly-value">{Intl.DateTimeFormat().resolvedOptions().timeZone || APP_TIMEZONE}</span>
+        </div>
+        <div className="settings-preference-row">
+          <div>
+            <strong>{t('settings.moneyKeypad')}</strong>
+            <span>{t('settings.moneyKeypadHint')}</span>
+          </div>
+          <div className="settings-segmented-control" role="group" aria-label={t('settings.moneyKeypad')}>
+            {[true, false].map((on) => (
+              <button key={String(on)} type="button" className={moneyKeypad === on ? 'active' : ''}
+                aria-pressed={moneyKeypad === on} onClick={() => setMoneyKeypadPreference(on)}>
+                {t(on ? 'settings.moneyKeypadOwn' : 'settings.moneyKeypadSystem')}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
   
