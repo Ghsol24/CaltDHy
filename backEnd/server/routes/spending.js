@@ -549,7 +549,7 @@ router.put('/:id', financialRequest(async (req, res) => {
         const updated = await Transaction.findOneAndUpdate(
             { _id: id, userId: req.user.id },
             updatePayload,
-            { new: true, runValidators: true }
+            { returnDocument: 'after', runValidators: true }
         );
 
         await recordTransactionRevision(req, before, transactionSnapshot(updated));

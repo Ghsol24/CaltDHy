@@ -85,7 +85,7 @@ const digits = (text) => String(text || '').replace(/\D/g, '');
   const next = shiftMonth(current, 1);
   const user = await backend('./models/User').findOne({ email });
   const primary = await backend('./models/Wallet').findOneAndUpdate({ userId: user._id, isDefault: true },
-    { name: 'Ví chính', initialBalance: 5000000 }, { new: true });
+    { name: 'Ví chính', initialBalance: 5000000 }, { returnDocument: 'after' });
   // A closed month cannot be edited through the API; seed both months directly.
   await backend('./models/Budget').insertMany([
     { userId: user._id, category: 'Ăn uống', month: previous, limit: 100000 },

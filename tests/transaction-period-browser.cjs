@@ -70,7 +70,7 @@ async function check(name, work) {
   const user = await backend('./models/User').findOne({ email });
   const Wallet = backend('./models/Wallet');
   const primary = await Wallet.findOneAndUpdate({ userId: user._id, isDefault: true },
-    { name: 'Ví chính', initialBalance: 3000000 }, { new: true });
+    { name: 'Ví chính', initialBalance: 3000000 }, { returnDocument: 'after' });
   assert.ok(primary);
   // Deliberately create these in a different order from their signed balances.
   await Wallet.insertMany([

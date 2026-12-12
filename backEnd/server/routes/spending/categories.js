@@ -65,7 +65,7 @@ router.put('/categories', financialRequest(async (req, res) => {
         const updatedUser = await User.findByIdAndUpdate(
             req.user.id,
             { customCategories: cleanCategories },
-            { new: true, runValidators: true }
+            { returnDocument: 'after', runValidators: true }
         );
 
         if (!updatedUser) {

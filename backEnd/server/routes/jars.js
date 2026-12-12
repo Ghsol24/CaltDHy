@@ -93,7 +93,7 @@ router.put('/:id', financialRequest(async (req, res) => {
         const jar = await Jar.findOneAndUpdate(
             { _id: req.params.id, userId: req.user.id },
             { $set: updateData },
-            { new: true, runValidators: true }
+            { returnDocument: 'after', runValidators: true }
         );
         if (!jar) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy hũ.' });
@@ -158,7 +158,7 @@ router.patch('/:id/deposit', financialRequest(async (req, res) => {
                     $inc: { current: amt },
                     $push: { history: { $each: [entry], $position: 0, $slice: 200 } }
                 },
-                { new: true }
+                { returnDocument: 'after' }
             );
             if (session) updateQuery.session(session);
             const jar = await updateQuery;
@@ -262,7 +262,7 @@ router.patch('/:id/withdraw', financialRequest(async (req, res) => {
                     $inc: { current: -amt },
                     $push: { history: { $each: [entry], $position: 0, $slice: 200 } }
                 },
-                { new: true }
+                { returnDocument: 'after' }
             );
             if (session) updateQuery.session(session);
             let jar = await updateQuery;

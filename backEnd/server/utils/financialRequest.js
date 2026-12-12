@@ -41,7 +41,8 @@ async function validateInput(req) {
         if (typeof value !== 'string' || !/^[a-f0-9]{24}$/i.test(value)) reject('ID liên kết không hợp lệ.');
         const filter = { _id: value, userId: req.user.id };
         if (Model === Wallet) filter.archived = false;
-        if (!await Model.exists(filter)) reject('Dữ liệu liên kết không tồn tại hoặc không thuộc tài khoản.');
+        // Gộp kiểu 3 model làm TypeScript không chọn được chữ ký exists() của Mongoose 9.
+        if (!await /** @type {import('mongoose').Model<any>} */ (Model).exists(filter)) reject('Dữ liệu liên kết không tồn tại hoặc không thuộc tài khoản.');
     }
     if (req.baseUrl.toLowerCase() === '/api/spending' && (body.jarId || body.installmentId)) {
         reject('Giao dịch hũ/khoản định kỳ phải được tạo từ API chuyên biệt.');

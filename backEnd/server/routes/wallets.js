@@ -522,7 +522,8 @@ router.delete('/:id', financialRequest(async (req, res) => {
                             }
                         }
                     ],
-                    updateOpts
+                    // Mongoose 9 chặn cập nhật bằng pipeline trừ khi bật rõ; chỉ lệnh này cần ('$fee', $concat).
+                    { ...updateOpts, updatePipeline: true }
                 );
                 // Nếu không có phí: dọn dẹp giao dịch transfer tự thân vô nghĩa này
                 await Transaction.deleteMany(

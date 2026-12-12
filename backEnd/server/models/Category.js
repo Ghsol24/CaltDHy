@@ -57,7 +57,7 @@ categorySchema.statics.ensureCategory = async function (userId, categoryName) {
     return this.findOneAndUpdate(
         { userId, nameLower: name.toLowerCase() },
         { $setOnInsert: { userId, name, nameLower: name.toLowerCase() } },
-        { upsert: true, new: true, setDefaultsOnInsert: true }
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 };
 categorySchema.statics.ensureCategorySafe = categorySchema.statics.ensureCategory;

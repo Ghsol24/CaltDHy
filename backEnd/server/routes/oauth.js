@@ -182,7 +182,7 @@ module.exports = function oauthRoutes({ consumeSecondFactor, TWO_FACTOR_FIELDS }
                 if (inviteOnly) {
                     const invitation = await Invitation.findOneAndUpdate({
                         tokenHash: sha256(attempt.invite), email: profile.email, expiresAt: { $gt: new Date() }, usedAt: null
-                    }, { $set: { usedAt: new Date() } }, { session, new: true });
+                    }, { $set: { usedAt: new Date() } }, { session, returnDocument: 'after' });
                     if (!invitation) { const error = new Error('Invalid invitation.'); error.code = 'INVITE_INVALID'; throw error; }
                 }
                 const [user] = await User.create([{
