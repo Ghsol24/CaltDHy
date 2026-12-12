@@ -132,7 +132,7 @@ router.post('/register', async (req, res) => {
                 const invitation = await Invitation.findOneAndUpdate({
                     tokenHash: hash(inviteToken), email: normalizeEmail(email),
                     expiresAt: { $gt: new Date() }, usedAt: null
-                }, { $set: { usedAt: new Date() } }, { session, new: true });
+                }, { $set: { usedAt: new Date() } }, { session, returnDocument: 'after' });
                 if (!invitation) {
                     const error = new Error('Invalid invitation.');
                     error.code = 'INVITE_INVALID';
@@ -274,7 +274,7 @@ router.put('/preferences', protect, async (req, res) => {
         const user = await User.findOneAndUpdate(
             { _id: req.user.id },
             { $set: preferenceUpdateFields(body, req.user.preferences) },
-            { new: true, runValidators: true, projection: { preferences: 1 } }
+            { returnDocument: 'after', runValidators: true, projection: { preferences: 1 } }
         ).lean();
         if (!user) {
             return res.status(401).json({ success: false, code: 'SESSION_EXPIRED',

@@ -86,7 +86,7 @@ router.put('/saved-filters', protect, async (req, res) => {
             clean.push({ name, criteria });
         }
         const setting = await FinanceSetting.findOneAndUpdate({ userId: req.user.id },
-            { $set: { savedFilters: clean } }, { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }).lean();
+            { $set: { savedFilters: clean } }, { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true }).lean();
         return res.json({ success: true, message: 'Đã lưu bộ lọc.', data: publicSettings(setting) });
     } catch (error) {
         if (error?.code === 11000) return res.status(409).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });

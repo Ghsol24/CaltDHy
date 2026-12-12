@@ -7,6 +7,8 @@ const Transaction = require('../models/Transaction');
 const PushSubscription = require('../models/PushSubscription');
 const { configuredProvider, sendAccountEmail } = require('./accountEmail');
 const { sendPush, vapidConfig } = require('./webPush');
+// Kiểu Mongoose 9 suy ra từ schema User thiếu `_id`, nên bộ lọc theo _id phải khai kiểu rõ.
+/** @typedef {import('mongoose').QueryFilter<any>} AnyFilter */
 const { getVietnamTodayString, isValidDateString, getAppHour, startOfAppDayUtc, APP_TIMEZONE } = require('./localDate');
 
 // Khoản định kỳ: nhắc một lần cho mỗi kỳ, từ 3 ngày trước hạn đến tối đa 7 ngày sau hạn.
@@ -190,7 +192,7 @@ async function sendReminderEmails({ today = getVietnamTodayString(), now = new D
             const latest = await Transaction.findOne({ userId: user._id }).sort({ createdAt: -1 }).select('createdAt').lean();
             const idleMs = latest?.createdAt ? Number(now) - Number(latest.createdAt) : 0;
             if (idleMs >= INACTIVE_DAYS * DAY_MS && (!previousInactivityEmail || previousInactivityEmail < latest.createdAt)) {
-                const claim = await User.updateOne({ _id: user._id, lastInactivityEmailAt: previousInactivityEmail },
+                const claim = await User.updateOne(/** @type {AnyFilter} */ ({ _id: user._id, lastInactivityEmailAt: previousInactivityEmail }),
                     { $set: { lastInactivityEmailAt: now } });
                 if (claim.modifiedCount === 1) inactiveDays = Math.floor(idleMs / DAY_MS);
             }
@@ -207,7 +209,7 @@ async function sendReminderEmails({ today = getVietnamTodayString(), now = new D
                     { $set: { lastReminderPeriod: null } }, { timestamps: false });
             }
             if (inactiveDays) {
-                await User.updateOne({ _id: user._id, lastInactivityEmailAt: now }, { $set: { lastInactivityEmailAt: previousInactivityEmail } });
+                await User.updateOne(/** @type {AnyFilter} */ ({ _id: user._id, lastInactivityEmailAt: now }), { $set: { lastInactivityEmailAt: previousInactivityEmail } });
             }
         }
     }
@@ -227,7 +229,7 @@ async function sendDailyPushReminders({ now = new Date(), push = sendPush } = {}
         'preferences.notifications.dailyReminder.hour': { $lte: hour }, lastDailyPushDate: { $ne: today } }).select('_id').lean();
     let sent = 0;
     for (const user of users) {
-        const claim = await User.updateOne({ _id: user._id, lastDailyPushDate: { $ne: today } }, { $set: { lastDailyPushDate: today } });
+        const claim = await User.updateOne(/** @type {AnyFilter} */ ({ _id: user._id, lastDailyPushDate: { $ne: today } }), { $set: { lastDailyPushDate: today } });
         if (claim.modifiedCount !== 1) continue;
         if (await Transaction.exists({ userId: user._id, createdAt: { $gte: startOfDay } })) continue;
         for (const device of await PushSubscription.find({ userId: user._id }).select('endpoint').lean()) {
