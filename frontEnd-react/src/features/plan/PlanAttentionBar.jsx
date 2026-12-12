@@ -38,8 +38,9 @@ function LeadSummary({ alert, copy, label }) {
     const name = label(alert.category);
     const percent = formatPercent(alert.percent);
     if (alert.overAmount > 0) {
-      const [itemName, mid, amount, tail] = copy.leadBudgetOver(name, formatCurrency(alert.overAmount), percent);
-      return <><strong>{itemName}</strong>{mid}<strong className="plan-attention-emphasis">{amount}</strong>{tail}</>;
+      const [itemName, mid, amount, tail, advice] = copy.leadBudgetOver(name, formatCurrency(alert.overAmount), percent);
+      // Điện thoại bỏ lời khuyên: nút "Điều chỉnh ngân sách" ngay dưới đã nói điều đó.
+      return <><strong>{itemName}</strong>{mid}<strong className="plan-attention-emphasis">{amount}</strong>{tail}<span className="plan-wide-copy">{advice}</span></>;
     }
     const [itemName, mid, pct, tail] = copy.leadBudgetNear(name, percent);
     return <><strong>{itemName}</strong>{mid}<strong className="plan-attention-emphasis">{pct}</strong>{tail}</>;

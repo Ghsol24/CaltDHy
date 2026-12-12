@@ -66,9 +66,17 @@ export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, 
                       {jar.name}
                     </button>
                   </h3>
-                  <span className="jar-category-badge">
-                    {jar.category || 'Mục tiêu'}
-                  </span>
+                  {/* Phân loại và trạng thái tiến độ nằm cùng khối với tên, không chiếm hàng riêng trên thẻ. */}
+                  <div className="jar-card-heading__meta">
+                    <span className="jar-category-badge">
+                      {jar.category || 'Mục tiêu'}
+                    </span>
+                    {(status || isCompleted) && (
+                      <span className={`jar-status-badge jar-status-badge--${isCompleted ? 'done' : status.tone}`}>
+                        {isCompleted ? 'Đã đạt mục tiêu' : status.label}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 
@@ -124,13 +132,6 @@ export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, 
               </div>
             </div>
 
-            {/* Trạng thái tiến độ: huy hiệu ngay trên thẻ (thay cho khối "Tổng quan tiến độ" khi có ít hũ) */}
-            {(status || isCompleted) && (
-              <span className={`jar-status-badge jar-status-badge--${isCompleted ? 'done' : status.tone}`}>
-                {isCompleted ? 'Đã đạt mục tiêu' : status.label}
-              </span>
-            )}
-
             {/* Số tiền và tiến độ */}
             <div className="jar-info-section">
               <div className="jar-amounts-row">
@@ -149,8 +150,8 @@ export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, 
               </span>
             </div>
 
-            {/* Hạn mục tiêu */}
-            <div className="jar-due-row" onClick={(e) => e.stopPropagation()}>
+            {/* Hạn mục tiêu. Chưa đặt hạn thì điện thoại ẩn hàng này (đặt hạn trong ⋮ → Chỉnh sửa). */}
+            <div className={`jar-due-row${jar.targetDate ? '' : ' jar-due-row--unset'}`} onClick={(e) => e.stopPropagation()}>
               {jar.targetDate ? (
                 <>
                   <span>Đến hạn <strong>{formatDate(jar.targetDate, 'short')}</strong></span>

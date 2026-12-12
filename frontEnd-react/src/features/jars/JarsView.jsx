@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useJarStore } from '../../stores/useJarStore';
 import { useConfirmStore } from '../../stores/useConfirmStore';
 import { useToastStore } from '../../stores/useToastStore';
-import { useIsMobile } from '../../hooks/useMediaQuery';
+import { BREAKPOINTS, useIsMobile } from '../../hooks/useMediaQuery';
 import { useCommandRequest } from '../../hooks/useCommandRequest';
 // jar-dialogs.css và jars-shell.css trước đợt 17E nạp toàn cục (trước mọi CSS Hũ tải lười):
 // import ở đây, trước các component con, để giữ thứ tự cascade cũ trong chunk.
@@ -56,6 +56,7 @@ export function JarsView() {
   const confirm = useConfirmStore((s) => s.confirm);
   const addToast = useToastStore((s) => s.addToast);
   const isMobile = useIsMobile();
+  const isSingleColumn = useIsMobile(BREAKPOINTS.tablet);
 
   // Slide-over History Drawer synchronized with `?drawer=history`
   const isHistoryDrawerOpen = searchParams.get('drawer') === 'history';
@@ -94,7 +95,9 @@ export function JarsView() {
 
   // Toolbar & view settings
   const [sortBy, setSortBy] = useState('newest');
-  const [viewMode, setViewMode] = useState('grid');
+  const [chosenViewMode, setViewMode] = useState('grid');
+  // Một cột thì lưới và danh sách như nhau: nút đổi ẩn đi nên luôn dùng thẻ hũ.
+  const viewMode = isSingleColumn ? 'grid' : chosenViewMode;
   const [currentPage, setCurrentPage] = useState(1);
   const [activeMenuJarId, setActiveMenuJarId] = useState(null);
   const menuTriggerRef = useRef(null);

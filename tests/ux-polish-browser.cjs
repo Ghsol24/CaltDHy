@@ -350,6 +350,30 @@ check('Consolidated Jars page: jars above the fold, calendar beside activity, hi
   await context.close();
 });
 
+check('phones reach the first jar action and the first budget row without scrolling', async ({ browser, server }) => {
+  const { context, page, errors, open } = await newPage(browser, server, { theme: 'green', width: 360 });
+  await page.setViewportSize({ width: 360, height: 763 });
+  const clearOfBar = async (selector, name) => {
+    const [target, bar] = await Promise.all([page.locator(selector).first().boundingBox(), page.locator('.mobile-primary-nav').boundingBox()]);
+    assert.ok(target.y >= 0 && target.y + target.height <= bar.y, `${name} sits above the bottom bar (${target.y + target.height} <= ${bar.y})`);
+  };
+  await open('/spending/jars');
+  await clearOfBar('.jar-btn-deposit', 'the first deposit button');
+  // Title, history and create share one row; history is icon-only but keeps its name.
+  const header = await page.locator('.jars-overview-header').boundingBox();
+  assert.ok(header.height <= 48, `jar header stays on one row (${header.height})`);
+  await expect(page.locator('.jars-history-trigger-btn')).toHaveAccessibleName('Lịch sử nạp/rút');
+  // The tab already says "Các hũ của bạn 2": the heading stays for screen readers, the one-column view toggle goes.
+  await expect(page.getByRole('heading', { name: 'Các hũ của bạn' })).toHaveCount(1);
+  await expect(page.locator('.jars-view-toggle')).toBeHidden();
+  await open('/spending/plan/overview');
+  await clearOfBar('.plan-budget-row', 'the first budget row');
+  const cards = await page.locator('.plan-metric-card').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+  assert.ok(cards[0].width > cards[1].width * 1.9 && Math.abs(cards[1].y - cards[2].y) < 1, 'wallet total on top, budget and recurring side by side');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 check('Consolidated Jars page on phones: inline tab switch and full History Drawer', async ({ browser, server }) => {
   const { context, page, errors, open } = await newPage(browser, server, { theme: 'light', width: 390 });
   await open('/spending/jars');

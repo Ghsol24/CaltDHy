@@ -1611,8 +1611,9 @@
     gap: 14px 16px;
   }
 
+  /* Số hũ đã có trên tab "Các hũ của bạn" ngay bên dưới. */
   .jars-summary-card .jars-metric-card:last-child {
-    grid-column: 1 / -1;
+    display: none;
   }
 
   .jars-overview-header .jars-hero-cta-btn {
@@ -1654,6 +1655,13 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+
+.jar-card-heading__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
 }
 
 .jar-card-heading .jar-name-title {
@@ -1821,34 +1829,64 @@
   font-weight: 700;
 }
 
-@media (max-width: 640px) {
-  .jars-overview-header {
-    flex-wrap: wrap;
-    row-gap: 12px;
-  }
+.jars-cta-label--short { display: none; }
 
-  .jars-overview-header .page-header__lead {
-    flex: 1 0 100%;
-  }
-
-  .jars-overview-header .page-header__actions {
-    width: 100%;
-    margin-inline-start: 0;
-  }
-
-  .jars-header-actions {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .jars-history-trigger-btn,
-  .jars-hero-cta-btn {
-    min-height: 44px;
-    width: 100%;
-    justify-content: center;
-    padding-inline: 10px;
+/* Tab "Các hũ của bạn" (≤ 900px) đã nêu tên và số hũ: tiêu đề chỉ còn cho trình đọc màn hình. */
+@media (max-width: 900px) {
+  .jars-toolbar-left {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
     white-space: nowrap;
   }
+}
+
+@media (max-width: 768px) {
+  .jars-view-toggle { display: none; }
+}
+
+/* Điện thoại: đầu trang một hàng, khối sát nhau hơn, để nút Nạp tiền của hũ đầu tiên
+   nằm trên thanh đáy ngay khi mở trang. */
+@media (max-width: 599px) {
+  .jars-page-root { gap: 14px; }
+  .jars-page-root > .jars-overview-header + .jars-first-run-card { margin-top: 0; }
+  .jars-toolbar-row { margin-bottom: 10px; }
+
+  .jars-overview-header { gap: 8px; }
+  .jars-overview-header .page-header__lead { flex: 1 0 auto; }
+  .jars-overview-header .page-header__actions { margin-inline-start: auto; }
+  .jars-header-actions { flex-wrap: nowrap; gap: 8px; }
+
+  .jars-history-trigger-btn,
+  .jars-overview-header .jars-hero-cta-btn {
+    width: auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .jars-history-trigger-btn {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .jars-history-trigger-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .jars-overview-header .jars-hero-cta-btn { padding-inline: 14px; }
+  .jars-cta-label { display: none; }
+  .jars-cta-label--short { display: inline; }
+
+  .jar-premium-card { padding: 16px; gap: 10px; }
+  .jar-due-row--unset { display: none; }
 }

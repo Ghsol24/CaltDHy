@@ -169,7 +169,7 @@ const entries = [
   ['Đã tích lũy', 'Saved', '已储蓄'],
   ['Tiến độ cao nhất', 'Best progress', '最高进度'],
   ['Gần đạt nhất', 'Closest to completion', '最接近完成'],
-  ['Tạo hũ mới', 'Create jar', '创建储蓄罐'],
+  ['Tạo hũ mới', 'Create jar', '创建储蓄罐'], ['Tạo hũ', 'Create', '创建'],
   ['Chưa có hũ tiết kiệm nào', 'No savings jars yet', '暂无储蓄罐'],
   ['+ Tạo hũ tiết kiệm đầu tiên', '+ Create first savings jar', '+ 创建第一个储蓄罐'],
   ['Lịch sử hũ', 'Jar history', '储蓄罐历史'],
