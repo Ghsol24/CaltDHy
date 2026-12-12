@@ -116,13 +116,16 @@ module.exports = async function runJarsUxScenarios({ page, check, backend, user,
   }
   async function verifyNote(label) {
     await expect(noteInput()).toBeVisible();
-    await noteInput().scrollIntoViewIfNeeded();
-    const readable = await noteInput().evaluate(element => {
-      const box = element.getBoundingClientRect();
-      const body = element.closest('.jar-dialog-body').getBoundingClientRect();
-      return box.height >= 44 && box.top >= body.top - 1 && box.bottom <= body.bottom + 1;
-    });
-    assert.ok(readable, label + ': note textarea is directly available and can scroll into view');
+    // Bàn phím số tự mở trễ một nhịp và kéo hộp thoại về ô số tiền: cuộn rồi đo lại tới khi đứng yên.
+    await expect(async () => {
+      await noteInput().scrollIntoViewIfNeeded();
+      const readable = await noteInput().evaluate(element => {
+        const box = element.getBoundingClientRect();
+        const body = element.closest('.jar-dialog-body').getBoundingClientRect();
+        return box.height >= 44 && box.top >= body.top - 1 && box.bottom <= body.bottom + 1;
+      });
+      assert.ok(readable, label + ': note textarea is directly available and can scroll into view');
+    }).toPass({ timeout: 5000 });
     await layout(label + ' with note visible');
   }
   async function verifyHistory(label) {

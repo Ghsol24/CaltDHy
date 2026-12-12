@@ -75,7 +75,7 @@ function daysAgo(days) {
   const user = await backend('./models/User').findOne({ email });
   const Wallet = backend('./models/Wallet');
   const primary = await Wallet.findOneAndUpdate({ userId: user._id, isDefault: true },
-    { name: 'Ví chính', initialBalance: 5000000 }, { new: true });
+    { name: 'Ví chính', initialBalance: 5000000 }, { returnDocument: 'after' });
   await Wallet.create({ userId: user._id, name: 'MoMo', type: 'e-wallet', initialBalance: 1000000 });
   const { csrfToken } = await (await phone.request.get('/api/auth/csrf')).json();
   async function mutate(method, url, data) {
