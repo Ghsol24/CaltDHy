@@ -939,9 +939,25 @@ html.is-resizing-sidebar .app-sidebar-nav {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     align-items: center;
     gap: 4px;
-    background: color-mix(in srgb, var(--color-surface, #fff) 96%, transparent);
+    /* Kính mờ tại chỗ: nội dung cuộn phía sau thành mảng màu, không còn chữ lờ mờ. */
+    background: var(--glass-bar-bg);
+    -webkit-backdrop-filter: var(--glass-filter);
+    backdrop-filter: var(--glass-filter);
     border-top: 1px solid var(--color-border, #E3ECE7);
     box-shadow: 0 -4px 16px rgba(16, 27, 54, 0.08);
+  }
+
+  /* Không có backdrop-filter, hoặc người dùng muốn bớt trong suốt: thanh đáy thành nền đặc. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .mobile-primary-nav { background: var(--color-surface); }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .mobile-primary-nav {
+      background: var(--color-surface);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
   }
 
   .mobile-primary-nav__item {
