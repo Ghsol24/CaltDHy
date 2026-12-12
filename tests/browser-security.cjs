@@ -73,7 +73,7 @@ function blendCssColor(color, background) {
     await expect(page.locator('.user-chip-name')).toHaveText(name);
   }
   async function logout(page) {
-    await page.locator('.tb-settings-btn').click();
+    await page.locator('.user-chip').click();
     const mobileSettingsMenu = page.getByRole('button', { name: 'Quay lại cài đặt' });
     if (await mobileSettingsMenu.isVisible()) await mobileSettingsMenu.click();
     await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
@@ -418,7 +418,7 @@ function blendCssColor(color, background) {
       await page.evaluate(value => { localStorage.setItem('caltdhy_theme', value); }, theme);
       await page.reload();
       await expect(page.locator('.user-chip-name')).toBeVisible();
-      await expect(page.locator('.tb-settings-btn')).toBeVisible();
+      await expect(page.getByRole('button', { name: /Tài khoản và cài đặt$/ })).toBeVisible();
       const palette = await page.evaluate(() => {
         const root = getComputedStyle(document.documentElement);
         const value = name => root.getPropertyValue(name).trim();
@@ -541,8 +541,8 @@ function blendCssColor(color, background) {
       await jarPage.close();
     }
   });
-  await check('settings and account entry points share one accessible Settings Center', async () => {
-    const settingsButton = page.locator('.tb-settings-btn');
+  await check('one account entry opens the accessible Settings Center and its profile', async () => {
+    const settingsButton = page.locator('.user-chip');
     await settingsButton.click();
     const settingsDialog = page.getByRole('dialog', { name: 'Cài đặt' });
     await expect(settingsDialog).toBeVisible();
@@ -601,8 +601,9 @@ function blendCssColor(color, background) {
     await expect(settingsDialog).toHaveCount(0);
     await expect(settingsButton).toBeFocused();
 
-    await page.locator('.user-chip').click();
+    await settingsButton.click();
     const profileDialog = page.getByRole('dialog', { name: 'Cài đặt' });
+    await profileDialog.getByRole('button', { name: 'Hồ sơ', exact: true }).click();
     await expect(profileDialog.getByRole('button', { name: 'Hồ sơ', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(profileDialog.locator('.account-header-desc')).toHaveText('Quản lý Tài khoản');
     const displayName = profileDialog.locator('#acc-display-name');
@@ -626,7 +627,7 @@ function blendCssColor(color, background) {
     await expect(page.locator('.user-chip-name')).toHaveText('Account Alpha');
   });
   await check('password strength, external Settings tab changes and Escape stay in sync', async () => {
-    await page.locator('.tb-settings-btn').click();
+    await page.locator('.user-chip').click();
     const dialog = page.getByRole('dialog', { name: 'Cài đặt' });
     await dialog.getByRole('button', { name: 'Bảo mật', exact: true }).click();
     const newPassword = dialog.locator('#acc-new-password');
@@ -652,8 +653,6 @@ function blendCssColor(color, background) {
     assert.equal(keydownAdds, 0, 'Gõ mật khẩu không được gắn lại listener Escape');
     await newPassword.fill('');
     await page.locator('.user-chip').evaluate((element) => element.click());
-    await expect(dialog.getByRole('button', { name: 'Hồ sơ', exact: true })).toHaveAttribute('aria-current', 'page');
-    await page.locator('.tb-settings-btn').evaluate((element) => element.click());
     await expect(dialog.getByRole('button', { name: 'Ngôn ngữ & khu vực' })).toHaveAttribute('aria-current', 'page');
     await dialog.getByRole('button', { name: 'Bảo mật', exact: true }).click();
     await dialog.locator('#acc-new-password').fill('Aa1!aaaaaaaa');
@@ -909,7 +908,7 @@ function blendCssColor(color, background) {
       const notice = page.getByTestId('money-range-notice');
       await expect(notice).toBeVisible();
       await expect(notice).toContainText(formatted);
-      await expect(page.locator('.tb-settings-btn')).toBeVisible();
+      await expect(page.locator('.user-chip')).toBeVisible();
     }
   });
   await check('mobile navigation remains reachable, touch-friendly, and free of fake currencies', async () => {
@@ -1494,7 +1493,7 @@ function blendCssColor(color, background) {
     assert.ok(new Set(themeVisuals.values()).size >= 3, 'Cảnh báo phải được hiệu chỉnh theo bốn theme');
 
     await mobilePage.setViewportSize({ width: 390, height: 844 });
-    const mobileSettingsButton = mobilePage.locator('.tb-settings-btn');
+    const mobileSettingsButton = mobilePage.locator('.user-chip');
     await mobileSettingsButton.click();
     const mobileSettingsDialog = mobilePage.locator('.settings-center-dialog');
     await expect(mobileSettingsDialog).toBeVisible();
@@ -1553,7 +1552,7 @@ function blendCssColor(color, background) {
       await mobilePage.locator('.txn-modal-close-btn').click();
     }
     const observerStartsBeforeVietnamese = await mobilePage.evaluate(() => window.__localizationObserverStarts);
-    await mobilePage.locator('.tb-settings-btn').click();
+    await mobilePage.locator('.user-chip').click();
     await mobilePage.getByRole('button', { name: '语言与地区' }).click();
     await mobilePage.getByRole('button', { name: 'Tiếng Việt', exact: true }).click();
     await expect(mobilePage.locator('html')).toHaveAttribute('lang', 'vi');

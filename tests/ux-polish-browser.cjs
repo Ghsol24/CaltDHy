@@ -499,7 +499,7 @@ check('Desktop sidebar keeps active group open, lingers previews inside rail, an
   assert.equal(Math.round((await sidebar.boundingBox()).width), 224);
 
   // 8. Logout then login again -> "Phân tích" stays pinned for the account.
-  await page.locator('.tb-settings-btn').click();
+  await page.locator('.user-chip').click();
   await page.locator('.settings-nav-logout').click();
   await page.locator('.confirm-dialog-card').getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await page.waitForURL('**/login');
