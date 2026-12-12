@@ -1611,8 +1611,9 @@
     gap: 14px 16px;
   }
 
+  /* Số hũ đã có trên tab "Các hũ của bạn" ngay bên dưới. */
   .jars-summary-card .jars-metric-card:last-child {
-    grid-column: 1 / -1;
+    display: none;
   }
 
   .jars-overview-header .jars-hero-cta-btn {
@@ -1654,6 +1655,13 @@
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+
+.jar-card-heading__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
 }
 
 .jar-card-heading .jar-name-title {
@@ -1821,34 +1829,136 @@
   font-weight: 700;
 }
 
-@media (max-width: 640px) {
-  .jars-overview-header {
-    flex-wrap: wrap;
-    row-gap: 12px;
-  }
+/* ── Khung trang: một cột; từ 900px (đo bằng JarsLayout) thành hai cột cùng tỷ lệ với Kế hoạch ── */
+.jars-layout,
+.jars-layout__main {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  min-width: 0;
+}
 
-  .jars-overview-header .page-header__lead {
-    flex: 1 0 100%;
-  }
+.jars-layout.is-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.72fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
 
-  .jars-overview-header .page-header__actions {
-    width: 100%;
-    margin-inline-start: 0;
-  }
+.jars-layout.is-split .jars-layout__main { gap: 20px; }
 
-  .jars-header-actions {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
+/* Các hũ đã ở màn đầu: bỏ trì hoãn vẽ, vốn còn cắt mất bóng của thẻ. */
+.jars-layout.is-split .jars-list-section { content-visibility: visible; }
 
-  .jars-history-trigger-btn,
-  .jars-hero-cta-btn {
-    min-height: 44px;
-    width: 100%;
-    justify-content: center;
-    padding-inline: 10px;
+.jars-layout.is-split .jars-insights-grid--calendar { grid-template-columns: minmax(0, 1fr); }
+
+/* Hũ là phần chính: luôn hai thẻ mỗi hàng, hình hũ đủ lớn để thấy mực nước, tên dài xuống dòng. */
+.jars-layout.is-split .jars-grid-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Ô "Tạo hũ mới" chỉ lấp chỗ trống cuối hàng (nút chính đã ở đầu trang). */
+.jars-layout.is-split .jar-card-add-new:nth-child(odd) { display: none; }
+
+.jars-layout.is-split .jar-card-heading .jar-graphic-deferred-host,
+.jars-layout.is-split .jar-card-heading .jar-glass-graphic-wrapper {
+  width: 64px;
+  height: 78px;
+}
+
+.jars-layout.is-split .jar-card-heading .jar-glass-graphic-wrapper__svg--box {
+  width: 100%;
+  height: 100%;
+}
+
+.jars-layout.is-split .jar-card-heading .jar-name-title { white-space: normal; }
+
+.jars-layout.is-split .jar-card-heading .jar-open-detail-btn {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.jars-layout.is-split .jar-current-amount { font-size: var(--font-2xl); }
+
+/* Chế độ danh sách trong cột hũ: tên và nút trên một hàng, tiến độ xuống hàng dưới rộng hết dòng. */
+.jars-layout.is-split .jar-list-mode-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+}
+
+.jars-layout.is-split .jar-list-center { grid-column: 1 / -1; order: 1; }
+.jars-layout.is-split .jar-list-text,
+.jars-layout.is-split .jar-list-title-row { min-width: 0; }
+.jars-layout.is-split .jar-list-mode-row .jar-open-detail-btn,
+.jars-layout.is-split .jar-list-badge { white-space: nowrap; }
+.jars-layout.is-split .jar-list-badge { flex: none; }
+.jars-layout.is-split .jar-list-right > button { white-space: nowrap; }
+
+/* Lịch gọn trong cột phải: ô thấp hơn, bỏ dòng thống kê phụ (chi tiết từng ngày ở danh sách bên dưới). */
+.jars-layout.is-split .jar-cal-card,
+.jars-layout.is-split .jar-activity-card { padding: 20px; }
+.jars-layout.is-split .jar-cal-cell { min-height: 36px; padding: 3px 5px; }
+.jars-layout.is-split .jar-cal-stats { display: none; }
+
+.jars-cta-label--short { display: none; }
+
+/* Tab "Các hũ của bạn" (≤ 900px) đã nêu tên và số hũ: tiêu đề chỉ còn cho trình đọc màn hình. */
+@media (max-width: 900px) {
+  .jars-toolbar-left {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
     white-space: nowrap;
   }
+}
+
+@media (max-width: 768px) {
+  .jars-view-toggle { display: none; }
+}
+
+/* Điện thoại: đầu trang một hàng, khối sát nhau hơn, để nút Nạp tiền của hũ đầu tiên
+   nằm trên thanh đáy ngay khi mở trang. */
+@media (max-width: 599px) {
+  .jars-page-root,
+  .jars-layout,
+  .jars-layout__main { gap: 14px; }
+  .jars-page-root > .jars-overview-header + .jars-first-run-card { margin-top: 0; }
+  .jars-toolbar-row { margin-bottom: 10px; }
+
+  .jars-overview-header { gap: 8px; }
+  .jars-overview-header .page-header__lead { flex: 1 0 auto; }
+  .jars-overview-header .page-header__actions { margin-inline-start: auto; }
+  .jars-header-actions { flex-wrap: nowrap; gap: 8px; }
+
+  .jars-history-trigger-btn,
+  .jars-overview-header .jars-hero-cta-btn {
+    width: auto;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  .jars-history-trigger-btn {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .jars-history-trigger-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .jars-overview-header .jars-hero-cta-btn { padding-inline: 14px; }
+  .jars-cta-label { display: none; }
+  .jars-cta-label--short { display: inline; }
+
+  .jar-premium-card { padding: 16px; gap: 10px; }
+  .jar-due-row--unset { display: none; }
 }

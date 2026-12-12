@@ -289,7 +289,7 @@ check('"Cần chú ý" grades each alert in a compact actionable strip and expan
   }
 });
 
-check('Consolidated Jars page: jars above the fold, calendar beside activity, history in slide-over drawer', async ({ browser, server }) => {
+check('Consolidated Jars page: jars beside a compact calendar and activity column, history in slide-over drawer', async ({ browser, server }) => {
   const { context, page, errors, open } = await newPage(browser, server, { theme: 'green' });
   await open('/spending/jars');
   await expect(page.locator('.jars-saving-trend-card, .jar-next-step-card')).toHaveCount(0);
@@ -298,9 +298,28 @@ check('Consolidated Jars page: jars above the fold, calendar beside activity, hi
   const activity = page.locator('.jars-insights-grid--calendar .jar-activity-card');
   await expect(calendar).toBeVisible();
   await expect(activity).toBeVisible();
-  // Calendar and list sit side by side on desktop.
-  const [a, b] = await Promise.all([calendar.boundingBox(), activity.boundingBox()]);
-  assert.ok(b.x > a.x + a.width - 1 && Math.abs(a.y - b.y) < 2, 'activity sits to the right of the calendar');
+  // Two jars share the first row on the left; the calendar, then the activity list, fill the right column.
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    await expect(page.locator('.jars-layout')).toHaveClass(/is-split/);
+    // The sidebar and the calendar (ResizeObserver) settle a moment after the resize: measure once the boxes stop moving.
+    const measure = () => page.evaluate(() => [...document.querySelectorAll('.jar-premium-card, .jar-cal-card, .jar-activity-card')]
+      .map((node) => { const { x, y, width: w, height: h } = node.getBoundingClientRect(); return { x, y, width: w, height: h }; }));
+    let boxes = await measure();
+    for (let tries = 0; tries < 20; tries += 1) {
+      await page.waitForTimeout(150);
+      const now = await measure();
+      if (JSON.stringify(now) === JSON.stringify(boxes)) break;
+      boxes = now;
+    }
+    const [first, second, a, b] = boxes;
+    assert.ok(second.x > first.x + first.width - 1 && Math.abs(first.y - second.y) < 2, `${width}: two jars per row`);
+    assert.ok(a.x > second.x + second.width - 1 && a.y < first.y, `${width}: the calendar is the right column`);
+    assert.ok(Math.abs(a.x - b.x) < 2 && b.y > a.y + a.height - 1 && b.y + b.height <= 1000, `${width}: activity sits under the calendar, on the first screen`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1), false, `${width}: no sideways scrolling`);
+  }
+  // The header already has "Tạo hũ mới": the dashed tile only fills an empty slot, and two jars leave none.
+  await expect(page.locator('.jar-card-add-new')).toBeHidden();
   // Real numbers only: the fixture has no savings last month, so no percentage is shown.
   await expect(calendar.locator('.jar-cal-amount-total')).toHaveText('+2.000.000 ₫');
   await expect(calendar.locator('.jar-cal-compare')).toHaveText('Tháng trước chưa có khoản tiết kiệm để so sánh');
@@ -314,14 +333,14 @@ check('Consolidated Jars page: jars above the fold, calendar beside activity, hi
   await expect(page.locator('.jar-transaction-dialog input[inputmode="numeric"]')).toHaveValue('250.000');
   await page.keyboard.press('Escape');
   // Picking a day filters the activity list; the chip clears it again.
-  await expect(activity.locator('.jar-activity-row')).toHaveCount(6);
+  await expect(activity.locator('.jar-activity-row')).toHaveCount(3);
   const withdrawDay = calendar.locator('.jar-cal-cell.is-withdraw').first();
   await withdrawDay.click();
   await expect(withdrawDay).toHaveAttribute('aria-pressed', 'true');
   await expect(activity.locator('.jar-activity-row')).toHaveCount(3);
   await expect(activity.locator('.jar-activity-amount.is-deposit')).toHaveCount(0);
   await activity.locator('.jar-activity-day-chip').click();
-  await expect(activity.locator('.jar-activity-row')).toHaveCount(6);
+  await expect(activity.locator('.jar-activity-row')).toHaveCount(3);
   // Keyboard: arrows move between days inside the grid.
   await calendar.locator('.jar-cal-cell[tabindex="0"]').focus();
   const before = await page.evaluate(() => document.activeElement?.dataset.day);
@@ -346,6 +365,30 @@ check('Consolidated Jars page: jars above the fold, calendar beside activity, hi
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
   await page.waitForURL('**/spending/jars');
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+check('phones reach the first jar action and the first budget row without scrolling', async ({ browser, server }) => {
+  const { context, page, errors, open } = await newPage(browser, server, { theme: 'green', width: 360 });
+  await page.setViewportSize({ width: 360, height: 763 });
+  const clearOfBar = async (selector, name) => {
+    const [target, bar] = await Promise.all([page.locator(selector).first().boundingBox(), page.locator('.mobile-primary-nav').boundingBox()]);
+    assert.ok(target.y >= 0 && target.y + target.height <= bar.y, `${name} sits above the bottom bar (${target.y + target.height} <= ${bar.y})`);
+  };
+  await open('/spending/jars');
+  await clearOfBar('.jar-btn-deposit', 'the first deposit button');
+  // Title, history and create share one row; history is icon-only but keeps its name.
+  const header = await page.locator('.jars-overview-header').boundingBox();
+  assert.ok(header.height <= 48, `jar header stays on one row (${header.height})`);
+  await expect(page.locator('.jars-history-trigger-btn')).toHaveAccessibleName('Lịch sử nạp/rút');
+  // The tab already says "Các hũ của bạn 2": the heading stays for screen readers, the one-column view toggle goes.
+  await expect(page.getByRole('heading', { name: 'Các hũ của bạn' })).toHaveCount(1);
+  await expect(page.locator('.jars-view-toggle')).toBeHidden();
+  await open('/spending/plan/overview');
+  await clearOfBar('.plan-budget-row', 'the first budget row');
+  const cards = await page.locator('.plan-metric-card').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()));
+  assert.ok(cards[0].width > cards[1].width * 1.9 && Math.abs(cards[1].y - cards[2].y) < 1, 'wallet total on top, budget and recurring side by side');
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -499,7 +542,7 @@ check('Desktop sidebar keeps active group open, lingers previews inside rail, an
   assert.equal(Math.round((await sidebar.boundingBox()).width), 224);
 
   // 8. Logout then login again -> "Phân tích" stays pinned for the account.
-  await page.locator('.tb-settings-btn').click();
+  await page.locator('.user-chip').click();
   await page.locator('.settings-nav-logout').click();
   await page.locator('.confirm-dialog-card').getByRole('button', { name: 'Đăng xuất', exact: true }).click();
   await page.waitForURL('**/login');

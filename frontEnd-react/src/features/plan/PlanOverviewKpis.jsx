@@ -73,10 +73,13 @@ export function PlanOverviewKpis({
       {/* Metric 3: Recurring */}
       <div className="plan-metric-card">
         <div className="metric-titles">
-          <span className="plan-metric-label">{copy.recurringTitle}</span>
+          <span className="plan-metric-label">
+            <span className="plan-wide-copy">{copy.recurringTitle}</span>
+            <span className="plan-mobile-copy">{copy.recurringTitleShort}</span>
+          </span>
           <strong className="plan-metric-value">
             {`~${formatCurrency(Math.round(monthlyEstimatedCost))}`}
-            <span className="plan-metric-unit"> / tháng</span>
+            <span className="plan-metric-unit plan-wide-copy"> / tháng</span>
           </strong>
         </div>
         <div className="metric-card-bottom-row">

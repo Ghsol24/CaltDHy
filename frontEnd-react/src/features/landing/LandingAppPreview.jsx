@@ -85,9 +85,6 @@ export function LandingAppPreview({ copy, lang }) {
           </span>
           <span className="lp-app-mtopbar-right">
             <span className="lp-sample-pill">{p.sampleShort}</span>
-            <span className="lp-glass-icon-btn lp-glass-icon-btn--bordered">
-              <LandingIcon name="gear" size={15} />
-            </span>
             <span className="lp-app-user-avatar">Soli</span>
           </span>
         </div>
@@ -192,12 +189,10 @@ export function LandingAppPreview({ copy, lang }) {
                 <LandingIcon name="calendar" size={13} />
                 <span>{todayLabel}</span>
               </span>
-              <span className="lp-glass-icon-btn">
-                <LandingIcon name="gear" size={15} />
-              </span>
               <span className="lp-glass-user">
                 <span className="lp-app-user-avatar">Soli</span>
                 <span className="lp-app-user-name">{p.userLabel}</span>
+                <LandingIcon name="gear" size={13} className="lp-glass-user-gear" />
               </span>
             </span>
           </div>

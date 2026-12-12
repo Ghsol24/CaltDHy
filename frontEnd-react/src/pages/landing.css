@@ -640,17 +640,6 @@ html.green-theme .landing-page {
   white-space: nowrap;
 }
 
-.lp-glass-icon-btn {
-  width: 32px;
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  border-radius: var(--radius-full);
-  color: var(--text-secondary);
-}
-
 .lp-glass-user {
   display: inline-flex;
   align-items: center;
@@ -661,6 +650,11 @@ html.green-theme .landing-page {
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.lp-glass-user-gear {
+  flex: none;
+  color: var(--text-secondary);
 }
 
 /* Chỉ có ở khung hẹp (topbar điện thoại, chip mục con, nút + giữa thanh dưới). */
@@ -1488,11 +1482,6 @@ html.green-theme .landing-page {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-  }
-
-  .lp-glass-icon-btn--bordered {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
   }
 
   .lp-app-panel {

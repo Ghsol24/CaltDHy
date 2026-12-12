@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { useJarStore } from '../../stores/useJarStore';
 import { useConfirmStore } from '../../stores/useConfirmStore';
 import { useToastStore } from '../../stores/useToastStore';
-import { useIsMobile } from '../../hooks/useMediaQuery';
+import { BREAKPOINTS, useIsMobile } from '../../hooks/useMediaQuery';
 import { useCommandRequest } from '../../hooks/useCommandRequest';
 // jar-dialogs.css và jars-shell.css trước đợt 17E nạp toàn cục (trước mọi CSS Hũ tải lười):
 // import ở đây, trước các component con, để giữ thứ tự cascade cũ trong chunk.
@@ -28,6 +28,7 @@ import { JarsGridView } from './jars/JarsGridView';
 import { JarsListToolbar } from './jars/JarsListToolbar';
 import { JarsOverviewSection } from './jars/JarsOverviewSection';
 import { JarsPageHeader } from './jars/JarsPageHeader';
+import { JarsLayout } from './jars/JarsLayout';
 import { useJarsOverview, JARS_PER_PAGE } from './jars/useJarsOverview';
 import './jars.css';
 
@@ -56,6 +57,7 @@ export function JarsView() {
   const confirm = useConfirmStore((s) => s.confirm);
   const addToast = useToastStore((s) => s.addToast);
   const isMobile = useIsMobile();
+  const isSingleColumn = useIsMobile(BREAKPOINTS.tablet);
 
   // Slide-over History Drawer synchronized with `?drawer=history`
   const isHistoryDrawerOpen = searchParams.get('drawer') === 'history';
@@ -94,7 +96,9 @@ export function JarsView() {
 
   // Toolbar & view settings
   const [sortBy, setSortBy] = useState('newest');
-  const [viewMode, setViewMode] = useState('grid');
+  const [chosenViewMode, setViewMode] = useState('grid');
+  // Một cột thì lưới và danh sách như nhau: nút đổi ẩn đi nên luôn dùng thẻ hũ.
+  const viewMode = isSingleColumn ? 'grid' : chosenViewMode;
   const [currentPage, setCurrentPage] = useState(1);
   const [activeMenuJarId, setActiveMenuJarId] = useState(null);
   const menuTriggerRef = useRef(null);
@@ -276,6 +280,21 @@ export function JarsView() {
 
   const showListSection = !isMobile || mobileSection === 'jars';
   const showActivitySection = !isMobile || mobileSection === 'activity';
+  // Ít hũ thì cột hũ ngắn: danh sách nạp/rút ngắn theo để cả trang vừa một màn hình.
+  const activityLimit = isMobile || jars.length <= 2 ? 3 : 5;
+  const nextStep = (
+    <JarNextStepStrip
+      suggestion={currentSuggestion}
+      copy={suggestionCopy}
+      percent={suggestionPercent}
+      splitText={currentSuggestion.kind === 'milestone' ? splitSuggestion : ''}
+      canSwitch={smartSuggestions.length > 1}
+      onSwitch={() => setRecomIndex((index) => index + 1)}
+      onDeposit={handleDeposit}
+      onEditTarget={handleEdit}
+      onCreate={handleCreateNew}
+    />
+  );
 
   return (
     <div className="jars-page-root" role="region" aria-label="Quản lý hũ tiết kiệm">
@@ -295,112 +314,118 @@ export function JarsView() {
         onCreate={handleCreateNew}
       />
 
-      <JarsOverviewSection
-        datedJarsCount={datedJarsCount}
-        jarsCount={jars.length}
-        thisMonthNet={thisMonthNet}
-        totalCurrent={totalCurrent}
-        totalPercent={totalPercent}
-        totalRemaining={totalRemaining}
-        totalTarget={totalTarget}
-      />
+      {/* ── 2. HAI CỘT (máy tính): hũ là phần chính bên trái, nhịp tiết kiệm gọn bên phải.
+          Khung hẹp xếp một cột; điện thoại đổi bằng tab. ── */}
+      <JarsLayout
+        main={(
+          <>
+            <JarsOverviewSection
+              datedJarsCount={datedJarsCount}
+              jarsCount={jars.length}
+              thisMonthNet={thisMonthNet}
+              totalCurrent={totalCurrent}
+              totalPercent={totalPercent}
+              totalRemaining={totalRemaining}
+              totalTarget={totalTarget}
+            />
 
-      {/* Mobile inline view switch: keeps Jars immediately actionable without endless scrolling */}
-      {isMobile && (
-        <div className="jars-mobile-view-switch" role="tablist" aria-label={t('nav.jars')}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mobileSection === 'jars'}
-            className={`jars-mobile-view-tab${mobileSection === 'jars' ? ' is-active' : ''}`}
-            onClick={() => setMobileSection('jars')}
-          >
-            <span>{mobileCopy.jars}</span>
-            <span className="jars-mobile-view-count">{jars.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={mobileSection === 'activity'}
-            className={`jars-mobile-view-tab${mobileSection === 'activity' ? ' is-active' : ''}`}
-            onClick={() => setMobileSection('activity')}
-          >
-            <span>{mobileCopy.activity}</span>
-          </button>
-        </div>
-      )}
-
-      {/* ── 2. CÁC HŨ CỦA BẠN (ABOVE THE FOLD — primary daily actions first) ── */}
-      {showListSection && (
-        <section id="jars-section-list" className="jars-list-section">
-          <JarsListToolbar
-            jars={jars}
-            setCurrentPage={setCurrentPage}
-            setSortBy={setSortBy}
-            setViewMode={setViewMode}
-            sortBy={sortBy}
-            viewMode={viewMode}
-          />
-
-          <JarsGridView
-            activeMenuJarId={activeMenuJarId}
-            deletingJarId={deletingJarId}
-            handleCreateNew={handleCreateNew}
-            handleDelete={handleDelete}
-            handleDeposit={handleDeposit}
-            handleEdit={handleEdit}
-            handleOpenDetail={handleOpenDetail}
-            handleWithdraw={handleWithdraw}
-            isLoading={isLoading}
-            jarStatuses={jarStatuses}
-            jars={jars}
-            menuTriggerRef={menuTriggerRef}
-            setActiveMenuJarId={setActiveMenuJarId}
-            viewMode={viewMode}
-            visibleJars={visibleJars}
-          />
-
-          <JarsListView
-            handleCreateNew={handleCreateNew}
-            handleDeposit={handleDeposit}
-            handleEdit={handleEdit}
-            handleOpenDetail={handleOpenDetail}
-            handleWithdraw={handleWithdraw}
-            isLoading={isLoading}
-            jars={jars}
-            viewMode={viewMode}
-            visibleJars={visibleJars}
-          />
-
-          {!isLoading && pageCount > 1 && (
-            <nav className="jars-pagination" aria-label="Phân trang danh sách hũ">
-              <span className="jars-pagination__summary">
-                {`${Math.min((currentPage - 1) * JARS_PER_PAGE + 1, jars.length)}–${Math.min(currentPage * JARS_PER_PAGE, jars.length)} / ${jars.length} hũ`}
-              </span>
-              <div className="jars-pagination__controls">
-                <button type="button" onClick={() => changePage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang hũ trước">‹</button>
-                {Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => (
-                  <button
-                    key={page}
-                    type="button"
-                    className={page === currentPage ? 'is-active' : ''}
-                    onClick={() => changePage(page)}
-                    aria-current={page === currentPage ? 'page' : undefined}
-                    aria-label={`Trang hũ ${page}`}
-                  >
-                    {page}
-                  </button>
-                ))}
-                <button type="button" onClick={() => changePage(currentPage + 1)} disabled={currentPage === pageCount} aria-label="Trang hũ sau">›</button>
+            {/* Mobile inline view switch: keeps Jars immediately actionable without endless scrolling */}
+            {isMobile && (
+              <div className="jars-mobile-view-switch" role="tablist" aria-label={t('nav.jars')}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileSection === 'jars'}
+                  className={`jars-mobile-view-tab${mobileSection === 'jars' ? ' is-active' : ''}`}
+                  onClick={() => setMobileSection('jars')}
+                >
+                  <span>{mobileCopy.jars}</span>
+                  <span className="jars-mobile-view-count">{jars.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mobileSection === 'activity'}
+                  className={`jars-mobile-view-tab${mobileSection === 'activity' ? ' is-active' : ''}`}
+                  onClick={() => setMobileSection('activity')}
+                >
+                  <span>{mobileCopy.activity}</span>
+                </button>
               </div>
-            </nav>
-          )}
-        </section>
-      )}
+            )}
 
-      {/* ── 3. NHỊP TIẾT KIỆM & HOẠT ĐỘNG GẦN ĐÂY ── */}
-      {showActivitySection && (
-        <>
+            {/* ── 2. CÁC HŨ CỦA BẠN (ABOVE THE FOLD — primary daily actions first) ── */}
+            {showListSection && (
+              <section id="jars-section-list" className="jars-list-section">
+                <JarsListToolbar
+                  jars={jars}
+                  setCurrentPage={setCurrentPage}
+                  setSortBy={setSortBy}
+                  setViewMode={setViewMode}
+                  sortBy={sortBy}
+                  viewMode={viewMode}
+                />
+
+                <JarsGridView
+                  activeMenuJarId={activeMenuJarId}
+                  deletingJarId={deletingJarId}
+                  handleCreateNew={handleCreateNew}
+                  handleDelete={handleDelete}
+                  handleDeposit={handleDeposit}
+                  handleEdit={handleEdit}
+                  handleOpenDetail={handleOpenDetail}
+                  handleWithdraw={handleWithdraw}
+                  isLoading={isLoading}
+                  jarStatuses={jarStatuses}
+                  jars={jars}
+                  menuTriggerRef={menuTriggerRef}
+                  setActiveMenuJarId={setActiveMenuJarId}
+                  viewMode={viewMode}
+                  visibleJars={visibleJars}
+                />
+
+                <JarsListView
+                  handleCreateNew={handleCreateNew}
+                  handleDeposit={handleDeposit}
+                  handleEdit={handleEdit}
+                  handleOpenDetail={handleOpenDetail}
+                  handleWithdraw={handleWithdraw}
+                  isLoading={isLoading}
+                  jars={jars}
+                  viewMode={viewMode}
+                  visibleJars={visibleJars}
+                />
+
+                {!isLoading && pageCount > 1 && (
+                  <nav className="jars-pagination" aria-label="Phân trang danh sách hũ">
+                    <span className="jars-pagination__summary">
+                      {`${Math.min((currentPage - 1) * JARS_PER_PAGE + 1, jars.length)}–${Math.min(currentPage * JARS_PER_PAGE, jars.length)} / ${jars.length} hũ`}
+                    </span>
+                    <div className="jars-pagination__controls">
+                      <button type="button" onClick={() => changePage(currentPage - 1)} disabled={currentPage === 1} aria-label="Trang hũ trước">‹</button>
+                      {Array.from({ length: pageCount }, (_, index) => index + 1).map((page) => (
+                        <button
+                          key={page}
+                          type="button"
+                          className={page === currentPage ? 'is-active' : ''}
+                          onClick={() => changePage(page)}
+                          aria-current={page === currentPage ? 'page' : undefined}
+                          aria-label={`Trang hũ ${page}`}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                      <button type="button" onClick={() => changePage(currentPage + 1)} disabled={currentPage === pageCount} aria-label="Trang hũ sau">›</button>
+                    </div>
+                  </nav>
+                )}
+              </section>
+            )}
+
+            {!isMobile && nextStep}
+          </>
+        )}
+        side={showActivitySection && (
           <section className="jars-insights-grid jars-insights-grid--calendar">
             <JarActivityCalendar
               days={jarDays}
@@ -412,30 +437,21 @@ export function JarsView() {
               selectedDay={selectedDay}
               onSelectDay={setSelectedDay}
               today={today}
+              compactYear={!isMobile}
             />
             <JarRecentActivity
               events={jarEvents}
               selectedDay={selectedDay}
               onClearDay={() => setSelectedDay(null)}
               onViewAll={openHistoryDrawer}
-              limit={isMobile ? 3 : 6}
+              limit={activityLimit}
               compact={isMobile}
             />
           </section>
-
-          <JarNextStepStrip
-            suggestion={currentSuggestion}
-            copy={suggestionCopy}
-            percent={suggestionPercent}
-            splitText={currentSuggestion.kind === 'milestone' ? splitSuggestion : ''}
-            canSwitch={smartSuggestions.length > 1}
-            onSwitch={() => setRecomIndex((index) => index + 1)}
-            onDeposit={handleDeposit}
-            onEditTarget={handleEdit}
-            onCreate={handleCreateNew}
-          />
-        </>
-      )}
+        )}
+      >
+        {isMobile && showActivitySection && nextStep}
+      </JarsLayout>
 
       {/* ── 4. SLIDE-OVER HISTORY DRAWER (native modal <dialog>) ── */}
       <JarHistoryDrawer

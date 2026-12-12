@@ -299,8 +299,6 @@ button.transaction-inspection-row:hover {
   border-radius: var(--radius-lg);
   background: var(--history-panel);
   box-shadow: var(--shadow-sm);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
 }
 .transaction-history-search { flex: 1 1 200px; min-width: 160px; }
 .transaction-history-search input { width: 100%; }

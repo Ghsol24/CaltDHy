@@ -68,28 +68,36 @@
   .plan-feature-view :is(.plan-dropdown-item, .wallet-popover-action,
     .actions-dropdown-item) { font-size: var(--font-sm); }
 
-  /* Three compact rows inside unified summary strip on small phones. */
+  /* Phones: wallets on the first row, budget and recurring side by side under it. */
   .plan-feature-view .plan-metrics-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0;
   }
   .plan-feature-view .plan-metric-card {
     padding: 12px 14px;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
+    justify-content: flex-start;
   }
+  .plan-feature-view .plan-metric-card:first-child { grid-column: 1 / -1; }
   .plan-feature-view .plan-metric-card + .plan-metric-card {
     border-inline-start: 0;
     border-top: 1px solid var(--color-border);
   }
-  .plan-feature-view .metric-titles {
+  .plan-feature-view .plan-metric-card:last-child { border-inline-start: 1px solid var(--color-border); }
+  .plan-feature-view .metric-titles { gap: 2px; }
+  .plan-feature-view .plan-metric-card:first-child .metric-titles {
     display: grid;
     grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
     align-items: baseline;
     gap: 10px;
   }
-  .plan-feature-view .plan-metric-label { font-size: var(--font-sm); }
-  .plan-feature-view .plan-metric-value { font-size: var(--font-xl); text-align: end; }
+  /* Half-width cells: 16px keeps "Vượt 948.708 ₫" on one line at 360px. */
+  .plan-feature-view .plan-metric-value { font-size: var(--font-lg); }
+  .plan-feature-view .plan-metric-card:first-child .plan-metric-label { font-size: var(--font-sm); }
+  .plan-feature-view .plan-metric-card:first-child .plan-metric-value { font-size: var(--font-xl); text-align: end; }
+  .plan-feature-view .metric-budget-progress { display: flex; flex: 1; gap: 6px; }
+  .plan-feature-view .metric-mini-track { inline-size: 100%; }
   .plan-feature-view .plan-metric-value.is-unset { font-size: var(--font-base); }
   .plan-feature-view .metric-card-bottom-row {
     gap: 8px;

@@ -59,27 +59,15 @@ export function Topbar() {
           <span>{todayStr}</span>
         </div>
 
-        {/* Settings Button */}
-        <button
-          type="button"
-          className="tb-settings-btn"
-          onClick={() => openSettingsModal()}
-          title={t('topbar.openSettings')}
-          aria-label={t('topbar.openSettings')}
-        >
-          <Icon name="settingsGear" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
-          <span className="tb-settings-label">{t('settings.title')}</span>
-        </button>
-
-
-        {/* User Account Trigger Button (opens the unified Settings Center at Profile) */}
+        {/* Account and settings share this one entry: phones land on the Settings home (profile card on top),
+            wider screens on its first tab. The gear is part of the button, not a second target. */}
         <div className="user-menu-wrapper">
           <button
             type="button"
             className="user-chip"
-            onClick={() => openSettingsModal('profile')}
-            title={t('topbar.openProfile')}
-            aria-label={t('topbar.openProfile')}
+            onClick={() => openSettingsModal()}
+            title={t('topbar.openAccount')}
+            aria-label={`${userName} – ${t('topbar.openAccount')}`}
           >
             {user?.avatar ? (
               user.avatar.startsWith('data:image') || user.avatar.startsWith('http') ? (
@@ -91,6 +79,7 @@ export function Topbar() {
               <span className="user-chip-avatar">{userInitials}</span>
             )}
             <span className="user-chip-name">{userName}</span>
+            <Icon name="settingsGear" className="user-chip-gear" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
           </button>
         </div>
       </div>

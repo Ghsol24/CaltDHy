@@ -12,6 +12,7 @@ import { getJarActivityCopy } from './jarActivityCopy';
 import './jar-activity.css';
 
 const YEAR_MIN_WIDTH = 520;
+const YEAR_COMPACT_MIN_WIDTH = 320; // side column on computers: 12 small months in 3 columns
 const YEAR_STRIP_WIDTH = 700; // wide cards get the GitHub-style strip, others 12 small months
 const NARROW_WIDTH = 420;
 
@@ -26,10 +27,11 @@ function shiftDay(day, delta) {
  * Savings calendar for the Goals page. Month view is a 7-column calendar whose
  * cells are tinted by the day's net saving; year view is a compact
  * GitHub-style strip of the last 53 weeks. Choosing a day filters the
- * recent-activity list next to it.
+ * recent-activity list next to it. `compactYear` keeps the year view available in
+ * a narrow column (computers only: its day cells are too small for touch).
  */
 export function JarActivityCalendar({
-  days, month, monthOptions, onMonthChange, view, onViewChange, selectedDay, onSelectDay, today
+  days, month, monthOptions, onMonthChange, view, onViewChange, selectedDay, onSelectDay, today, compactYear = false
 }) {
   const { lang, intlLocale } = useTranslation();
   const copy = getJarActivityCopy(lang);
@@ -46,7 +48,7 @@ export function JarActivityCalendar({
     return () => observer.disconnect();
   }, []);
 
-  const yearAllowed = width === 0 || width >= YEAR_MIN_WIDTH;
+  const yearAllowed = width === 0 || width >= (compactYear ? YEAR_COMPACT_MIN_WIDTH : YEAR_MIN_WIDTH);
   const activeView = view === 'year' && yearAllowed ? 'year' : 'month';
   const narrow = width > 0 && width < NARROW_WIDTH;
   const yearStrip = width >= YEAR_STRIP_WIDTH;
@@ -231,7 +233,7 @@ export function JarActivityCalendar({
           </div>
         </div>
       ) : (
-        <div ref={gridRef} className="jar-cal-months" role="grid" aria-label={copy.titleYear} onKeyDown={onGridKeyDown}>
+        <div ref={gridRef} className={`jar-cal-months${width > 0 && width < YEAR_MIN_WIDTH ? ' is-compact' : ''}`} role="grid" aria-label={copy.titleYear} onKeyDown={onGridKeyDown}>
           {yearMonths.map((monthKey) => (
             <div key={monthKey} role="rowgroup" className="jar-cal-mini">
               <span className="jar-cal-mini-title" aria-hidden="true">{shortMonth(monthKey)}{monthKey.endsWith('-01') ? ` ${monthKey.slice(0, 4)}` : ''}</span>

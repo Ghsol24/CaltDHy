@@ -120,7 +120,13 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
   await page.reload();
   fs.mkdirSync(evidence, { recursive: true });
   const dialog = page.locator('.settings-center-dialog');
-  const openSettings = async () => { await page.locator('.tb-settings-btn').click(); await expect(dialog).toBeVisible(); };
+  // One entry for account and settings: the account button opens the Settings home, Profile is its first card.
+  const openSettings = async () => { await page.locator('.user-chip').click(); await expect(dialog).toBeVisible(); };
+  const openProfile = async () => {
+    await openSettings();
+    await dialog.locator('.settings-user-summary').click();
+    await expect(dialog).toHaveAccessibleName('Hồ sơ');
+  };
   const closeSettings = async () => { await dialog.locator('.account-modal-close-btn').click(); await expect(dialog).toHaveCount(0); };
   const goPlan = async () => { await page.goto('/spending/plan/overview'); await expect(page.locator('.plan-metrics-grid')).toBeVisible(); };
 
@@ -261,7 +267,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await page.setViewportSize({ width: 390, height: 844 });
   });
 
-  await check('settings opens its home, themes take one further tap and profile opens directly', async () => {
+  await check('settings opens its home, themes and profile take one further tap', async () => {
     await openSettings();
     await expect(dialog).toHaveAccessibleName('Cài đặt');
     await expect(dialog.locator('.settings-user-summary')).toBeVisible();
@@ -282,9 +288,9 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await dialog.locator('.account-modal-close-btn').click();
     await page.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator('.tb-settings-btn')).toBeFocused();
-    await page.locator('.user-chip').click();
-    await expect(dialog).toHaveAccessibleName('Hồ sơ');
+    await expect(page.locator('.user-chip')).toBeFocused();
+    await expect(page.locator('.topbar .tb-right button:visible')).toHaveCount(1);
+    await openProfile();
     await closeSettings();
     await expect(page.locator('.user-chip')).toBeFocused();
     await page.reload();
@@ -292,9 +298,13 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await openSettings();
     await dialog.getByRole('button', { name: 'Bảo mật', exact: true }).click();
     await dialog.locator('#acc-new-password').fill('Draft-password-123');
+    // The account button returns to the Settings home and keeps the draft; opening another section asks first.
     await page.locator('.user-chip').evaluate(button => button.click());
+    await expect(dialog).toHaveAccessibleName('Cài đặt');
+    await dialog.locator('.settings-user-summary').click();
     await expect(page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?' })).toBeVisible();
     await page.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
+    await dialog.getByRole('button', { name: 'Bảo mật', exact: true }).click();
     await expect(dialog).toHaveAccessibleName('Bảo mật');
     await expect(dialog.locator('#acc-new-password')).toHaveValue('Draft-password-123');
     await dialog.locator('.account-modal-close-btn').click();
@@ -422,7 +432,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
   });
 
   await check('profile failure shows safe actionable copy instead of an API exception', async () => {
-    await page.locator('.user-chip').click();
+    await openProfile();
     await dialog.locator('#acc-display-name').fill('Tên mới kiểm thử');
     await page.route('**/api/auth/profile', route => route.fulfill({ status: 503, contentType: 'application/json',
       body: JSON.stringify({ success: false, message: "Cannot read properties of undefined (reading 'getPixelForValue')" }) }), { times: 1 });
