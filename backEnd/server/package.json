@@ -26,10 +26,10 @@
     "express-rate-limit": "8.7.0",
     "helmet": "^7.1.0",
     "mongoose": "^9.13.4",
-    "nodemailer": "10.0.10"
+    "nodemailer": "10.6.6"
   },
   "overrides": {
-    "qs": "6.16.0"
+    "qs": "6.17.2"
   },
   "devDependencies": {
     "mongodb-memory-server": "^11.2.0",
