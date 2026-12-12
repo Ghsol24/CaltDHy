@@ -230,8 +230,14 @@ button.jar-cal-cell:hover:not(:disabled) { border-color: var(--color-border-stro
   gap: 14px 12px;
 }
 
+.jar-cal-months.is-compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .jar-cal-mini {
   display: grid;
+  align-content: start; /* months with fewer weeks keep the same row spacing */
   gap: 2px;
   min-width: 0;
 }
