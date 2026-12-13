@@ -36,6 +36,7 @@ import { TransactionDateField } from './modal/TransactionDateField';
 import { TransactionCategoryField } from './modal/TransactionCategoryField';
 import { TransactionAmountField } from './modal/TransactionAmountField';
 import { KeepAddingToggle, SavedRunStatus } from './modal/TransactionKeepAdding';
+import { focusAfterOpen } from '../../utils/focusAfterOpen';
 const EMPTY_EXPENSE_CATS = [];
 const EMPTY_SAVED_RUN = Object.freeze({ count: 0, last: null, undone: false });
 // Matches the CSS breakpoint where the dialog becomes a bottom sheet.
@@ -267,10 +268,7 @@ export function TransactionModal() {
   // amount field. The focus trap moves focus into the dialog in every case.
   useEffect(() => {
     if (isOpen && !isEditing && !isTouch && amountInputRef.current) {
-      const timer = setTimeout(() => {
-        amountInputRef.current?.focus();
-      }, 50);
-      return () => clearTimeout(timer);
+      return focusAfterOpen(amountInputRef);
     }
   }, [isOpen, isEditing, isTouch]);
 

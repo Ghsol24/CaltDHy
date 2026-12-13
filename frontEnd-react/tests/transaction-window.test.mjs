@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  setup, ok, fail, deferred, THIS_MONTH,
+  setup, ok, fail, deferred, tick, THIS_MONTH,
   useTransactionStore, useWalletStore, useSpendingStore, useToastStore
 } from './helpers/store-harness.mjs';
 import { shiftMonth } from '../src/utils/budgetPeriod.js';
@@ -163,6 +163,32 @@ test('wallet balances come from the server, follow an edit at once and are then 
   await api.settle();
   assert.equal(useWalletStore.getState().wallets[0].currentBalance, 8_899_000, 'the server has the last word');
   assert.equal(api.sent('GET /api/wallets/balances').length, 1);
+});
+
+test('older months that load while a transaction is moved into them still show it', async (t) => {
+  const held = deferred();
+  const older = shiftMonth(WINDOW_START, -2);
+  const server = [txn('move', THIS_MONTH), txn('first', older)];
+  const api = setup(t, {
+    'GET /api/spending': async ({ query }) => {
+      const seen = server.filter((item) => item.date.slice(0, 10) >= query.startDate
+        && (!query.endDate || item.date.slice(0, 10) <= query.endDate));
+      // Only the first request for the older months is slow.
+      if (api.sent('GET /api/spending').length === 2) await held.promise;
+      return ok(seen, range(`${older}-10`));
+    },
+    'PUT /api/spending/move': () => { server[0] = txn('move', older); return ok(server[0]); }
+  });
+  await store().fetchTransactions();
+  assert.deepEqual(store().transactions.map((item) => item.id), ['move']);
+
+  const loading = store().ensureFrom(older);
+  await tick();
+  await store().updateTransaction('move', { date: `${older}-10` });
+  held.resolve();
+
+  assert.equal(await loading, true);
+  assert.deepEqual(store().transactions.map((item) => item.id).sort(), ['first', 'move']);
 });
 
 test('without server balances the app still adds up the loaded ledger and never asks for them', async (t) => {

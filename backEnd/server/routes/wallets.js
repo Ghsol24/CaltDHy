@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const router = express.Router();
-const { financialRequest } = require('../utils/financialRequest');
+const { financialRequest, runWithMoneyLock } = require('../utils/financialRequest');
 const { protect } = require('../middleware/authMiddleware');
 const Wallet = require('../models/Wallet');
 const WalletActivity = require('../models/WalletActivity');
@@ -32,33 +32,41 @@ const linkedActiveInstallmentFilter = (userId, walletId) => ({
 });
 
 /**
- * Helper: Tự động khởi tạo ví mặc định "Tiền mặt" nếu user chưa có ví nào
+ * Tài khoản chưa có ví nào thì tạo ví mặc định "Tiền mặt" trước khi đọc danh sách. Lệnh đọc không được
+ * ghi, nên việc này đứng riêng và cầm khoá tiền. Xem trước ngoài khoá để lần mở app bình thường không
+ * phải xếp hàng, rồi xem lại trong khoá vì tab khác có thể vừa tạo xong.
  */
-async function ensureDefaultWallet(userId) {
-    let count = await Wallet.countDocuments({ userId, archived: false });
-    if (count === 0) {
-        const defaultWallet = await Wallet.create({
-            userId,
-            name: 'Tiền mặt',
-            type: 'cash',
-            icon: '💵',
-            color: '#2ed573',
-            initialBalance: 0,
-            isDefault: true,
-            isExcludedFromTotal: false
-        });
-        return [defaultWallet];
+async function ensureDefaultWallet(req, res, next) {
+    try {
+        const active = { userId: req.user.id, archived: false };
+        if (!await Wallet.exists(active)) {
+            await runWithMoneyLock(req.user.id, async () => {
+                if (await Wallet.exists(active)) return;
+                await Wallet.create({
+                    userId: req.user.id,
+                    name: 'Tiền mặt',
+                    type: 'cash',
+                    icon: '💵',
+                    color: '#2ed573',
+                    initialBalance: 0,
+                    isDefault: true,
+                    isExcludedFromTotal: false
+                });
+            });
+        }
+        return next();
+    } catch {
+        console.error('[finance] route_failed');
+        return res.status(500).json({ success: false, message: 'Lỗi khi lấy danh sách ví.' });
     }
-    return null;
 }
 
 // =============================================
 // GET /api/wallets — Lấy danh sách ví của user
 // Hỗ trợ query ?includeArchived=true để lấy cả các ví đã đóng / lưu trữ
 // =============================================
-router.get('/', financialRequest(async (req, res) => {
+router.get('/', ensureDefaultWallet, financialRequest(async (req, res) => {
     try {
-        await ensureDefaultWallet(req.user.id);
         const includeArchived = req.query?.includeArchived === 'true';
         const query = { userId: req.user.id };
         if (!includeArchived) {

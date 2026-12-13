@@ -14,6 +14,7 @@ import { sortWalletsByBalance } from '../../utils/walletSort';
 import { Icon } from '../../components/ui/AppIcons';
 import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import './wallet-dialogs.css';
+import { focusAfterOpen } from '../../utils/focusAfterOpen';
 export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
   const { wallets, transferMoney, fetchWallets } = useWalletStore();
   const { addToast } = useToastStore();
@@ -84,10 +85,7 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
     setErrorMsg('');
     setFieldErrors({});
 
-    const timer = setTimeout(() => {
-      amountInputRef.current?.focus();
-    }, 50);
-    return () => clearTimeout(timer);
+    return focusAfterOpen(amountInputRef);
   }, [isOpen, initialFromWalletId, wallets]);
 
   if (!isOpen) return null;

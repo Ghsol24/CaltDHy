@@ -1,6 +1,7 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
 import { sessionEpoch, scopedSet, scopedGet } from '../services/sessionRuntime';
 import { create } from 'zustand';
+import { readFresh } from '../services/api';
 import { walletService } from '../services/walletService';
 import { spendingService } from '../services/spendingService';
 import { useTransactionStore } from './useTransactionStore';
@@ -84,14 +85,14 @@ return ({
     const set = scopedSet(epoch, storeSet);
     set({ isLoading: true, error: null });
     try {
-      const res = await walletService.getWallets(true);
+      const res = await readFresh(() => walletService.getWallets(true));
       if (res.success && Array.isArray(res.data)) {
         const normalized = res.data.map(normalizeWallet);
         const fromServer = isBalanceMap(res.balances);
         const withBalances = (list) => (fromServer ? withServerBalances(list, res.balances) : localBalances(list));
         const calculatedActive = withBalances(normalized.filter((w) => !w.archived));
         const calculatedArchived = withBalances(normalized.filter((w) => w.archived));
-        // Bản này mới hơn mọi lần hỏi số dư đang chạy.
+        // Không có lệnh ghi nào xen vào (readFresh), nên bản này ít nhất cũng mới bằng mọi lần hỏi số dư đang chạy.
         balanceSeq += 1;
 
         set({
@@ -118,7 +119,7 @@ return ({
       const res = await walletService.createWallet(data);
       if (res.success && res.data) {
         const newWallet = normalizeWallet(res.data);
-        const prevWallets = get().wallets.map((w) =>
+        const prevWallets = get().wallets.filter((w) => w.id !== newWallet.id).map((w) =>
           data.isDefault ? { ...w, isDefault: false } : w
         );
         const updated = [...prevWallets, newWallet];

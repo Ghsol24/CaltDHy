@@ -11,6 +11,7 @@ import { WalletOutlineIcon } from './WalletsTab';
 import { Icon } from '../../components/ui/AppIcons';
 import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import './wallet-dialogs.css';
+import { focusAfterOpen } from '../../utils/focusAfterOpen';
 const PRESET_COLORS = [
   '#078A59', // Brand Mint Emerald
   '#2563EB', // Royal Blue
@@ -89,10 +90,7 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
       setNameError('');
     }
 
-    const timer = setTimeout(() => {
-      nameInputRef.current?.focus();
-    }, 50);
-    return () => clearTimeout(timer);
+    return focusAfterOpen(nameInputRef);
   }, [isOpen, walletToEdit]);
 
   if (!isOpen) return null;
