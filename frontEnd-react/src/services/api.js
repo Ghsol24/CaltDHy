@@ -17,6 +17,23 @@ let csrfToken = null;
 let csrfEpoch = -1;
 let csrfRequest = null;
 const pendingWrites = new Map();
+// Tăng khi một lệnh ghi tiền bắt đầu và khi nó kết thúc, kể cả lỗi (server có thể đã lưu).
+let financeWrites = 0;
+/**
+ * Đọc dữ liệu tiền; nếu có lệnh ghi xen vào giữa thì đọc lại. Server không bắt lệnh đọc chờ lệnh ghi, nên
+ * câu trả lời có thể là sổ trước khi ghi: đưa vào store sẽ làm khoản vừa lưu biến mất khỏi màn hình.
+ * Mỗi lần đọc lại ứng với ít nhất một lần ghi, nên vòng lặp luôn dừng.
+ * @template T
+ * @param {() => Promise<T>} read
+ * @returns {Promise<T>}
+ */
+export async function readFresh(read) {
+  for (;;) {
+    const before = financeWrites;
+    const result = await read();
+    if (before === financeWrites) return result;
+  }
+}
 export function clearApiSession() {
   csrfToken = null; csrfEpoch = -1; csrfRequest = null; pendingWrites.clear();
 }
@@ -110,6 +127,7 @@ export async function apiFetch(endpoint, options = {}) {
   if (!entry) entry = { key: crypto.randomUUID() };
   if (write && finance) pendingWrites.set(intent, entry);
   const execute = async () => {
+    if (write && finance) financeWrites += 1;
     try {
       if (write && (!csrfToken || csrfEpoch !== epoch)) {
         await ensureCsrf(epoch, false, options.signal);
@@ -134,7 +152,10 @@ export async function apiFetch(endpoint, options = {}) {
       // Retain the same key after ambiguous network/server failure.
       if (error.status && error.status < 500) pendingWrites.delete(intent);
       throw error;
-    } finally { entry.promise = null; }
+    } finally {
+      entry.promise = null;
+      if (write && finance) financeWrites += 1;
+    }
   };
   entry.promise = execute();
   return entry.promise;

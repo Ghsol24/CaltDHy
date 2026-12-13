@@ -98,5 +98,8 @@ export function deferred() {
   return { promise, resolve };
 }
 
+/** Lets work that is already started reach the scripted API. */
+export const tick = () => new Promise((resolve) => setImmediate(resolve));
+
 export const ok = (data, extra = {}) => ({ success: true, data, ...extra });
 export const fail = (status, message) => ({ status, body: { success: false, message } });

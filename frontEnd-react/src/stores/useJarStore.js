@@ -1,6 +1,7 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
 import { sessionEpoch, scopedSet, scopedGet } from '../services/sessionRuntime';
 import { create } from 'zustand';
+import { readFresh } from '../services/api';
 import { jarsService } from '../services/jarsService';
 import { useTransactionStore } from './useTransactionStore';
 import { useWalletStore } from './useWalletStore';
@@ -65,10 +66,10 @@ return ({
     const set = scopedSet(epoch, storeSet);
     set({ isLoading: true, error: null });
     try {
-      const [jarsResponse, installmentsResponse] = await Promise.all([
+      const [jarsResponse, installmentsResponse] = await readFresh(() => Promise.all([
         jarsService.getJars(),
         jarsService.getInstallments()
-      ]);
+      ]));
       const jarsData = (jarsResponse.data || []).map(normalizeJar);
       const instData = (installmentsResponse.data || []).map(normalizeInstallment);
 
@@ -89,7 +90,7 @@ return ({
     try {
       const response = await jarsService.createJar(data);
       const newJar = normalizeJar(response.data);
-      const updated = [newJar, ...get().jars];
+      const updated = [newJar, ...get().jars.filter((jar) => jar.id !== newJar.id)];
       set({ jars: updated });
       return { success: true, data: newJar };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
@@ -144,7 +145,7 @@ return ({
     try {
       const response = await jarsService.createInstallment(data);
       const newInst = normalizeInstallment(response.data);
-      const updated = [...get().installments, newInst];
+      const updated = [...get().installments.filter((item) => item.id !== newInst.id), newInst];
       set({ installments: updated });
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },

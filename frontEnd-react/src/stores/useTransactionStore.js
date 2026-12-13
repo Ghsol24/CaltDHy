@@ -1,6 +1,7 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
 import { sessionEpoch, scopedSet, scopedGet } from '../services/sessionRuntime';
 import { create } from 'zustand';
+import { readFresh } from '../services/api';
 import { spendingService } from '../services/spendingService';
 import { registerMonthLoader, useSpendingStore } from './useSpendingStore';
 import { useWalletStore } from './useWalletStore';
@@ -145,7 +146,7 @@ return ({
     const from = get().historyComplete && get().hasLoadedTransactions ? null
       : (get().loadedFrom || shiftMonth(getLocalMonthString(), -MONTHS_BEFORE));
     try {
-      const res = await spendingService.getTransactions(from ? { startDate: `${from}-01`, range: '1' } : { range: '1' });
+      const res = await readFresh(() => spendingService.getTransactions(from ? { startDate: `${from}-01`, range: '1' } : { range: '1' }));
       if (res.success && Array.isArray(res.data)) {
         const txns = res.data.map(normalizeTxn);
         set({ transactions: txns, loadedFrom: from, ...rangeState(res.range, from),
@@ -181,7 +182,7 @@ return ({
       set({ historyComplete: true });
       return Promise.resolve(true);
     }
-    const promise = spendingService.getTransactions({ startDate: `${target}-01`, endDate: lastDayBefore(until) })
+    const promise = readFresh(() => spendingService.getTransactions({ startDate: `${target}-01`, endDate: lastDayBefore(until) }))
       .then((res) => {
         if (!res.success || !Array.isArray(res.data)) return false;
         const current = read();
@@ -321,10 +322,13 @@ return ({
       if (res.success && res.data) {
         const newTxn = normalizeTxn(res.data);
         const state = get();
-        const updated = inLoadedRange(state, newTxn) ? [newTxn, ...state.transactions] : state.transactions;
+        // Một lần tải chạy song song có thể đã mang khoản này về trước câu trả lời của lệnh lưu.
+        const others = state.transactions.filter((t) => t.id !== newTxn.id);
+        const alreadyLoaded = others.length < state.transactions.length;
+        const updated = inLoadedRange(state, newTxn) ? [newTxn, ...others] : others;
         set({ transactions: updated, isLoading: false,
           earliestDate: earlierDate(state.earliestDate, newTxn.date),
-          transactionTotal: state.transactionTotal === null ? null : state.transactionTotal + 1,
+          transactionTotal: state.transactionTotal === null || alreadyLoaded ? state.transactionTotal : state.transactionTotal + 1,
           hasUserTransactions: newTxn.systemGenerated ? state.hasUserTransactions : true });
         syncBalances([], [newTxn]);
         return { success: true, data: newTxn };

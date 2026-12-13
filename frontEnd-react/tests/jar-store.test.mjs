@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  setup, ok, fail, inThisMonth,
+  setup, ok, fail, deferred, tick, inThisMonth,
   useJarStore
 } from './helpers/store-harness.mjs';
 
@@ -106,6 +106,50 @@ test('a deposit and a withdrawal call their own endpoint with the wallet, then r
   assert.equal(store().jars[0].current, 1_800_000);
   assert.equal(api.sent('GET /api/spending').length, 2);
   assert.equal(api.sent('GET /api/wallets').length, 2);
+});
+
+test('a jar load that started before a deposit cannot bring back the old amount', async (t) => {
+  const held = deferred();
+  let current = 2_000_000;
+  let reads = 0;
+  await loaded(t, {
+    'GET /api/jars': async () => {
+      const seen = { ...trip, current };
+      reads += 1;
+      if (reads === 2) await held.promise;
+      return ok([seen]);
+    },
+    'PATCH /api/jars/trip/deposit': ({ body }) => { current += body.amount; return ok({ ...trip, current }); }
+  });
+
+  const staleLoad = store().fetchData();
+  await tick();
+  await store().updateJarBalance('trip', 'deposit', 500_000, '', 'bank');
+  held.resolve();
+  await staleLoad;
+
+  assert.equal(store().jars[0].current, 2_500_000);
+});
+
+test('a list that already contains the new jar or recurring item does not show it twice', async (t) => {
+  const answer = deferred();
+  const jars = [trip];
+  const items = [rent];
+  await loaded(t, {
+    'GET /api/jars': () => ok([...jars]),
+    'GET /api/jars/installments': () => ok([...items]),
+    'POST /api/jars': async ({ body }) => { const saved = { _id: 'new-jar', ...body }; jars.unshift(saved); await answer.promise; return ok(saved); },
+    'POST /api/jars/installments': async ({ body }) => { const saved = { _id: 'new-item', ...body }; items.push(saved); await answer.promise; return ok(saved); }
+  });
+
+  const saving = Promise.all([store().createJar({ name: 'Xe', target: 1 }), store().createInstallment({ name: 'Mạng', amount: 1 })]);
+  await tick();
+  await store().fetchData();
+  answer.resolve();
+  await saving;
+
+  assert.deepEqual(store().jars.map((jar) => jar.id), ['new-jar', 'trip']);
+  assert.deepEqual(store().installments.map((item) => item.id), ['rent', 'new-item']);
 });
 
 test('a rejected deposit throws, keeps the jar amount and does not refresh anything', async (t) => {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  setup, ok, fail, inThisMonth,
+  setup, ok, fail, deferred, tick, inThisMonth,
   useTransactionStore, useWalletStore
 } from './helpers/store-harness.mjs';
 
@@ -105,6 +105,49 @@ test('balances follow the ledger when a transaction is added, edited or removed'
 
   await transactions.deleteTransaction('gift');
   assert.equal(balances().bank, 5_994_500);
+});
+
+test('a wallet load that started before a save cannot bring back the old balance', async (t) => {
+  const held = deferred();
+  let balance = 1_000_000;
+  let reads = 0;
+  const api = setup(t, {
+    'GET /api/wallets': async () => {
+      const seen = { cash: balance };
+      reads += 1;
+      if (reads === 2) await held.promise;
+      return ok([cash], { balances: seen });
+    },
+    'GET /api/wallets/balances': () => ok({ cash: balance }),
+    'POST /api/spending': ({ body }) => { balance -= body.amount; return ok({ _id: 'new', ...body }); }
+  });
+  await store().fetchWallets();
+
+  const staleLoad = store().fetchWallets();
+  await tick();
+  await useTransactionStore.getState().addTransaction({ type: 'expense', amount: 200_000, category: 'Shopping', date: inThisMonth('04'), walletId: 'cash' });
+  held.resolve();
+  await staleLoad;
+  await api.settle();
+
+  assert.deepEqual(balances(), { cash: 800_000 });
+});
+
+test('a wallet list that already contains the new wallet does not show it twice', async (t) => {
+  const answer = deferred();
+  const server = [cash];
+  setup(t, {
+    'GET /api/wallets': () => ok([...server]),
+    'POST /api/wallets': async ({ body }) => { const saved = { _id: 'new', ...body }; server.push(saved); await answer.promise; return ok(saved); }
+  });
+
+  const saving = store().createWallet({ name: 'Ví mới', type: 'cash', initialBalance: 0 });
+  await tick();
+  await store().fetchWallets();
+  answer.resolve();
+  await saving;
+
+  assert.deepEqual(store().wallets.map((wallet) => wallet.id), ['cash', 'new']);
 });
 
 test('a failed load reports the error and keeps the wallets already shown', async (t) => {

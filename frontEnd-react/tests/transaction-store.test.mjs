@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  setup, ok, fail, deferred, inThisMonth, invalidateSession,
+  setup, ok, fail, deferred, tick, inThisMonth, invalidateSession,
   THIS_MONTH, OLD_MONTH,
   useTransactionStore, useWalletStore, useSpendingStore, useToastStore
 } from './helpers/store-harness.mjs';
@@ -80,6 +80,53 @@ test('adding a transaction puts it first and updates the wallet balance', async 
   assert.deepEqual(store().transactions.map((txn) => txn.id), ['new', 'salary']);
   assert.equal(useWalletStore.getState().wallets[0].currentBalance, 10_377_000);
   assert.equal(store().isLoading, false);
+});
+
+test('a load that started before a save cannot hide the transaction just saved', async (t) => {
+  const held = deferred();
+  const server = [ledger[0]];
+  const api = setup(t, {
+    // The server answers with the ledger as it was when the read arrived.
+    'GET /api/spending': async () => { const seen = [...server]; await held.promise; return ok(seen); },
+    'POST /api/spending': ({ body }) => { const saved = { _id: 'new', ...body }; server.unshift(saved); return ok(saved); }
+  });
+
+  const staleLoad = store().fetchTransactions();
+  await tick();
+  await store().addTransaction({ type: 'expense', amount: 50_000, category: 'Shopping', date: inThisMonth('04') });
+  held.resolve();
+  await staleLoad;
+
+  assert.deepEqual(store().transactions.map((txn) => txn.id), ['new', 'salary']);
+  assert.equal(store().isLoading, false);
+  assert.equal(api.sent('GET /api/spending').length, 2);
+});
+
+test('a load that already contains the new transaction does not make it appear twice', async (t) => {
+  const answer = deferred();
+  const server = [ledger[0]];
+  setup(t, {
+    'GET /api/spending': () => ok([...server], { range: { earliestDate: inThisMonth('01'), total: server.length, hasUserTransactions: true } }),
+    // The server has committed, but its answer is still on the way.
+    'POST /api/spending': async ({ body }) => { const saved = { _id: 'new', ...body }; server.unshift(saved); await answer.promise; return ok(saved); }
+  });
+
+  const saving = store().addTransaction({ type: 'expense', amount: 50_000, category: 'Shopping', date: inThisMonth('04') });
+  await tick();
+  await store().fetchTransactions();
+  answer.resolve();
+  await saving;
+
+  assert.deepEqual(store().transactions.map((txn) => txn.id), ['new', 'salary']);
+  assert.equal(store().transactionTotal, 2);
+});
+
+test('a load with no save in between asks the server once', async (t) => {
+  const api = setup(t, { 'GET /api/spending': () => ok([ledger[0]]) });
+
+  await store().fetchTransactions();
+
+  assert.equal(api.sent('GET /api/spending').length, 1);
 });
 
 test('a rejected add throws, changes nothing and stops the spinner', async (t) => {
