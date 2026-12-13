@@ -171,6 +171,39 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
+for (const [route, opener, dateInput, name] of [
+  ['/spending/home', '.topbar button:has-text("Thêm giao dịch")', '#txn-date-input', 'Thêm giao dịch mới'],
+  ['/spending/plan/recurring', 'button:has-text("Thêm khoản định kỳ")', '#rec-date', 'Thêm khoản định kỳ'],
+]) {
+  // The form puts the cursor in its first field 50ms after opening. Someone who is already in
+  // the calendar by then must keep focus there, or Escape closes the whole form (CI hit this).
+  check(`${name}: a field clicked right after opening keeps focus, Escape closes only its calendar`, async ({ browser, server }) => {
+    const { context, page, errors, open } = await newPage(browser, server, VIEWPORTS[0]);
+    await open(route);
+    await page.evaluate((selector) => {
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector(selector)) return;
+        observer.disconnect();
+        requestAnimationFrame(() => {
+          const input = document.querySelector(selector);
+          input.focus();
+          input.click();
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }, dateInput);
+    await page.locator(opener).first().click();
+    await expect(page.locator(dateInput)).toHaveAttribute('aria-expanded', 'true');
+    await page.waitForTimeout(200);
+    await expect(page.locator(dateInput)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator(dateInput)).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('dialog', { name })).toBeVisible();
+    assert.deepEqual(errors, []);
+    await context.close();
+  });
+}
+
 module.exports = { check, checks, newPage };
 
 if (require.main === module) {

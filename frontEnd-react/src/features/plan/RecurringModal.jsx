@@ -21,6 +21,7 @@ import { RecurringScheduleSection } from './recurring/RecurringScheduleSection';
 import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import { RecurringIdentitySection } from './recurring/RecurringIdentitySection';
 import './recurring-modal.css';
+import { focusAfterOpen } from '../../utils/focusAfterOpen';
 export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
   const { label, lang } = useTranslation();
   const { createInstallment, updateInstallment } = useJarStore();
@@ -198,10 +199,7 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
     setErrorMsg('');
     setFieldErrors({});
 
-    const timer = setTimeout(() => {
-      nameInputRef.current?.focus();
-    }, 50);
-    return () => clearTimeout(timer);
+    return focusAfterOpen(nameInputRef);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- category lists only seed the form when it opens
   }, [isOpen, installmentToEdit, wallets]);
 
