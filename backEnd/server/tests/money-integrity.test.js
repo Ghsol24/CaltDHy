@@ -2,6 +2,7 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const { once } = require('node:events');
 const mongoose = require('mongoose');
 const request = require('supertest');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
@@ -16,6 +17,7 @@ const Jar = require('../models/Jar');
 const Installment = require('../models/Installment');
 const Transaction = require('../models/Transaction');
 const Receipt = require('../models/IdempotencyReceipt');
+const MoneyLock = require('../models/MoneyLock');
 const { getAllWalletBalances } = require('../utils/walletBalance');
 const date = '2026-09-21';
 async function client() {
@@ -56,7 +58,7 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
     let db;
     before(async () => {
         db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
-        await mongoose.connect(db.getUri('caltdhy_money_test'));
+        await mongoose.connect(db.getUri('caltdhy_money_test'), { monitorCommands: true });
         for (const model of Object.values(mongoose.models)) {
             await model.createCollection(); await model.createIndexes();
         }
@@ -626,6 +628,107 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
                 amount, fee: 0, category: 'Food', date: new Date(date + 'T00:00:00.000Z'), walletId: new mongoose.Types.ObjectId(w) });
             await assert.rejects(getAllWalletBalances(c.userId), /Invalid stored money value/);
         }
+    });
+
+    // Mọi route GET đi qua financialRequest; thêm route đọc mới thì thêm vào đây.
+    const reads = (walletId, transactionId) => ['/api/spending?range=1', `/api/spending/${transactionId}/history`,
+        '/api/spending/budget', '/api/spending/categories', '/api/wallets?includeArchived=true', '/api/wallets/balances',
+        `/api/wallets/${walletId}/pre-archive`, '/api/jars', '/api/jars/installments'];
+
+    it('reads answer from the last committed ledger while a write still holds the money fence', async () => {
+        const c = await client(), w = await wallet(c, 1000);
+        const first = (await c.send('post', '/api/spending', spending(w, 100))).body.data.id;
+        const userId = new mongoose.Types.ObjectId(c.userId);
+        const session = await mongoose.startSession();
+        let blocked;
+        try {
+            // Lệnh ghi đang dở: đã cầm khoá và ghi sổ, nhưng chưa commit.
+            session.startTransaction();
+            await MoneyLock.updateOne({ _id: userId }, { $set: { token: crypto.randomUUID() } }, { session });
+            await Transaction.create([{ userId, walletId: w, type: 'expense', amount: 300, category: 'Food', date }], { session });
+            const timeout = new Promise((resolve, reject) => {
+                blocked = setTimeout(() => reject(new Error('A read waited for the money fence.')), 5000);
+            });
+            const answers = await Promise.race([timeout, Promise.all(reads(w, first).map(url => c.agent.get(url)))]);
+            assert.deepEqual(answers.map(r => r.status), answers.map(() => 200));
+            assert.equal(answers[0].body.data.length, 1);
+            assert.equal(answers[4].body.balances[w], 900);
+            assert.equal(answers[5].body.data[w], 900);
+            await session.commitTransaction();
+        } finally {
+            clearTimeout(blocked);
+            if (session.inTransaction()) await session.abortTransaction();
+            await session.endSession();
+        }
+        assert.equal((await c.agent.get('/api/spending')).body.data.length, 2);
+        assert.equal((await c.agent.get('/api/wallets/balances')).body.data[w], 600);
+    });
+
+    it('read routes never write, so they are safe without the money fence', async () => {
+        const c = await client(), w = await wallet(c, 1000), j = await jar(c, 100);
+        await installment(c, w);
+        assert.equal((await c.send('patch', '/api/jars/' + j + '/deposit', { amount: 10, walletId: w })).status, 200);
+        const first = (await c.send('post', '/api/spending', spending(w, 100))).body.data.id;
+        const writes = [];
+        const record = (event) => {
+            const collection = event.command[event.commandName];
+            // Phiên đăng nhập ghi "hoạt động gần nhất" bên ngoài sổ tiền.
+            if (['insert', 'update', 'delete', 'findAndModify'].includes(event.commandName) && collection !== 'authsessions') {
+                writes.push(event.commandName + ' ' + collection);
+            }
+        };
+        const mongo = mongoose.connection.getClient();
+        mongo.on('commandStarted', record);
+        try {
+            for (const url of reads(w, first)) {
+                const response = await c.agent.get(url);
+                assert.equal(response.status, 200, url + ' ' + JSON.stringify(response.body));
+                assert.deepEqual(writes, [], url);
+            }
+        } finally { mongo.off('commandStarted', record); }
+    });
+
+    it('opening the app in several tabs at once creates exactly one starting wallet', async () => {
+        for (let round = 0; round < 5; round += 1) {
+            const c = await client();
+            const tabs = await Promise.all(Array.from({ length: 5 }, () => c.agent.get('/api/wallets?includeArchived=true')));
+            assert.deepEqual(tabs.map(r => r.status), [200, 200, 200, 200, 200]);
+            const wallets = await Wallet.find({ userId: c.userId });
+            assert.equal(wallets.length, 1);
+            assert.equal(wallets[0].isDefault, true);
+            for (const tab of tabs) assert.deepEqual(tab.body.data.map(item => item.id), [wallets[0].id]);
+        }
+    });
+
+    it('every read during transfers sees one whole ledger, never half a transfer', async () => {
+        const c = await client(), a = await wallet(c, 1000), b = await wallet(c, 1000);
+        // Supertest đóng server khi request đã mở nó xong, làm rớt các request gối đầu; ở đây giữ server mở.
+        const server = c.agent.app.listen(0, '127.0.0.1');
+        await once(server, 'listening');
+        let moving = true;
+        const transfers = (async () => {
+            for (let i = 0; i < 12; i += 1) {
+                const [from, to] = i % 2 ? [b, a] : [a, b];
+                const response = await c.send('post', '/api/spending', { type: 'transfer', walletId: from, toWalletId: to,
+                    amount: 400, category: 'Chuyển tiền', date });
+                assert.equal(response.status, 201, JSON.stringify(response.body));
+            }
+        })().finally(() => { moving = false; });
+        const seen = new Set();
+        try {
+            while (moving) {
+                for (const response of await Promise.all([c.agent.get('/api/wallets/balances'), c.agent.get('/api/wallets')])) {
+                    assert.equal(response.status, 200, JSON.stringify(response.body));
+                    const balances = response.body.balances || response.body.data;
+                    assert.equal(Object.values(balances).reduce((sum, value) => sum + value, 0), 2000);
+                    seen.add(balances[a]);
+                }
+            }
+        } finally {
+            await transfers;
+            await new Promise(resolve => server.close(resolve));
+        }
+        assert.ok(seen.size >= 2, 'the reads overlapped the transfers');
     });
 
     it('the transaction list loads a date window and reports where the whole ledger starts', async () => {

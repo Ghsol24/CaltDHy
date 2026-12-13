@@ -75,6 +75,27 @@ async function verifyBalances(userId) {
         if (!Number.isSafeInteger(item.amount) || !Number.isSafeInteger(item.totalPaid)) reject('Tổng tiền định kỳ vượt miền chính xác.', 409);
     }
 }
+/**
+ * Lệnh ghi tiền của một tài khoản chạy lần lượt: ai cũng phải đổi cùng một bản ghi MoneyLock trước khi
+ * đọc sổ, nên hai lệnh chồng nhau thì MongoDB huỷ một lệnh và chạy lại sau khi lệnh kia xong.
+ */
+async function runWithMoneyLock(userId, work) {
+    // Bootstrap only the serialization fence outside the money transaction.
+    try { await MoneyLock.updateOne({ _id: userId }, { $setOnInsert: { token: crypto.randomUUID() } }, { upsert: true }); }
+    catch (error) { if (error.code !== 11000) throw error; }
+    return runWithTransaction(async () => {
+        // All wallet/jar/ledger writes acquire the same fence before reading.
+        // A random token always writes, even after arbitrarily many requests.
+        // A numeric revision could eventually round to an unchanged value.
+        await MoneyLock.updateOne({ _id: userId }, { $set: { token: crypto.randomUUID() } });
+        return work();
+    });
+}
+/**
+ * Bọc một route tiền trong transaction. Lệnh ghi cầm khoá của tài khoản. Lệnh đọc (GET/HEAD) không cầm
+ * khoá: nó đọc một snapshot đã commit nên các truy vấn trong cùng request luôn khớp nhau, và không
+ * chặn lệnh nào. Vì vậy handler GET không được ghi dữ liệu.
+ */
 function financialRequest(handler) {
     return async function transactionHandler(req, res, next) {
         const write = !['GET', 'HEAD'].includes(req.method);
@@ -87,14 +108,7 @@ function financialRequest(handler) {
                 method: req.method, path: req.baseUrl.toLowerCase() + req.path,
                 query: req.query, body: req.body || {}
             })).digest('hex');
-            // Bootstrap only the serialization fence outside the money transaction.
-            try { await MoneyLock.updateOne({ _id: req.user.id }, { $setOnInsert: { token: crypto.randomUUID() } }, { upsert: true }); }
-            catch (error) { if (error.code !== 11000) throw error; }
-            const response = await runWithTransaction(async () => {
-                // All wallet/jar/ledger routes acquire the same fence before reading.
-                // A random token always writes, even after arbitrarily many requests.
-                // A numeric revision could eventually round to an unchanged value.
-                await MoneyLock.updateOne({ _id: req.user.id }, { $set: { token: crypto.randomUUID() } });
+            const work = async () => {
                 if (write) {
                     const saved = await Receipt.findOne({ userId: req.user.id, key }).lean();
                     if (saved) {
@@ -125,7 +139,8 @@ function financialRequest(handler) {
                         ...(needsExactJson ? { bodyJson } : {}) });
                 }
                 return result;
-            });
+            };
+            const response = await (write ? runWithMoneyLock(req.user.id, work) : runWithTransaction(work));
             return res.status(response.status).json(response.body);
         } catch (error) {
             if (error instanceof Rejected) return res.status(error.status).json(error.body);
@@ -135,4 +150,4 @@ function financialRequest(handler) {
         }
     };
 }
-module.exports = { financialRequest };
+module.exports = { financialRequest, runWithMoneyLock };
