@@ -395,7 +395,7 @@ router.patch('/installments/:id/toggle', financialRequest(async (req, res) => {
         console.error('[finance] route_failed');
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật trạng thái.' });
     }
-}));
+}, { verifyBalances: false }));
 
 // DELETE /api/jars/installments/:id — Xóa khoản định kỳ và dọn dẹp các giao dịch liên quan
 router.delete('/installments/:id', financialRequest(async (req, res) => {

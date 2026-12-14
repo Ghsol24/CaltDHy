@@ -75,8 +75,8 @@ router.get('/', ensureDefaultWallet, financialRequest(async (req, res) => {
         const wallets = await Wallet.find(query).sort({ isDefault: -1, createdAt: 1 });
         const history = await WalletActivity.find({ userId: req.user.id }).sort({ createdAt: -1 });
         // Số dư hiện tại do server tính trên toàn bộ sổ giao dịch: client chỉ tải giao dịch
-        // theo khoảng tháng nên không tự cộng lại được.
-        const balances = await getAllWalletBalances(req.user.id);
+        // theo khoảng tháng nên không tự cộng lại được. Chỉ dùng lại danh sách vừa đọc khi nó có cả ví đã đóng.
+        const balances = await getAllWalletBalances(req.user.id, includeArchived ? wallets : null);
         res.json({
             success: true,
             data: wallets.map(w => w.toJSON()),

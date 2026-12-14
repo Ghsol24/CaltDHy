@@ -163,11 +163,10 @@ router.get('/', financialRequest(async (req, res) => {
         let range;
         if (req.query.range === '1') {
             const userId = req.user.id;
-            const [first, total, hasUserTransactions] = await Promise.all([
-                Transaction.findOne({ userId }).sort({ date: 1, _id: 1 }).select('date').lean(),
-                Transaction.countDocuments({ userId }),
-                Transaction.exists({ userId, systemGenerated: { $ne: true } })
-            ]);
+            // Lần lượt, không Promise.all: MongoDB không hỗ trợ chạy song song trong cùng một transaction.
+            const first = await Transaction.findOne({ userId }).sort({ date: 1, _id: 1 }).select('date').lean();
+            const total = await Transaction.countDocuments({ userId });
+            const hasUserTransactions = await Transaction.exists({ userId, systemGenerated: { $ne: true } });
             range = {
                 earliestDate: first?.date ? new Date(first.date).toISOString().slice(0, 10) : null,
                 total,

@@ -204,6 +204,6 @@ router.put('/budget', financialRequest(async (req, res) => {
         console.error('[finance] route_failed');
         res.status(500).json({ success: false, message: 'Lỗi khi lưu hạn mức chi tiêu.' });
     }
-}));
+}, { verifyBalances: false }));
 
 module.exports = router;

@@ -110,6 +110,6 @@ router.put('/categories', financialRequest(async (req, res) => {
         console.error('[finance] route_failed');
         res.status(500).json({ success: false, message: 'Lỗi khi lưu danh mục.' });
     }
-}));
+}, { verifyBalances: false }));
 
 module.exports = router;

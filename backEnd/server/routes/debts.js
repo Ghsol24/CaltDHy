@@ -1,7 +1,8 @@
 'use strict';
 // Sổ nợ và cho vay. Chỉ là sổ ghi nhớ: không thay đổi số dư ví hay sổ giao dịch.
 // Lệnh ghi vẫn đi qua financialRequest: cần Idempotency-Key nên bấm đúp hay mạng gửi lại không
-// ghi hai lần trả, và chạy trong transaction tuần tự với các thao tác tiền khác của tài khoản.
+// ghi hai lần trả, và chạy trong transaction tuần tự với các thao tác tiền khác của tài khoản. Vì không đụng
+// tới ví, giao dịch hay hũ nên các lệnh này không cần cộng lại sổ để kiểm số dư (verifyBalances: false).
 const express = require('express');
 const router = express.Router();
 const { protect } = require('../middleware/authMiddleware');
@@ -79,7 +80,7 @@ router.post('/', financialRequest(async (req, res) => {
         const debt = await Debt.create({ ...fields, direction: body.direction, userId: req.user.id });
         return res.status(201).json({ success: true, message: 'Đã thêm khoản nợ.', data: debt.toJSON() });
     } catch (error) { return fail(res, 'create_failed', error); }
-}));
+}, { verifyBalances: false }));
 
 router.put('/:id', financialRequest(async (req, res) => {
     try {
@@ -97,7 +98,7 @@ router.put('/:id', financialRequest(async (req, res) => {
         await debt.save();
         return res.json({ success: true, message: 'Đã cập nhật khoản nợ.', data: debt.toJSON() });
     } catch (error) { return fail(res, 'update_failed', error); }
-}));
+}, { verifyBalances: false }));
 
 router.delete('/:id', financialRequest(async (req, res) => {
     try {
@@ -106,7 +107,7 @@ router.delete('/:id', financialRequest(async (req, res) => {
         if (!result.deletedCount) return notFound(res);
         return res.json({ success: true, message: 'Đã xóa khoản nợ.' });
     } catch (error) { return fail(res, 'delete_failed', error); }
-}));
+}, { verifyBalances: false }));
 
 router.post('/:id/payments', financialRequest(async (req, res) => {
     try {
@@ -129,7 +130,7 @@ router.post('/:id/payments', financialRequest(async (req, res) => {
         await debt.save();
         return res.status(201).json({ success: true, message: 'Đã ghi lần trả.', data: debt.toJSON() });
     } catch (error) { return fail(res, 'payment_failed', error); }
-}));
+}, { verifyBalances: false }));
 
 router.delete('/:id/payments/:paymentId', financialRequest(async (req, res) => {
     try {
@@ -141,6 +142,6 @@ router.delete('/:id/payments/:paymentId', financialRequest(async (req, res) => {
         await debt.save();
         return res.json({ success: true, message: 'Đã xóa lần trả.', data: debt.toJSON() });
     } catch (error) { return fail(res, 'payment_delete_failed', error); }
-}));
+}, { verifyBalances: false }));
 
 module.exports = router;
