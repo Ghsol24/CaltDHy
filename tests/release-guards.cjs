@@ -71,6 +71,27 @@ test('release rejects symlinks and build credentials without printing secret con
         assert.throws(() => inspectBuild(path.join(root, 'scripts')), /Forbidden build artifact/);
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
+test('the frontend copy of the API messages matches the backend original', () => {
+    const { MESSAGES_SOURCE, MESSAGES_COPY } = require('../scripts/sync-messages.cjs');
+    assert.ok(fs.readFileSync(MESSAGES_SOURCE).equals(fs.readFileSync(MESSAGES_COPY)),
+        'Hai bản thông báo lệch nhau. Sửa backEnd/server/i18n/apiMessages.mjs rồi chạy: npm run sync:messages');
+});
+test('backend sources never load code from outside backEnd/server', () => {
+    const server = path.resolve(__dirname, '../backEnd/server');
+    const outside = [];
+    let checked = 0;
+    for (const name of fs.readdirSync(server, { recursive: true }).map(String)) {
+        if (name.split(path.sep).includes('node_modules') || !/\.(?:js|cjs|mjs)$/.test(name)) continue;
+        const file = path.join(server, name);
+        const source = fs.readFileSync(file, 'utf8');
+        for (const [, specifier] of source.matchAll(/(?:require\(\s*|from\s+|import\(\s*)['"](\.[^'"]+)['"]/g)) {
+            checked += 1;
+            if (path.relative(server, path.resolve(path.dirname(file), specifier)).startsWith('..')) outside.push(name + ': ' + specifier);
+        }
+    }
+    assert.ok(checked > 100, 'the scan found nothing');
+    assert.deepEqual(outside, []);
+});
 test('destructive script confirmations and user scope are checked before connection', async () => {
     const oldMode = process.env.NODE_ENV;
     const original = mongoose.createConnection;

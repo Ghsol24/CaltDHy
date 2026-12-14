@@ -9,7 +9,9 @@ let catalogRequest;
 // fail-closed: status/context fallbacks are still available synchronously.
 export function loadApiErrorMessages() {
   if (!catalogRequest) {
-    catalogRequest = import('../i18n/apiMessages.mjs').then(({ apiMessages, businessTemplates: templates }) => {
+    catalogRequest = Promise.all([
+      import('../i18n/apiMessages.mjs'), import('../i18n/apiMessageTemplates.mjs'),
+    ]).then(([{ apiMessages }, { businessTemplates: templates }]) => {
       businessTemplates = templates;
       for (const [source, messages] of Object.entries(apiMessages)) {
         if (/^(Đã |Đăng (?:nhập|ký) thành công|Tạo ví mới thành công|Cập nhật (?:ví|tài khoản) thành công|Email đã được xác minh|Nếu email phù hợp)/.test(source)) continue;

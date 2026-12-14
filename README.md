@@ -46,6 +46,7 @@ CaltDHy/
 │   ├── routes/            auth, spending, wallets, jars
 │   ├── middleware/        Xác thực phiên
 │   ├── utils/             Tiền, ngày, transaction, i18n, bảo mật phiên
+│   ├── i18n/              Thông báo vi / en / zh-CN (bản gốc; sửa xong chạy npm run sync:messages)
 │   ├── scripts/           Migration, tạo lời mời, script quản trị
 │   └── tests/             Test tích hợp với MongoDB tạm
 ├── frontEnd-react/        React SPA
