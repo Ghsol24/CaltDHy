@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 // CSS của Cài đặt đi cùng chunk của hộp thoại, đặt trước các tab con để giữ thứ tự cascade cũ
 // (security-extras.css, form-dialog.css của tab con vẫn đứng sau).
 import './account.css';
+import '../../i18n/lazyTranslations';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useThemeStore } from '../../stores/useThemeStore';
@@ -17,56 +18,23 @@ import { spendingService } from '../../services/spendingService';
 import { evaluatePasswordStrength, MIN_PASSWORD_LENGTH } from '../../utils/passwordStrength';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useIsMobile } from '../../hooks/useMediaQuery';
+import { useCloseWatcher } from '../../hooks/useCloseWatcher';
 import { Dialog } from '../../components/ui/Dialog';
 import { Icon, CloseOutlineIcon } from '../../components/ui/AppIcons';
 import { SettingsNavIcon } from './settings/SettingsNavIcon';
 import { compressImage } from './settings/accountHelpers';
 import { ResetDataDialog } from './settings/ResetDataDialog';
-import { SettingsGuideTab } from './settings/SettingsGuideTab';
+import { SettingsHome } from './settings/SettingsHome';
+import { SettingsUserSummary } from './settings/SettingsUserSummary';
+import { SettingsAboutTab } from './settings/SettingsAboutTab';
+import { findSettingsSection, settingsGroupsFor } from './settings/settingsSections';
 import { SettingsGeneralTab } from './settings/SettingsGeneralTab';
 import { SettingsDataTab } from './settings/SettingsDataTab';
 import { SettingsSecurityTab } from './settings/SettingsSecurityTab';
 import { SettingsNotificationsTab } from './settings/SettingsNotificationsTab';
 import { SettingsProfileTab } from './settings/SettingsProfileTab';
 
-const SETTINGS_GROUPS = [
-  {
-    labelKey: 'settings.account',
-    headingKey: 'settings.accountManagementTitle',
-    items: [
-      { id: 'profile', labelKey: 'settings.profile', icon: 'profile' },
-      { id: 'security', labelKey: 'settings.security', icon: 'security' },
-      { id: 'data', labelKey: 'settings.dataPrivacy', icon: 'data' }
-    ]
-  },
-  {
-    labelKey: 'settings.application',
-    headingKey: 'settings.appearanceLanguageTitle',
-    items: [
-      { id: 'general', labelKey: 'settings.languageRegion', icon: 'general' },
-      { id: 'appearance', labelKey: 'settings.appearance', icon: 'appearance' },
-      { id: 'notifications', labelKey: 'notify.title', icon: 'notifications' }
-    ]
-  },
-  {
-    labelKey: 'settings.support',
-    headingKey: 'settings.supportTitle',
-    items: [{ id: 'guide', labelKey: 'settings.guide', icon: 'guide' }]
-  }
-];
-
-const SECTION_TITLE_KEYS = Object.fromEntries(
-  SETTINGS_GROUPS.flatMap((group) => group.items.map((item) => [item.id, item.labelKey]))
-);
-const SECTION_GROUP_TITLE_KEYS = Object.fromEntries(
-  SETTINGS_GROUPS.flatMap((group) => group.items.map((item) => [item.id, group.headingKey]))
-);
-const MOBILE_SETTINGS_GROUPS = [{
-  labelKey: 'settings.title',
-  items: ['general', 'notifications', 'security', 'data', 'guide'].map((id) => (
-    SETTINGS_GROUPS.flatMap((group) => group.items).find((item) => item.id === id)
-  ))
-}];
+const DESKTOP_GROUPS = settingsGroupsFor('desktop');
 
 export function AccountModal() {
   const { t } = useTranslation();
@@ -86,7 +54,6 @@ export function AccountModal() {
   const displayCurrency = useCurrencyStore((state) => state.displayCurrency);
   const setDisplayCurrency = useCurrencyStore((state) => state.setDisplayCurrency);
   const usdAvailable = useCurrencyStore((state) => state.usdAvailable);
-  const exchangeRate = useCurrencyStore((state) => state.exchangeRate);
   const confirm = useConfirmStore((state) => state.confirm);
   const { transactions, transactionTotal, budgets, resetAllFinancialData } = useTransactionStore();
   // Server đếm trên cả sổ; client chỉ tải giao dịch theo khoảng tháng.
@@ -100,6 +67,7 @@ export function AccountModal() {
 
   const activeTab = settingsSection || 'general';
   const showMobileMenu = isMobile && isSettingsHome;
+  const section = findSettingsSection(activeTab);
   const [themeMessage, setThemeMessage] = useState('');
 
   // Tab 1: Profile states
@@ -218,6 +186,12 @@ export function AccountModal() {
     setSettingsSection(section);
   };
 
+  const handleOpenGuide = async () => {
+    if (!(await confirmDiscardChanges())) return;
+    closeSettingsModal();
+    openHelpModal();
+  };
+
   const handleExternalSettingsNavigation = useEffectEvent(async (request) => {
     consumeSettingsNavigationRequest(request);
     // An external trigger must not replace a nested confirmation or interrupt a save.
@@ -248,8 +222,9 @@ export function AccountModal() {
     navigate('/login');
   };
 
-  // Escape closes the nested reset dialog first (its own Dialog sits on top of
-  // the focus-trap stack), then the Settings Center.
+  // Escape (and Back on Android) closes the nested dialog or sheet first (it sits on top of the
+  // focus-trap stack), then steps back: on phones subpage → Settings home → closed.
+  useCloseWatcher(true);
 
   // Password strength
   const pwdStrength = useMemo(() => evaluatePasswordStrength(newPassword), [newPassword]);
@@ -424,6 +399,7 @@ export function AccountModal() {
       <Dialog
         isOpen
         onClose={() => { void requestCloseSettings(); }}
+        onEscape={isMobile && !showMobileMenu ? showSettingsHome : undefined}
         portal={false}
         overlayClassName="account-modal-overlay settings-center-overlay"
         className="account-modal-card settings-center-dialog"
@@ -446,11 +422,9 @@ export function AccountModal() {
               </div>
               <div className="account-header-titles">
                 <h2 ref={headingRef} tabIndex={-1} id="settings-center-title" className="account-header-title">
-                  {isMobile && !showMobileMenu ? t(SECTION_TITLE_KEYS[activeTab]) : t('settings.title')}
+                  {isMobile && !showMobileMenu && section ? t(section.labelKey) : t('settings.title')}
                 </h2>
-                <p className="account-header-desc">
-                  {t(SECTION_GROUP_TITLE_KEYS[activeTab] || 'settings.appearanceLanguageTitle')}
-                </p>
+                {section && <p className="account-header-desc">{t(section.groupLabelKey)}</p>}
               </div>
             </div>
             <button
@@ -466,78 +440,51 @@ export function AccountModal() {
 
           <div className={`settings-center-layout ${showMobileMenu ? 'show-mobile-menu' : ''}`}>
             <aside className="settings-center-sidebar" aria-label="Điều hướng cài đặt">
-              <button
-                ref={profileTriggerRef}
-                type="button"
-                className="settings-user-summary"
-                aria-label={t('settings.viewEditProfile')}
-                onClick={(event) => void handleSelectSection('profile', event.currentTarget)}
-              >
-                <span className="settings-user-avatar" aria-hidden="true">
-                  {user?.avatar ? (
-                    user.avatar.startsWith('data:image') || user.avatar.startsWith('http')
-                      ? <img src={user.avatar} alt="" />
-                      : <span>{user.avatar}</span>
-                  ) : <span>{userInitials}</span>}
-                </span>
-                <span className="settings-user-details">
-                  <strong>{user?.name || 'Người dùng'}</strong>
-                  <span className="settings-user-email">{user?.email || ''}</span>
-                  <span className="settings-user-profile-hint">{t('settings.viewEditProfile')}</span>
-                </span>
-                <Icon name="chevronRightAlt" className="settings-user-chevron" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </button>
-
-              {isMobile && (
-                <section className="settings-home-appearance" aria-labelledby="settings-home-appearance-title">
-                  <div className="settings-home-section-heading">
-                    <h3 id="settings-home-appearance-title">{t('settings.appearance')}</h3>
-                    <span>{t(THEME_OPTIONS.find(({ id }) => id === theme)?.labelKey)}</span>
-                  </div>
-                  <SettingsThemePicker theme={theme} onChange={handleSelectTheme} compact />
-                </section>
-              )}
-
-              <nav className="settings-center-nav">
-                {(isMobile ? MOBILE_SETTINGS_GROUPS : SETTINGS_GROUPS).map((group) => (
-                  <div className="settings-nav-group" key={group.labelKey}>
-                    <p>{t(group.labelKey)}</p>
-                    {group.items.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={`settings-nav-item ${!showMobileMenu && activeTab === item.id ? 'active' : ''}`}
-                        aria-current={!showMobileMenu && activeTab === item.id ? 'page' : undefined}
-                        onClick={(event) => void handleSelectSection(item.id, event.currentTarget)}
-                      >
-                        <SettingsNavIcon type={item.icon} />
-                        <span>{t(item.labelKey)}</span>
-                        <span className="settings-nav-chevron" aria-hidden="true">›</span>
-                      </button>
+              {isMobile ? (
+                <SettingsHome user={user} userInitials={userInitials} theme={theme} onSelectTheme={handleSelectTheme}
+                  onOpenSection={(id, trigger) => void handleSelectSection(id, trigger)}
+                  onOpenGuide={() => void handleOpenGuide()} onLogout={() => void handleLogout()} profileTriggerRef={profileTriggerRef} />
+              ) : (
+                <>
+                  <SettingsUserSummary user={user} userInitials={userInitials}
+                    onOpen={(trigger) => void handleSelectSection('profile', trigger)} />
+                  <nav className="settings-center-nav">
+                    {DESKTOP_GROUPS.map((group) => (
+                      <div className="settings-nav-group" key={group.id}>
+                        <p>{t(group.labelKey)}</p>
+                        {group.items.map((item) => (
+                          <button key={item.id} type="button"
+                            className={`settings-nav-item${activeTab === item.id ? ' active' : ''}`}
+                            aria-current={activeTab === item.id ? 'page' : undefined}
+                            onClick={(event) => void (item.action === 'guide' ? handleOpenGuide() : handleSelectSection(item.id, event.currentTarget))}>
+                            <SettingsNavIcon type={item.icon} />
+                            <span>{t(item.labelKey)}</span>
+                          </button>
+                        ))}
+                      </div>
                     ))}
+                  </nav>
+                  <div className="settings-sidebar-footer">
+                    <button type="button" className="settings-nav-item settings-nav-logout" onClick={() => void handleLogout()}>
+                      <SettingsNavIcon type="logout" />
+                      <span>{t('settings.logout')}</span>
+                    </button>
                   </div>
-                ))}
-              </nav>
-
-              <div className="settings-sidebar-footer">
-                <button type="button" className="settings-nav-item settings-nav-logout" onClick={() => void handleLogout()}>
-                  <SettingsNavIcon type="logout" />
-                  <span>{t('settings.logout')}</span>
-                </button>
-              </div>
+                </>
+              )}
             </aside>
 
             <div ref={contentRef} className="account-modal-body settings-center-content">
             {/* ── TAB 1: HỒ SƠ ── */}
             {<SettingsProfileTab activeTab={activeTab} avatar={avatar} currentPassword={currentPassword} email={email} fileInputRef={fileInputRef} handleCancelProfile={handleCancelProfile} handleFileChange={handleFileChange} handleSaveProfile={handleSaveProfile} isProfileDirty={isProfileDirty} isProfileSaving={isProfileSaving} name={name} profileMsg={profileMsg} setAvatar={setAvatar} setCurrentPassword={setCurrentPassword} setEmail={setEmail} setName={setName} setShowPresetPicker={setShowPresetPicker} showPresetPicker={showPresetPicker} user={user} userInitials={userInitials} />}
 
-            {/* ── TAB 2: BẢO MẬT ── */}
+            {/* ── TAB 2: ĐĂNG NHẬP & BẢO MẬT ── */}
             {<SettingsSecurityTab activeTab={activeTab} confirmPassword={confirmPassword} currentPassword={currentPassword} handleChangePassword={handleChangePassword} isPwdSaving={isPwdSaving} newPassword={newPassword} pwdMsg={pwdMsg} pwdStrength={pwdStrength} setConfirmPassword={setConfirmPassword} setCurrentPassword={setCurrentPassword} setNewPassword={setNewPassword} setShowConfirmPwd={setShowConfirmPwd} setShowCurrentPwd={setShowCurrentPwd} setShowNewPwd={setShowNewPwd} showConfirmPwd={showConfirmPwd} showCurrentPwd={showCurrentPwd} showNewPwd={showNewPwd} />}
 
-            {/* ── TAB 3: DỮ LIỆU & RIÊNG TƯ ── */}
-            {<SettingsDataTab activeTab={activeTab} budgets={budgets} copyError={copyError} copySuccess={copySuccess} exportError={exportError} handleCopyUid={handleCopyUid} handleExportData={handleExportData} isExporting={isExporting} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} setResetError={setResetError} transactionCount={transactionCount} user={user} />}
+            {/* ── TAB 3: DỮ LIỆU & SAO LƯU ── */}
+            {<SettingsDataTab activeTab={activeTab} exportError={exportError} handleExportData={handleExportData} isExporting={isExporting} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} setResetError={setResetError} />}
 
-            {<SettingsGeneralTab activeTab={activeTab} displayCurrency={displayCurrency} exchangeRate={exchangeRate} setDisplayCurrency={setDisplayCurrency} setLang={setLang} usdAvailable={usdAvailable} />}
+            {<SettingsGeneralTab activeTab={activeTab} displayCurrency={displayCurrency} setDisplayCurrency={setDisplayCurrency} setLang={setLang} usdAvailable={usdAvailable} />}
 
             <SettingsNotificationsTab activeTab={activeTab} />
 
@@ -551,7 +498,7 @@ export function AccountModal() {
               </div>
             )}
 
-            {<SettingsGuideTab activeTab={activeTab} closeSettingsModal={closeSettingsModal} openHelpModal={openHelpModal} />}
+            <SettingsAboutTab activeTab={activeTab} user={user} budgets={budgets} transactionCount={transactionCount} copyError={copyError} copySuccess={copySuccess} handleCopyUid={handleCopyUid} />
             </div>
           </div>
       </Dialog>

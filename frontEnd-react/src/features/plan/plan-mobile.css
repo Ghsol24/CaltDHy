@@ -55,11 +55,8 @@
   .plan-feature-view :is(.plan-overview-container, .wallets-v2-container,
     .budgets-tab-container, .budget-month-data, .recurring-view-v2-container) { gap: 14px; }
 
-  .plan-feature-view .plan-overview-header { flex-wrap: nowrap; }
-  .plan-feature-view .plan-create-menu-wrapper { flex-shrink: 0; }
-  .plan-feature-view .plan-btn-create-primary { padding: 8px 10px; gap: 6px; }
-  .plan-feature-view .plan-btn-create-primary .dropdown-chevron-icon { display: none; }
-  .plan-feature-view .plan-create-dropdown { width: min(290px, calc(100vw - 32px)); }
+  .plan-feature-view .plan-btn-create-primary { width: 100%; justify-content: center; }
+  .plan-feature-view .plan-create-dropdown { left: 0; right: 0; width: auto; }
 
   .plan-feature-view button,
   .plan-feature-view [role="button"] { min-height: 44px; }
@@ -134,12 +131,10 @@
   .plan-feature-view .item-box-right { margin-left: auto; max-width: 100%; }
   .plan-feature-view :is(.wallet-amount-val, .budget-item-amounts) { overflow-wrap: anywhere; }
 
-  /* Wallets: header buttons wrap; long names wrap instead of truncating. */
-  /* Two header buttons share one full row under the title. */
-  .plan-feature-view .wallets-v2-header .page-header__actions { order: 3; flex-basis: 100%; margin-left: 0; }
-  .plan-feature-view .wallets-v2-header .page-header__actions > button { flex: 0 0 auto; justify-content: center; padding-inline: 12px; white-space: nowrap; }
+  /* Wallets: the two header buttons share one full row; long names wrap instead of truncating. */
+  .plan-feature-view .wallets-v2-header .page-header__actions > button { padding-inline: 12px; white-space: nowrap; }
   /* One line from 390px up; on narrower phones only this label wraps (no sideways scroll). */
-  .plan-feature-view .wallets-v2-header .page-header__actions > .wallets-btn-create-primary { flex: 1 1 0; min-width: 0; white-space: normal; text-align: center; }
+  .plan-feature-view .wallets-v2-header .page-header__actions > .wallets-btn-create-primary { min-width: 0; white-space: normal; text-align: center; }
   .plan-feature-view .wallet-row-main { padding: 8px 6px; gap: 10px; }
   .plan-feature-view .wallet-row-name-text { white-space: normal; overflow-wrap: anywhere; }
   .plan-feature-view .wallet-row .wallet-dots-btn { width: 40px; height: 40px; }

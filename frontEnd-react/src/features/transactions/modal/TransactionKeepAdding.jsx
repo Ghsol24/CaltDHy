@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import { Icon } from '../../../components/ui/AppIcons';
 import { Button } from '../../../components/ui/Button';
+import { SwitchInput } from '../../../components/ui/SwitchInput';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { formatCurrency, formatDate } from '../../../utils/formatters';
 
@@ -11,7 +12,6 @@ import { formatCurrency, formatDate } from '../../../utils/formatters';
 export function KeepAddingToggle({ variant = 'footer', checked, onChange, copy, disabled = false }) {
   const titleId = useId();
   const hintId = useId();
-  const handleChange = (event) => onChange(event.target.checked);
   if (variant === 'row') {
     return (
       <label className="txn-keep-adding-row">
@@ -19,9 +19,7 @@ export function KeepAddingToggle({ variant = 'footer', checked, onChange, copy, 
           <strong id={titleId}>{copy.keepAddingRow}</strong>
           <span id={hintId}>{copy.keepAddingHint}</span>
         </span>
-        <input type="checkbox" role="switch" checked={checked} onChange={handleChange} disabled={disabled}
-          aria-labelledby={titleId} aria-describedby={hintId} />
-        <span className="txn-keep-adding-row__switch" aria-hidden="true" />
+        <SwitchInput checked={checked} onChange={onChange} disabled={disabled} aria-labelledby={titleId} aria-describedby={hintId} />
       </label>
     );
   }

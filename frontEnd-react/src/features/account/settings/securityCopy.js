@@ -2,6 +2,7 @@
 const COPY = {
   vi: {
     tfaTitle: 'Xác thực hai lớp (2FA)', tfaOn: 'Đang bật', tfaOff: 'Đang tắt',
+    tfaHint: 'Hỏi thêm mã 6 số khi đăng nhập',
     tfaIntro: 'Khi đăng nhập, ngoài mật khẩu bạn cần thêm mã 6 số từ ứng dụng xác thực (Google Authenticator, Microsoft Authenticator, Authy, 1Password…).',
     tfaEnable: 'Bật xác thực hai lớp', tfaDisable: 'Tắt xác thực hai lớp', password: 'Mật khẩu hiện tại', continue: 'Tiếp tục', cancel: 'Hủy',
     tfaStep1: 'Bước 1: thêm tài khoản vào ứng dụng xác thực', tfaOpenApp: 'Mở trong ứng dụng xác thực',
@@ -16,8 +17,8 @@ const COPY = {
     sessionsFailed: 'Chưa tải được danh sách thiết bị.', retry: 'Thử lại', onlyThis: 'Chỉ có thiết bị này đang đăng nhập.',
     revoked: 'Đã đăng xuất thiết bị đó.', revokedOthers: (count) => `Đã đăng xuất ${count} thiết bị khác.`, unknownDevice: 'Thiết bị không rõ',
     deviceOn: (browser, os) => `${browser} trên ${os}`,
-    restoreTitle: 'Khôi phục từ file sao lưu', restoreDesc: 'Nạp lại file JSON đã xuất từ CaltDHy. Toàn bộ dữ liệu tài chính hiện tại sẽ được thay bằng nội dung file.',
-    restoreChoose: 'Chọn file JSON', restoreDialogTitle: 'Xác nhận khôi phục dữ liệu',
+    restoreTitle: 'Khôi phục từ file sao lưu', restoreHint: 'Chọn file JSON đã tải; thay toàn bộ dữ liệu hiện tại',
+    restoreDialogTitle: 'Xác nhận khôi phục dữ liệu',
     restoreSummary: (name) => `File: ${name}`, restoreCounts: ({ wallets, transactions, jars, installments }) =>
       `${wallets} ví · ${transactions} giao dịch · ${jars} hũ · ${installments} khoản định kỳ`,
     restoreExported: (date) => `Xuất ngày ${date}`,
@@ -32,6 +33,7 @@ const COPY = {
   },
   en: {
     tfaTitle: 'Two-factor sign-in (2FA)', tfaOn: 'On', tfaOff: 'Off',
+    tfaHint: 'Asks for a 6-digit code when you sign in',
     tfaIntro: 'When signing in you will need your password plus a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password…).',
     tfaEnable: 'Turn on two-factor sign-in', tfaDisable: 'Turn off two-factor sign-in', password: 'Current password', continue: 'Continue', cancel: 'Cancel',
     tfaStep1: 'Step 1: add the account to your authenticator app', tfaOpenApp: 'Open in authenticator app',
@@ -46,8 +48,8 @@ const COPY = {
     sessionsFailed: 'Devices could not be loaded.', retry: 'Try again', onlyThis: 'Only this device is signed in.',
     revoked: 'That device was signed out.', revokedOthers: (count) => `Signed out ${count} other device${count === 1 ? '' : 's'}.`, unknownDevice: 'Unknown device',
     deviceOn: (browser, os) => `${browser} on ${os}`,
-    restoreTitle: 'Restore from a backup file', restoreDesc: 'Load a JSON file exported from CaltDHy. All current financial data will be replaced by the file.',
-    restoreChoose: 'Choose JSON file', restoreDialogTitle: 'Confirm restore',
+    restoreTitle: 'Restore from a backup file', restoreHint: 'Choose a downloaded JSON file; it replaces all current data',
+    restoreDialogTitle: 'Confirm restore',
     restoreSummary: (name) => `File: ${name}`, restoreCounts: ({ wallets, transactions, jars, installments }) =>
       `${wallets} wallets · ${transactions} transactions · ${jars} jars · ${installments} recurring items`,
     restoreExported: (date) => `Exported ${date}`,
@@ -62,6 +64,7 @@ const COPY = {
   },
   'zh-CN': {
     tfaTitle: '两步验证 (2FA)', tfaOn: '已开启', tfaOff: '已关闭',
+    tfaHint: '登录时额外输入 6 位验证码',
     tfaIntro: '登录时除密码外，还需输入身份验证器应用（Google Authenticator、Microsoft Authenticator、Authy、1Password 等）生成的 6 位验证码。',
     tfaEnable: '开启两步验证', tfaDisable: '关闭两步验证', password: '当前密码', continue: '继续', cancel: '取消',
     tfaStep1: '第 1 步：将账户添加到身份验证器应用', tfaOpenApp: '在身份验证器应用中打开',
@@ -76,8 +79,8 @@ const COPY = {
     sessionsFailed: '设备列表加载失败。', retry: '重试', onlyThis: '只有此设备处于登录状态。',
     revoked: '该设备已退出登录。', revokedOthers: (count) => `已退出 ${count} 台其他设备。`, unknownDevice: '未知设备',
     deviceOn: (browser, os) => `${os} 上的 ${browser}`,
-    restoreTitle: '从备份文件恢复', restoreDesc: '载入从 CaltDHy 导出的 JSON 文件。当前所有财务数据将被文件内容替换。',
-    restoreChoose: '选择 JSON 文件', restoreDialogTitle: '确认恢复数据',
+    restoreTitle: '从备份文件恢复', restoreHint: '选择已下载的 JSON 文件；将替换当前全部数据',
+    restoreDialogTitle: '确认恢复数据',
     restoreSummary: (name) => `文件：${name}`, restoreCounts: ({ wallets, transactions, jars, installments }) =>
       `${wallets} 个钱包 · ${transactions} 笔交易 · ${jars} 个储蓄罐 · ${installments} 个周期项目`,
     restoreExported: (date) => `导出于 ${date}`,

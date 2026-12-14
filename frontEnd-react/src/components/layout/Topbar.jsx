@@ -1,11 +1,14 @@
-import React from 'react';
-import { Link } from 'react-router';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { formatDate } from '../../utils/formatters';
 import { useTranslation } from '../../i18n/useTranslation';
 import { Icon } from '../ui/AppIcons';
 import { BrandMark } from '../ui/BrandMark';
+import { useIsMobile } from '../../hooks/useMediaQuery';
+import { getSpendingRouteMeta } from '../../navigation/spendingRoutes';
+import { MobileNavDrawer } from './MobileNavDrawer';
 
 export function Topbar() {
   const { t } = useTranslation();
@@ -13,6 +16,23 @@ export function Topbar() {
   const navigateTo = useSpendingStore((s) => s.navigateTo);
   const openSettingsModal = useSpendingStore((s) => s.openSettingsModal);
   const openAddTxnModal = useSpendingStore((s) => s.openAddTxnModal);
+
+  const activeView = useSpendingStore((s) => s.activeView);
+  const planSubTab = useSpendingStore((s) => s.planSubTab);
+  const analyticsSubTab = useSpendingStore((s) => s.analyticsSubTab);
+
+  // Sidebar trượt của điện thoại: đổi trang (kể cả bằng nút Back) hoặc màn rộng ra thì tự đóng.
+  const { pathname } = useLocation();
+  const isCompactShell = useIsMobile();
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setIsMenuOpen(false), []);
+  useEffect(() => { setIsMenuOpen(false); }, [pathname, isCompactShell]);
+
+  const isHome = activeView === 'home';
+  const routeMeta = getSpendingRouteMeta({
+    view: activeView,
+    subTab: { plan: planSubTab, analytics: analyticsSubTab }[activeView] || null,
+  });
 
   // Format initials and display name
   const userName = user?.name || user?.email?.split('@')[0] || t('common.user');
@@ -30,9 +50,15 @@ export function Topbar() {
 
   return (
     <header className="topbar" role="banner">
-      {/* ── Brand Logo ── */}
-      <div className="tb-brand">
-        <Link
+      {/* Chỉ có ở điện thoại (máy tính có logo trong sidebar): ☰ và tên trang. Trang chủ hiện logo —
+          cũng là chỗ logo của màn chào đăng nhập bay vào. Tên trang ở đây chỉ để nhìn: trình đọc màn
+          hình đọc H1 của trang. */}
+      <div className="tb-lead">
+        <button type="button" className="tb-menu-btn" onClick={() => setIsMenuOpen(true)}
+          aria-label={t('nav.openMenu')} aria-haspopup="dialog" aria-expanded={isMenuOpen}>
+          <Icon name="menu" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </button>
+        {isHome ? <Link
           to="/spending/home"
           className="tb-logo-link"
           aria-label={t('topbar.home')}
@@ -42,8 +68,9 @@ export function Topbar() {
           <span className="tb-logo">
             Calt<span className="tb-logo-accent">D</span>Hy
           </span>
-        </Link>
+        </Link> : <span className="tb-page-title" aria-hidden="true">{t(routeMeta.barTitleKey || routeMeta.titleKey)}</span>}
       </div>
+      <MobileNavDrawer isOpen={isMenuOpen} onClose={closeMenu} />
 
       {/* ── Right Actions ── */}
       <div className="tb-right">

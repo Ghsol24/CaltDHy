@@ -50,15 +50,24 @@ async function settleScroll() {
   }));
 }
 
+// Phones name the page on the top bar; the H1 stays for screen readers (and takes the focus), so the
+// visible title to measure is the bar's, and the page's own first row must still start below the bar.
 async function readableRouteHeading(selector, label, headerSelector = selector) {
-  const heading = page.locator(selector);
-  await expect(heading).toBeVisible();
-  await expect(heading).toBeFocused();
+  const h1 = page.locator(selector);
+  await expect(h1).toBeVisible();
+  await expect(h1).toBeFocused();
+  const barTitle = page.locator('.tb-page-title');
+  const onBar = await barTitle.isVisible();
+  if (onBar) {
+    const name = (await barTitle.innerText()).trim();
+    assert.ok((await h1.innerText()).includes(name), `${label}: the top bar and the page heading carry the same name`);
+  }
+  const heading = onBar ? barTitle : h1;
   await settleScroll();
   const layout = await heading.evaluate((element, header) => {
     const rect = element.getBoundingClientRect();
     const headerRect = document.querySelector(header).getBoundingClientRect();
-    const obstructionBottom = Math.max(0, ...[...document.querySelectorAll('.topbar, .mobile-section-nav')]
+    const obstructionBottom = Math.max(0, ...[...document.querySelectorAll('.topbar')]
       .filter(node => ['sticky', 'fixed'].includes(getComputedStyle(node).position) && node.getClientRects().length)
       .map(node => node.getBoundingClientRect().bottom));
     return { top: rect.top, bottom: rect.bottom, headingWidth: rect.width, height: rect.height,
@@ -127,6 +136,14 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await dialog.locator('.settings-user-summary').click();
     await expect(dialog).toHaveAccessibleName('Hồ sơ');
   };
+  // Phones pick a theme from a sheet that stays open, so themes can be compared.
+  const themeSheet = page.getByRole('dialog', { name: 'Giao diện', exact: true });
+  const pickTheme = async (label) => {
+    await dialog.locator('.settings-nav-item').filter({ hasText: 'Giao diện' }).click();
+    await themeSheet.getByRole('button', { name: label, exact: true }).click();
+    await expect(themeSheet.getByRole('button', { name: label, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  };
+  const closeThemeSheet = async () => { await page.keyboard.press('Escape'); await expect(themeSheet).toHaveCount(0); };
   const closeSettings = async () => { await dialog.locator('.account-modal-close-btn').click(); await expect(dialog).toHaveCount(0); };
   const goPlan = async () => { await page.goto('/spending/plan/overview'); await expect(page.locator('.plan-metrics-grid')).toBeVisible(); };
 
@@ -147,7 +164,12 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
         await expect(page.locator('html')).toHaveClass(new RegExp(theme + '-theme'));
         await expect(page.locator('.home-txns-view-all-btn')).toBeVisible();
         const desktop = width > 900;
-        const planNavigation = desktop ? page.locator('.sidebar-nav-group').nth(1) : page.locator('.mobile-section-nav');
+        const planNavigation = page.locator('.sidebar-nav-group').nth(1);
+        // Phones open every page from the slide-in sidebar behind ☰.
+        const openFromDrawer = async (name) => {
+          await page.locator('.tb-menu-btn').click();
+          await page.locator('.mobile-drawer').getByRole('button', { name, exact: true }).click();
+        };
         const ensureDesktopGroupOpen = async (group) => {
           const toggle = group.locator('.sidebar-group-toggle');
           if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
@@ -165,7 +187,8 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
           ['recurring', 'Khoản định kỳ', '.recurring-route-heading', '.recurring-page-header']
         ]) {
           await scrollDown();
-          await planNavigation.getByRole('button', { name, exact: true }).click();
+          if (desktop) await planNavigation.getByRole('button', { name, exact: true }).click();
+          else await openFromDrawer(name);
           await page.waitForURL('**/spending/plan/' + tab);
           const layout = await readableRouteHeading(selector, `${theme}/${width}/${tab}`, header);
           layouts.push({ theme, width, route: 'plan/' + tab, ...layout });
@@ -176,10 +199,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
           const analyticsGroup = page.locator('.sidebar-nav-group').nth(2);
           await ensureDesktopGroupOpen(analyticsGroup);
           await analyticsGroup.getByRole('button', { name: 'Lịch sử giao dịch', exact: true }).click();
-        } else {
-          await page.locator('.mobile-primary-nav').getByRole('button', { name: 'Phân tích', exact: true }).click();
-          await page.locator('.mobile-section-nav').getByRole('button', { name: 'Lịch sử giao dịch', exact: true }).click();
-        }
+        } else await openFromDrawer('Lịch sử giao dịch');
         await page.waitForURL('**/spending/analytics/transactions');
         layouts.push({ theme, width, route: 'analytics/transactions', ...await readableRouteHeading('#transaction-history-title', `${theme}/${width}/history`, '.transaction-history-header') });
         if (saveEvidence) await page.screenshot({ path: path.join(evidence, `route-history-${theme}-${width}.png`) });
@@ -189,11 +209,9 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
         await page.locator('.txn-modal-close-btn').click();
         await expect(page.getByRole('dialog', { name: 'Thêm giao dịch mới' })).toHaveCount(0);
         await page.goBack();
-        if (!desktop) await page.goBack();
         await page.waitForURL('**/spending/plan/recurring');
         await readableRouteHeading('.recurring-route-heading', `${theme}/${width}/back`, '.recurring-page-header');
         await scrollDown();
-        if (!desktop) await page.goForward();
         await page.goForward();
         await page.waitForURL('**/spending/analytics/transactions');
         await readableRouteHeading('#transaction-history-title', `${theme}/${width}/forward`, '.transaction-history-header');
@@ -208,7 +226,6 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     const openGuide = async () => {
       await openSettings();
       await dialog.locator('.settings-nav-item').filter({ hasText: /Hướng dẫn sử dụng|User guide|使用指南/ }).click();
-      await dialog.locator('.settings-guide-card button').click();
       await expect(guide).toBeVisible();
       await expect(dialog).toHaveCount(0);
     };
@@ -271,9 +288,27 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await openSettings();
     await expect(dialog).toHaveAccessibleName('Cài đặt');
     await expect(dialog.locator('.settings-user-summary')).toBeVisible();
-    await expect(dialog.getByRole('group', { name: 'Chọn giao diện' }).getByRole('button')).toHaveCount(4);
-    await dialog.getByRole('button', { name: 'Giao diện Kem', exact: true }).click();
+    // Every row shows the value in use, and the groups are the same ones the desktop dialog uses.
+    await expect(dialog.locator('.settings-nav-group > p')).toHaveText(['Tài khoản', 'Ứng dụng', 'Hỗ trợ']);
+    for (const [row, value] of [['Đăng nhập & bảo mật', '2 lớp: tắt'], ['Giao diện', 'Xanh'], ['Ngôn ngữ', 'Tiếng Việt'],
+      ['Tiền hiển thị', 'VND'], ['Thông báo', 'Tắt'], ['Bàn phím nhập tiền', 'Bàn phím riêng'], ['Giới thiệu', 'Phiên bản']]) {
+      await expect(dialog.locator('.settings-nav-item').filter({ hasText: row }).locator('.settings-nav-value')).toContainText(value);
+    }
+    await pickTheme('Tối');
+    await expect(page.locator('html')).toHaveClass(/dark-theme/);
+    await themeSheet.getByRole('button', { name: 'Kem', exact: true }).click();
     await expect(page.locator('html')).toHaveClass(/cream-theme/);
+    await closeThemeSheet();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.settings-nav-item').filter({ hasText: 'Giao diện' })).toBeFocused();
+    // The other choices close their sheet on the pick, and the row shows the new value straight away.
+    await dialog.locator('.settings-nav-item').filter({ hasText: 'Bàn phím nhập tiền' }).click();
+    await page.getByRole('dialog', { name: 'Bàn phím nhập tiền' }).getByRole('button', { name: 'Của máy', exact: true }).click();
+    await expect(page.locator('.settings-choice-sheet')).toHaveCount(0);
+    await expect(dialog.locator('.settings-nav-item').filter({ hasText: 'Bàn phím nhập tiền' })).toContainText('Của máy');
+    await page.evaluate(() => localStorage.removeItem('caltdhy_money_keypad'));
+    const rowHeights = await dialog.locator('.settings-nav-item').evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect().height));
+    assert.ok(rowHeights.every((height) => height >= 44), `settings rows are comfortable to tap (${rowHeights})`);
     await dialog.locator('.settings-user-summary').click();
     await expect(dialog).toHaveAccessibleName('Hồ sơ');
     await dialog.locator('#acc-display-name').fill('Nội dung chưa lưu');
@@ -296,7 +331,8 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await page.reload();
     await expect(page.locator('html')).toHaveClass(/cream-theme/);
     await openSettings();
-    await dialog.getByRole('button', { name: 'Bảo mật', exact: true }).click();
+    await dialog.locator('.settings-nav-item').filter({ hasText: 'Đăng nhập & bảo mật' }).click();
+    await dialog.getByRole('button', { name: /^Mật khẩu/ }).click();
     await dialog.locator('#acc-new-password').fill('Draft-password-123');
     // The account button returns to the Settings home and keeps the draft; opening another section asks first.
     await page.locator('.user-chip').evaluate(button => button.click());
@@ -304,11 +340,40 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await dialog.locator('.settings-user-summary').click();
     await expect(page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?' })).toBeVisible();
     await page.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }).click();
-    await dialog.getByRole('button', { name: 'Bảo mật', exact: true }).click();
-    await expect(dialog).toHaveAccessibleName('Bảo mật');
+    await dialog.locator('.settings-nav-item').filter({ hasText: 'Đăng nhập & bảo mật' }).click();
+    await expect(dialog).toHaveAccessibleName('Đăng nhập & bảo mật');
     await expect(dialog.locator('#acc-new-password')).toHaveValue('Draft-password-123');
     await dialog.locator('.account-modal-close-btn').click();
     await page.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
+  });
+
+  await check('settings subpages use one-tap rows, real switches and step back one level at a time', async () => {
+    await openSettings();
+    const open = async (name) => { await dialog.locator('.settings-nav-item').filter({ hasText: name }).click(); await expect(dialog).toHaveAccessibleName(name); };
+    await open('Thông báo');
+    const switches = dialog.getByRole('switch');
+    await expect(switches).toHaveCount(3);
+    // This account's email is not verified: reminders by email cannot be turned on, and the page says why.
+    await expect(dialog.getByRole('switch', { name: 'Khoản định kỳ sắp đến hạn' })).toBeDisabled();
+    await expect(dialog.locator('.settings-info-note')).toContainText('Cần xác minh email');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveAccessibleName('Cài đặt');
+    await expect(dialog.locator('.settings-nav-item').filter({ hasText: 'Thông báo' })).toBeFocused();
+    await open('Dữ liệu & sao lưu');
+    for (const row of await dialog.locator('button.settings-row').all()) {
+      const box = await row.boundingBox();
+      assert.ok(box.height >= 44 && box.width >= 300, 'the whole row is the button');
+    }
+    await dialog.getByRole('button', { name: /^Đặt lại dữ liệu chi tiêu/ }).click();
+    const reset = page.getByRole('alertdialog', { name: 'Xác nhận đặt lại dữ liệu' });
+    await expect(reset).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(reset).toHaveCount(0);
+    await expect(dialog).toHaveAccessibleName('Dữ liệu & sao lưu');
+    await dialog.locator('.settings-mobile-back').click();
+    await open('Giới thiệu');
+    await expect(dialog.locator('.settings-about-brand')).toContainText('Phiên bản');
+    await closeSettings();
   });
 
   await check('plan shows a compact alert strip and opens all alerts in a sheet without moving the page', async () => {
@@ -344,13 +409,15 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
       for (const width of [320, 390, 430]) {
         await page.setViewportSize({ width, height: 844 });
         await openSettings();
-        await dialog.getByRole('button', { name: 'Giao diện ' + label, exact: true }).click();
+        await pickTheme(label);
         await expect(page.locator('html')).toHaveClass(new RegExp(theme + '-theme'));
-        await fit(dialog, `${theme}/${width} settings`);
-        for (const button of await dialog.getByRole('group', { name: 'Chọn giao diện' }).getByRole('button').all()) {
+        await fit(themeSheet, `${theme}/${width} theme sheet`);
+        for (const button of await themeSheet.getByRole('button').all()) {
           const box = await button.boundingBox();
           assert.ok(box.height >= 44 && box.width >= 44, 'Theme touch target');
         }
+        await closeThemeSheet();
+        await fit(dialog, `${theme}/${width} settings`);
         if (saveEvidence && width === 390) await dialog.screenshot({ path: path.join(evidence, `settings-${theme}.png`) });
         await closeSettings();
         await goPlan();
@@ -382,7 +449,8 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     const layouts = [];
     for (const [theme, label] of [['dark', 'Tối'], ['light', 'Sáng'], ['cream', 'Kem'], ['green', 'Xanh']]) {
       await openSettings();
-      await dialog.getByRole('button', { name: 'Giao diện ' + label, exact: true }).click();
+      await pickTheme(label);
+      await closeThemeSheet();
       await closeSettings();
       await goPlan();
       for (const [width, height] of [[320, 568], [390, 844], [430, 932]]) {

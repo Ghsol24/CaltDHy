@@ -138,8 +138,8 @@
 }
 .txn-item:hover .txn-item__locked { display: inline-flex; }
 
-/* History: transactions grouped by day, the day header stays under the topbar (phone)
-   or the floating glass pill (computer, đợt 15b — --shell-sticky-top). */
+/* History: transactions grouped by day, the day header stays under the top bar (phone)
+   or the floating glass pill (computer), both through --shell-sticky-top. */
 .txn-day { position: relative; }
 .txn-day + .txn-day { border-top: 1px solid var(--color-border, var(--border)); }
 .txn-day__header {
@@ -179,11 +179,5 @@
   .txn-item__icon { flex-basis: 38px; width: 38px; height: 38px; }
   .txn-day__header { padding: 8px 14px; }
 }
-/* Under the sticky topbar + section tabs (900px and below), or under the tabs alone once the topbar scrolls away. */
-@media (max-width: 900px) {
-  .txn-day__header { top: 133px; }
-}
-@media (max-width: 768px) {
-  .txn-day__header { top: 61px; }
-}
+
 @media (prefers-reduced-motion: reduce) { .txn-item { transition: none; } }

@@ -12,10 +12,11 @@ import { Button } from '../../../components/ui/Button';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { getUserErrorMessage } from '../../../utils/userErrors';
 import { getLinkedAccountsCopy, linkErrorText, PROVIDER_NAMES } from './linkedAccountsCopy';
+import { SettingsRow, SettingsRowPanel } from './SettingsRow';
 import './security-extras.css';
 
 /**
- * Settings > Data & privacy: link or unlink Google / Facebook for the signed-in account.
+ * Settings > Sign-in & security: the Google / Facebook rows of "Ways to sign in" (link or unlink).
  * Linking leaves for the provider and comes back to /spending/home?linked=…, which reopens this tab.
  * Accounts with a password confirm it for both actions; the last way to sign in cannot be removed.
  */
@@ -83,62 +84,48 @@ export function LinkedAccountsPanel() {
   };
 
   return (
-    <div className="account-card-panel security-panel linked-accounts">
-      <div>
-        <div className="account-panel-label">{copy.title}</div>
-        <p className="security-text">{copy.intro}</p>
-      </div>
-      {notice && <div className={`account-feedback-msg ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>{notice.text}</div>}
-      {enabled === null && <p className="security-text" role="status">{copy.loading}</p>}
-      {enabled !== null && !rows.length && <p className="security-text">{copy.none}</p>}
-      {rows.length > 0 && (
-        <ul className="linked-accounts__list">
-          {rows.map((provider) => {
-            const isLinked = linked.includes(provider);
-            const editing = action?.provider === provider;
-            return (
-              <li key={provider} className="linked-accounts__item">
-                <div className="linked-accounts__row">
-                  <BrandLogo provider={provider} size={24} />
-                  <div className="linked-accounts__name">
-                    <strong>{PROVIDER_NAMES[provider]}</strong>
-                    <span className={`security-badge${isLinked ? ' is-on' : ''}`}>{isLinked ? copy.linked : copy.notLinked}</span>
+    <>
+      {enabled === null && <SettingsRowPanel><p className="security-text" role="status">{copy.loading}</p></SettingsRowPanel>}
+      {rows.map((provider) => {
+        const isLinked = linked.includes(provider);
+        const last = isLinked && isLast(provider);
+        const editing = action?.provider === provider;
+        return (
+          <React.Fragment key={provider}>
+            <SettingsRow leading={<BrandLogo provider={provider} size={20} />} title={PROVIDER_NAMES[provider]}
+              hint={last ? copy.lastMethod : undefined} value={isLinked ? copy.linked : copy.notLinked}
+              onClick={last ? undefined : () => (editing ? close() : open(provider, isLinked ? 'unlink' : 'link'))}
+              expanded={last ? undefined : editing} disabled={busy} />
+            {editing && (
+              <SettingsRowPanel as="form" onSubmit={submit} noValidate>
+                <p className="security-text">{action.kind === 'link'
+                  ? (hasPassword ? copy.linkHint : copy.linkHintNoPassword)(provider)
+                  : (hasPassword ? copy.unlinkHint : copy.unlinkHintNoPassword)(provider)}</p>
+                {hasPassword && (
+                  <div className="account-form-group">
+                    <label htmlFor={`link-password-${provider}`} className="account-label">{copy.password}</label>
+                    <input id={`link-password-${provider}`} className="account-input" type="password" autoComplete="current-password"
+                      value={password} onChange={(event) => setPassword(event.target.value)} autoFocus />
                   </div>
-                  {!editing && (
-                    <Button size="sm" variant={isLinked ? 'danger-outline' : 'secondary'} disabled={busy || (isLinked && isLast(provider))}
-                      onClick={() => open(provider, isLinked ? 'unlink' : 'link')}>
-                      {isLinked ? copy.unlink : copy.link}
-                    </Button>
-                  )}
-                </div>
-                {isLinked && isLast(provider) && <p className="security-text">{copy.lastMethod}</p>}
-                {editing && (
-                  <form className="security-form" onSubmit={submit} noValidate>
-                    <p className="security-text">{action.kind === 'link'
-                      ? (hasPassword ? copy.linkHint : copy.linkHintNoPassword)(provider)
-                      : (hasPassword ? copy.unlinkHint : copy.unlinkHintNoPassword)(provider)}</p>
-                    {hasPassword && (
-                      <div className="account-form-group">
-                        <label htmlFor={`link-password-${provider}`} className="account-label">{copy.password}</label>
-                        <input id={`link-password-${provider}`} className="account-input" type="password" autoComplete="current-password"
-                          value={password} onChange={(event) => setPassword(event.target.value)} autoFocus />
-                      </div>
-                    )}
-                    {error && <div className="account-feedback-msg error" role="alert">{error}</div>}
-                    <div className="security-actions">
-                      <Button type="submit" variant={action.kind === 'link' ? 'primary' : 'danger'} loading={busy}>
-                        {busy && action.kind === 'link' ? copy.leaving(provider)
-                          : action.kind === 'link' ? copy.confirmLink(provider) : copy.confirmUnlink(provider)}
-                      </Button>
-                      <Button onClick={close} disabled={busy}>{copy.cancel}</Button>
-                    </div>
-                  </form>
                 )}
-              </li>
-            );
-          })}
-        </ul>
+                {error && <div className="account-feedback-msg error" role="alert">{error}</div>}
+                <div className="security-actions">
+                  <Button type="submit" variant={action.kind === 'link' ? 'primary' : 'danger'} loading={busy}>
+                    {busy && action.kind === 'link' ? copy.leaving(provider)
+                      : action.kind === 'link' ? copy.confirmLink(provider) : copy.confirmUnlink(provider)}
+                  </Button>
+                  <Button onClick={close} disabled={busy}>{copy.cancel}</Button>
+                </div>
+              </SettingsRowPanel>
+            )}
+          </React.Fragment>
+        );
+      })}
+      {notice && (
+        <SettingsRowPanel>
+          <div className={`account-feedback-msg ${notice.type}`} role={notice.type === 'error' ? 'alert' : 'status'}>{notice.text}</div>
+        </SettingsRowPanel>
       )}
-    </div>
+    </>
   );
 }

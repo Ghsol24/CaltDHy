@@ -657,9 +657,8 @@ html.green-theme .landing-page {
   color: var(--text-secondary);
 }
 
-/* Chỉ có ở khung hẹp (topbar điện thoại, chip mục con, nút + giữa thanh dưới). */
+/* Chỉ có ở khung hẹp (thanh đầu trang của điện thoại, nút + giữa thanh dưới). */
 .lp-app-mtopbar,
-.lp-app-section-nav,
 .lp-dock-add {
   display: none;
 }
@@ -1456,7 +1455,7 @@ html.green-theme .landing-page {
 
 /* ── Khung hẹp (≈ màn ≤ 900px của app thật): topbar + thanh dưới như điện thoại/tablet.
    Chính tablist của sidebar trở thành thanh dưới (5 ô, nút + ở giữa) nên phím mũi tên vẫn chạy;
-   chip mục con dưới topbar giống .mobile-section-nav. ── */
+   thanh đầu trang là ☰ + logo hoặc tên trang, như Topbar.jsx ở ≤ 900px. ── */
 @container showcase (max-width: 860px) {
   .lp-app-window {
     grid-template-columns: minmax(0, 1fr);
@@ -1476,6 +1475,22 @@ html.green-theme .landing-page {
     padding: 0 12px 0 14px;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
+  }
+
+  .lp-app-mtopbar-lead {
+    min-width: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-text, var(--text-primary));
+  }
+
+  .lp-app-mtopbar-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 17px;
+    font-weight: 700;
   }
 
   .lp-app-mtopbar-right {
@@ -1499,41 +1514,6 @@ html.green-theme .landing-page {
   .lp-app-tab-badge,
   .lp-app-tab-full {
     display: none;
-  }
-
-  .lp-app-section-nav {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 10px 14px 0;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
-    mask-image: linear-gradient(to right, black 0%, black 90%, transparent 100%);
-  }
-
-  .lp-app-section-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .lp-section-chip {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    height: 32px;
-    padding: 0 12px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-full);
-    background: var(--color-surface-muted, var(--surface-subtle));
-    color: var(--color-text-secondary, var(--text-secondary));
-    font-size: 12px;
-    font-weight: 700;
-    white-space: nowrap;
-  }
-
-  .lp-section-chip.is-active {
-    background: var(--color-brand-50, var(--primary-light));
-    color: var(--color-active-text);
-    border-color: var(--color-action-bg, var(--primary));
   }
 
   .lp-app-sidebar {

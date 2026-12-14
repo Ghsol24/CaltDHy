@@ -9,6 +9,7 @@ import { scrollToSection } from '../../utils/scrollToSection';
 import { SidebarResizeHandle } from './SidebarResizeHandle';
 import { readSidebarWidth, saveSidebarWidth } from './sidebarWidth';
 import { groupIdForView, normalizePinnedGroups } from './sidebarGroups';
+import { NAV_GROUPS, isNavItemActive } from './navItems';
 import { Icon } from '../../components/ui/AppIcons';
 import { BrandMark } from '../ui/BrandMark';
 
@@ -249,94 +250,19 @@ export function SidebarNav() {
   const overviewInView = activeView === 'analytics' && analyticsSubTab === 'overview'
     ? analyticsInViewSection : null;
 
-  const navGroups = [
-    {
-      id: 'group_home',
-      groupLabel: t('nav.home'),
-      // A one-item group needs no header: "Trang chủ" stands on its own (NAV-03).
-      standalone: true,
-      items: [
-        { id: 'home_main', viewId: 'home', label: t('nav.home'), icon: 'home', isActive: activeView === 'home' }
-      ]
-    },
-    {
-      id: 'group_plan',
-      groupLabel: t('nav.plan'),
-      items: [
-        {
-          id: 'plan_overview', viewId: 'plan', subTabId: 'overview', label: t('nav.overview'), icon: 'planOverview',
-          isActive: activeView === 'plan' && (planSubTab === 'overview' || !planSubTab)
-        },
-        {
-          id: 'plan_wallets', viewId: 'plan', subTabId: 'wallets', label: t('nav.wallets'), icon: 'wallets',
-          isActive: activeView === 'plan' && planSubTab === 'wallets'
-        },
-        {
-          id: 'plan_budgets', viewId: 'plan', subTabId: 'budgets', label: t('nav.budgets'), icon: 'budgets',
-          isActive: activeView === 'plan' && planSubTab === 'budgets'
-        },
-        {
-          id: 'plan_recurring', viewId: 'plan', subTabId: 'recurring', label: t('nav.recurring'), icon: 'recurring',
-          isActive: activeView === 'plan' && planSubTab === 'recurring'
-        },
-        {
-          id: 'plan_debts', viewId: 'plan', subTabId: 'debts', label: t('nav.debts'), icon: 'debts',
-          isActive: activeView === 'plan' && planSubTab === 'debts'
-        }
-      ]
-    },
-    {
-      id: 'group_analytics',
-      groupLabel: t('nav.analytics'),
-      items: [
-        {
-          id: 'analytics_overview', viewId: 'analytics', subTabId: 'overview', label: t('nav.analyticsOverview'), icon: 'analyticsOverview',
-          isActive: activeView === 'analytics' && (analyticsSubTab === 'overview' || !analyticsSubTab),
-          // Reading a block below: the highlight moves to that block's item, this one fades.
-          isShadowed: Boolean(overviewInView)
-        },
-        {
-          id: 'analytics_spending', viewId: 'analytics', subTabId: 'spending', label: t('nav.spending'), icon: 'spending',
-          isActive: activeView === 'analytics' && analyticsSubTab === 'spending',
-          isInView: overviewInView === 'spending',
-          sectionId: 'analytics-spending'
-        },
-        {
-          id: 'analytics_cashflow', viewId: 'analytics', subTabId: 'cash-flow', label: t('nav.cashFlow'), icon: 'cashFlow',
-          isActive: activeView === 'analytics' && analyticsSubTab === 'cash-flow',
-          isInView: overviewInView === 'cash-flow',
-          sectionId: 'analytics-cashflow'
-        },
-        {
-          id: 'analytics_reports', viewId: 'analytics', subTabId: 'reports', label: t('nav.reports'), icon: 'reports',
-          isActive: activeView === 'analytics' && analyticsSubTab === 'reports',
-          isInView: overviewInView === 'reports',
-          sectionId: 'analytics-reports'
-        },
-        {
-          id: 'analytics_transactions', viewId: 'analytics', subTabId: 'transactions', label: t('nav.transactionHistory'), icon: 'transactions',
-          isActive: activeView === 'analytics' && analyticsSubTab === 'transactions'
-        }
-      ]
-    },
-    {
-      id: 'group_jars',
-      groupLabel: t('nav.jars'),
-      // Gom thành 1 trang độc lập ngang hàng Trang chủ (không cần nhóm 3 mục con).
-      standalone: true,
-      standaloneBottom: true,
-      items: [
-        {
-          id: 'jars_main',
-          viewId: 'jars',
-          label: t('nav.jars'),
-          icon: 'jarList',
-          isActive: activeView === 'jars',
-          badge: jarsCount > 0 ? String(jarsCount) : undefined,
-        }
-      ]
-    }
-  ];
+  const navGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    groupLabel: t(group.labelKey),
+    items: group.items.map((item) => ({
+      ...item,
+      label: t(item.labelKey),
+      isActive: isNavItemActive(item, { activeView, planSubTab, analyticsSubTab }),
+      // Reading a block below on the overview: the highlight moves to that block's item, the page's own fades.
+      isInView: Boolean(overviewInView) && item.viewId === 'analytics' && item.subTabId === overviewInView,
+      isShadowed: item.id === 'analytics_overview' && Boolean(overviewInView),
+      badge: item.viewId === 'jars' && jarsCount > 0 ? String(jarsCount) : undefined,
+    })),
+  }));
 
   const renderItem = (item) => (
     <button

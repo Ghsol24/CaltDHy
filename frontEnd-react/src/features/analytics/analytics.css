@@ -16,10 +16,17 @@
   flex-wrap: wrap;
 }
 
-/* Phones, sub-screens: the month control sits on the right and wraps if it must. */
+/* Phones: the page name is on the top bar, so the month control takes the whole row on all five screens
+   (as on Ngân sách); "Về tháng này" wraps above it when there is no room. */
 .analytics-header-bar--compact .analytics-header-controls {
   justify-content: flex-end;
   min-width: 0;
+}
+
+@media (max-width: 599px) {
+  .analytics-header-bar .page-header__period { flex: 1 1 100%; }
+  .analytics-header-bar .analytics-header-controls { flex: 1 1 auto; gap: 8px; }
+  .analytics-header-bar .analytics-month-stepper { flex: 1 1 auto; justify-content: space-between; }
 }
 
 .analytics-segmented-switch {

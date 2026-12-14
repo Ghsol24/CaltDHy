@@ -5,6 +5,9 @@ import { useToastStore } from '../../../stores/useToastStore';
 import { getUserErrorMessage } from '../../../utils/userErrors';
 import { formatDate } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
+import { SwitchInput } from '../../../components/ui/SwitchInput';
+import { SettingsGroup } from './SettingsRow';
+import { SettingsNavIcon } from './SettingsNavIcon';
 import {
   currentPushEndpoint, disablePushOnThisDevice, enablePushOnThisDevice, pushSupport, savePushCopy,
 } from '../../../utils/pushClient';
@@ -12,23 +15,18 @@ import {
 const HOURS = Array.from({ length: 18 }, (_, index) => index + 6); // 06:00 – 23:00
 const hourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`;
 
-function Switch({ checked, disabled, label, onChange, describedBy }) {
+/** Hàng có công tắc bên phải. `blocked`: chưa bật được (trình duyệt chặn, email chưa xác minh) nhưng vẫn tắt được. */
+function SwitchRow({ id, icon, title, hint, hintRole, checked, saving, blocked, onChange }) {
   return (
-    <div className="settings-segmented-control" role="group" aria-label={label} aria-describedby={describedBy}>
-      {[true, false].map((value) => (
-        <SwitchButton key={String(value)} value={value} checked={checked} disabled={disabled} onChange={onChange} />
-      ))}
-    </div>
-  );
-}
-
-function SwitchButton({ value, checked, disabled, onChange }) {
-  const { t } = useTranslation();
-  return (
-    <button type="button" className={checked === value ? 'active' : ''} aria-pressed={checked === value}
-      disabled={disabled === true || (value && disabled === 'on-only')} onClick={() => checked !== value && onChange(value)}>
-      {t(value ? 'settings.on' : 'settings.off')}
-    </button>
+    <label className="settings-row settings-row--switch">
+      <span className="settings-row__icon" aria-hidden="true"><SettingsNavIcon type={icon} /></span>
+      <span className="settings-row__copy">
+        <strong id={`${id}-title`}>{title}</strong>
+        <span id={`${id}-hint`} role={hintRole}>{hint}</span>
+      </span>
+      <SwitchInput checked={checked} disabled={saving || (blocked && !checked)} onChange={onChange}
+        aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`} />
+    </label>
   );
 }
 
@@ -112,48 +110,30 @@ export function SettingsNotificationsTab({ activeTab }) {
         <p className="settings-theme-hint">{t('notify.intro')}</p>
       </div>
 
-      <h4 className="settings-notify-heading">{t('notify.deviceHeading')}</h4>
-      <div className="settings-preference-list">
-        <div className="settings-preference-row">
-          <div>
-            <strong>{t('notify.daily')}</strong>
-            <span id="notify-daily-hint" role={pushBlocked ? 'note' : undefined}>{pushHint}</span>
-          </div>
-          <Switch label={t('notify.daily')} describedBy="notify-daily-hint" checked={dailyOnHere}
-            disabled={saving ? true : pushBlocked ? 'on-only' : false} onChange={setDaily} />
-        </div>
-        <div className="settings-preference-row">
-          <div>
-            <strong><label htmlFor="notify-daily-hour">{t('notify.dailyTime')}</label></strong>
-            <span>{t('notify.dailyTimeHint')}</span>
-          </div>
+      <SettingsGroup title={t('notify.deviceHeading')}>
+        <SwitchRow id="notify-daily" icon="notifications" title={t('notify.daily')} hint={pushHint} hintRole={pushBlocked ? 'note' : undefined}
+          checked={dailyOnHere} saving={Boolean(saving)} blocked={pushBlocked} onChange={setDaily} />
+        <label className="settings-row">
+          <span className="settings-row__icon" aria-hidden="true"><SettingsNavIcon type="clock" /></span>
+          <span className="settings-row__copy">
+            <strong id="notify-hour-title">{t('notify.dailyTime')}</strong>
+            <span id="notify-hour-hint">{t('notify.dailyTimeHint')}</span>
+          </span>
           <select id="notify-daily-hour" className="settings-notify-select" value={daily.hour}
+            aria-labelledby="notify-hour-title" aria-describedby="notify-hour-hint"
             disabled={Boolean(saving) || !daily.enabled} onChange={(event) => setHour(Number(event.target.value))}>
             {HOURS.map((hour) => <option key={hour} value={hour}>{hourLabel(hour)}</option>)}
           </select>
-        </div>
-      </div>
+        </label>
+      </SettingsGroup>
       {pushNote && <div className="settings-info-note" role="status">{pushNote}</div>}
 
-      <h4 className="settings-notify-heading">{t('notify.emailHeading')}</h4>
-      <div className="settings-preference-list">
-        <div className="settings-preference-row">
-          <div>
-            <strong>{t('notify.dueEmail')}</strong>
-            <span>{t('notify.dueEmailHint')}</span>
-          </div>
-          <Switch label={t('notify.dueEmail')} checked={settings.dueEmail === true}
-            disabled={saving ? true : emailVerified ? false : 'on-only'} onChange={(value) => save('due', { dueEmail: value })} />
-        </div>
-        <div className="settings-preference-row">
-          <div>
-            <strong>{t('notify.inactivityEmail')}</strong>
-            <span>{t('notify.inactivityEmailHint')}</span>
-          </div>
-          <Switch label={t('notify.inactivityEmail')} checked={settings.inactivityEmail === true}
-            disabled={saving ? true : emailVerified ? false : 'on-only'} onChange={(value) => save('inactive', { inactivityEmail: value })} />
-        </div>
-      </div>
+      <SettingsGroup title={t('notify.emailHeading')}>
+        <SwitchRow id="notify-due" icon="calendar" title={t('notify.dueEmail')} hint={t('notify.dueEmailHint')}
+          checked={settings.dueEmail === true} saving={Boolean(saving)} blocked={!emailVerified} onChange={(value) => save('due', { dueEmail: value })} />
+        <SwitchRow id="notify-inactive" icon="mail" title={t('notify.inactivityEmail')} hint={t('notify.inactivityEmailHint')}
+          checked={settings.inactivityEmail === true} saving={Boolean(saving)} blocked={!emailVerified} onChange={(value) => save('inactive', { inactivityEmail: value })} />
+      </SettingsGroup>
       {!emailVerified && <div className="settings-info-note" role="note">{t('notify.emailUnverified')}</div>}
       {pausedUntil && (
         <div className="settings-info-note settings-notify-paused" role="status">

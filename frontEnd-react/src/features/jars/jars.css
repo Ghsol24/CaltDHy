@@ -1899,7 +1899,6 @@
 .jars-layout.is-split .jar-cal-cell { min-height: 36px; padding: 3px 5px; }
 .jars-layout.is-split .jar-cal-stats { display: none; }
 
-.jars-cta-label--short { display: none; }
 
 /* Tab "Các hũ của bạn" (≤ 900px) đã nêu tên và số hũ: tiêu đề chỉ còn cho trình đọc màn hình. */
 @media (max-width: 900px) {
@@ -1927,10 +1926,8 @@
   .jars-page-root > .jars-overview-header + .jars-first-run-card { margin-top: 0; }
   .jars-toolbar-row { margin-bottom: 10px; }
 
-  .jars-overview-header { gap: 8px; }
-  .jars-overview-header .page-header__lead { flex: 1 0 auto; }
-  .jars-overview-header .page-header__actions { margin-inline-start: auto; }
   .jars-header-actions { flex-wrap: nowrap; gap: 8px; }
+  .jars-header-actions > button { flex: 1 1 auto; justify-content: center; }
 
   .jars-history-trigger-btn,
   .jars-overview-header .jars-hero-cta-btn {
@@ -1939,25 +1936,8 @@
     white-space: nowrap;
   }
 
-  .jars-history-trigger-btn {
-    width: 44px;
-    justify-content: center;
-    padding: 0;
-  }
-
-  .jars-history-trigger-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-
-  .jars-overview-header .jars-hero-cta-btn { padding-inline: 14px; }
-  .jars-cta-label { display: none; }
-  .jars-cta-label--short { display: inline; }
+  .jars-history-trigger-btn,
+  .jars-overview-header .jars-hero-cta-btn { padding-inline: 12px; }
 
   .jar-premium-card { padding: 16px; gap: 10px; }
   .jar-due-row--unset { display: none; }

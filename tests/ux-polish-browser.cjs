@@ -396,8 +396,8 @@ check('phones reach the first jar action and the first budget row without scroll
 check('Consolidated Jars page on phones: inline tab switch and full History Drawer', async ({ browser, server }) => {
   const { context, page, errors, open } = await newPage(browser, server, { theme: 'light', width: 390 });
   await open('/spending/jars');
-  // Jars are visible immediately above the fold without a sticky sub-nav bar.
-  await expect(page.locator('.mobile-section-nav')).toHaveCount(0);
+  // Jars are visible immediately above the fold; the page is named on the top bar.
+  await expect(page.locator('.tb-page-title')).toHaveText('Hũ tiết kiệm');
   await expect(page.locator('#jars-section-list .jar-premium-card')).toHaveCount(2);
   // Switching to "Nhịp tiết kiệm" reveals the calendar and compact recent activity.
   await page.getByRole('tab', { name: 'Nhịp tiết kiệm' }).click();

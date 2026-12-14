@@ -77,11 +77,18 @@ export function LandingAppPreview({ copy, lang }) {
           tablist trở thành thanh dưới nên bàn phím vẫn dùng được ở mọi cỡ. */}
       <div className="lp-app-window">
         <div className="lp-app-mtopbar" aria-hidden="true">
-          <span className="lp-app-brand">
-            <BrandMark className="lp-app-brand-mark" />
-            <span className="lp-app-brand-name">
-              Calt<span className="lp-brand-accent">D</span>Hy
-            </span>
+          <span className="lp-app-mtopbar-lead">
+            <LandingIcon name="menu" size={18} />
+            {activeTab === 'home' ? (
+              <span className="lp-app-brand">
+                <BrandMark className="lp-app-brand-mark" />
+                <span className="lp-app-brand-name">
+                  Calt<span className="lp-brand-accent">D</span>Hy
+                </span>
+              </span>
+            ) : (
+              <span className="lp-app-mtopbar-title">{p.sidebarSub?.[activeTab]?.[ACTIVE_SUB[activeTab]] || p.tabs[activeTab]}</span>
+            )}
           </span>
           <span className="lp-app-mtopbar-right">
             <span className="lp-sample-pill">{p.sampleShort}</span>
@@ -196,14 +203,6 @@ export function LandingAppPreview({ copy, lang }) {
               </span>
             </span>
           </div>
-
-          {p.sidebarSub?.[activeTab] && (
-            <div className="lp-app-section-nav" aria-hidden="true">
-              {p.sidebarSub[activeTab].map((sub, sIdx) => (
-                <span key={sub} className={`lp-section-chip${sIdx === ACTIVE_SUB[activeTab] ? ' is-active' : ''}`}>{sub}</span>
-              ))}
-            </div>
-          )}
 
           <div className="lp-app-stage">
             {/* TAB 1: HOME (Mirrors real CaltDHy HomeView) */}

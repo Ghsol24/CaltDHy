@@ -44,8 +44,7 @@ export function JarsPageHeader({
           {onCreate && (
             <button type="button" className="jars-hero-cta-btn" onClick={onCreate}>
               <Icon name="plus" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              <span className="jars-cta-label">Tạo hũ mới</span>
-              <span className="jars-cta-label--short">Tạo hũ</span>
+              <span>Tạo hũ mới</span>
             </button>
           )}
         </div>

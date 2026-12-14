@@ -7,6 +7,7 @@ import { formatRelativeDateTime } from '../../../utils/formatters';
 import { getUserErrorMessage } from '../../../utils/userErrors';
 import { Button } from '../../../components/ui/Button';
 import { getSecurityCopy } from './securityCopy';
+import { SettingsGroup, SettingsRow, SettingsRowPanel } from './SettingsRow';
 import './security-extras.css';
 
 const problem = (error, copy) => ([400, 404, 409].includes(error?.status) ? getUserErrorMessage(error) : copy.failed);
@@ -71,31 +72,27 @@ export function TwoFactorPanel() {
   </div>;
   const errorBox = error && <div className="account-feedback-msg error" role="alert">{error}</div>;
 
-  return <div className="account-card-panel security-panel">
-    <div className="account-card-panel-row">
-      <div>
-        <div className="account-panel-label">{copy.tfaTitle}</div>
-        <p className="security-text">{copy.tfaIntro}</p>
-      </div>
-      <span className={`security-badge${enabled ? ' is-on' : ''}`}>{enabled ? copy.tfaOn : copy.tfaOff}</span>
-    </div>
-    {notice && !step && <div className="account-feedback-msg success" role="status">{notice}</div>}
+  // Once the key or the recovery codes are on screen the row stops toggling: closing it would lose them.
+  const canToggle = !step || step === 'password' || step === 'disable';
+  const toggle = () => {
+    if (step) { reset(); return; }
+    setNotice(''); setStep(enabled ? 'disable' : 'password');
+  };
+  return <>
+    <SettingsRow icon="shield" title={copy.tfaTitle} hint={copy.tfaHint} value={enabled ? copy.tfaOn : copy.tfaOff}
+      onClick={canToggle ? toggle : undefined} expanded={Boolean(step)} disabled={busy} />
+    {notice && !step && <SettingsRowPanel><div className="account-feedback-msg success" role="status">{notice}</div></SettingsRowPanel>}
 
-    {!step && <div className="security-actions">
-      {enabled
-        ? <Button variant="danger-outline" onClick={() => { setNotice(''); setStep('disable'); }}>{copy.tfaDisable}</Button>
-        : <Button variant="primary" onClick={() => { setNotice(''); setStep('password'); }}>{copy.tfaEnable}</Button>}
-    </div>}
-
-    {step === 'password' && <form className="security-form" onSubmit={start}>
+    {step === 'password' && <SettingsRowPanel as="form" onSubmit={start}>
+      <p className="security-text">{copy.tfaIntro}</p>
       {passwordField}{errorBox}
       <div className="security-actions">
         <Button onClick={reset} disabled={busy}>{copy.cancel}</Button>
         <Button variant="primary" type="submit" loading={busy} disabled={!password}>{copy.continue}</Button>
       </div>
-    </form>}
+    </SettingsRowPanel>}
 
-    {step === 'verify' && setup && <form className="security-form" onSubmit={verify}>
+    {step === 'verify' && setup && <SettingsRowPanel as="form" onSubmit={verify}>
       <strong className="security-step">{copy.tfaStep1}</strong>
       <a className="btn btn--secondary security-link" href={setup.uri}>{copy.tfaOpenApp}</a>
       <p className="security-text">{copy.tfaManual}</p>
@@ -114,9 +111,9 @@ export function TwoFactorPanel() {
         <Button onClick={reset} disabled={busy}>{copy.cancel}</Button>
         <Button variant="primary" type="submit" loading={busy} disabled={code.replace(/\s/g, '').length !== 6}>{copy.confirm}</Button>
       </div>
-    </form>}
+    </SettingsRowPanel>}
 
-    {step === 'recovery' && <div className="security-form">
+    {step === 'recovery' && <SettingsRowPanel>
       <strong className="security-step">{copy.tfaRecoveryTitle}</strong>
       <p className="security-text">{copy.tfaRecoveryBody}</p>
       <ul className="security-recovery">{recoveryCodes.map((item) => <li key={item}><code>{item}</code></li>)}</ul>
@@ -126,9 +123,9 @@ export function TwoFactorPanel() {
         <Button onClick={download}>{copy.download}</Button>
         <Button variant="primary" onClick={reset}>{copy.done}</Button>
       </div>
-    </div>}
+    </SettingsRowPanel>}
 
-    {step === 'disable' && <form className="security-form" onSubmit={disable}>
+    {step === 'disable' && <SettingsRowPanel as="form" onSubmit={disable}>
       <p className="security-text">{copy.tfaDisableBody}</p>
       {passwordField}
       <div className="account-form-group">
@@ -141,8 +138,8 @@ export function TwoFactorPanel() {
         <Button onClick={reset} disabled={busy}>{copy.cancel}</Button>
         <Button variant="danger" type="submit" loading={busy} disabled={!password || !code.trim()}>{copy.tfaDisable}</Button>
       </div>
-    </form>}
-  </div>;
+    </SettingsRowPanel>}
+  </>;
 }
 
 /** Every device signed in to the account, with remote sign-out. */
@@ -170,30 +167,26 @@ export function SessionsPanel() {
   const when = (value) => formatRelativeDateTime(value, { locale: lang });
   const others = sessions.filter((session) => !session.current);
 
-  return <div className="account-card-panel security-panel">
-    <div className="account-panel-label">{copy.sessionsTitle}</div>
-    {status === 'loading' && sessions.length === 0 && <p className="security-text" role="status">{copy.sessionsLoading}</p>}
-    {status === 'error' && <p className="security-text" role="alert">{copy.sessionsFailed} <Button size="sm" onClick={load}>{copy.retry}</Button></p>}
+  return <SettingsGroup title={copy.sessionsTitle}>
+    {status === 'loading' && sessions.length === 0 && <SettingsRowPanel><p className="security-text" role="status">{copy.sessionsLoading}</p></SettingsRowPanel>}
+    {status === 'error' && <SettingsRowPanel><p className="security-text" role="alert">{copy.sessionsFailed} <Button size="sm" onClick={load}>{copy.retry}</Button></p></SettingsRowPanel>}
     <ul className="security-sessions">
-      {sessions.map((session) => <li key={session.id}>
-        <div>
-          <strong>{describeDevice(session.userAgent, copy)}</strong>
-          <small>{copy.lastSeen(when(session.lastSeenAt))} · {copy.signedIn(when(session.createdAt))}</small>
-        </div>
+      {sessions.map((session) => <li key={session.id}><SettingsRow icon="device" title={describeDevice(session.userAgent, copy)}
+        hint={`${copy.lastSeen(when(session.lastSeenAt))} · ${copy.signedIn(when(session.createdAt))}`}>
         {session.current
           ? <span className="account-session-badge">{copy.thisDevice}</span>
           : <Button size="sm" variant="danger-outline" loading={busy === session.id} disabled={Boolean(busy)}
             onClick={() => act(session.id, () => authService.revokeSession(session.id), () => copy.revoked)}>{copy.signOut}</Button>}
-      </li>)}
+      </SettingsRow></li>)}
     </ul>
-    {status === 'ready' && others.length === 0 && <p className="security-text">{copy.onlyThis}</p>}
-    {message && <div className={`account-feedback-msg ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</div>}
-    {others.length > 1 && <div className="security-actions">
+    {status === 'ready' && others.length === 0 && <SettingsRowPanel><p className="security-text">{copy.onlyThis}</p></SettingsRowPanel>}
+    {message && <SettingsRowPanel><div className={`account-feedback-msg ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</div></SettingsRowPanel>}
+    {others.length > 1 && <SettingsRowPanel>
       <Button variant="danger-outline" loading={busy === 'others'} disabled={Boolean(busy)}
         onClick={() => act('others', () => authService.revokeOtherSessions(), (response) => copy.revokedOthers(response.revoked || 0))}>
         {copy.signOutOthers}</Button>
-    </div>}
-  </div>;
+    </SettingsRowPanel>}
+  </SettingsGroup>;
 }
 
 /**
@@ -214,16 +207,15 @@ export function CreatePasswordPanel() {
     catch (cause) { setError([503].includes(cause?.status) ? getUserErrorMessage(cause) : problem(cause, copy)); }
     finally { setBusy(false); }
   };
-  return <div className="account-card-panel security-panel">
-    <div>
-      <div className="account-panel-label">{copy.noPasswordTitle}</div>
-      <p className="security-text">{copy.noPasswordBody}</p>
-    </div>
+  return <>
+    <SettingsRow icon="security" title={copy.noPasswordTitle} hint={copy.noPasswordBody} />
+    <SettingsRowPanel>
     {error && <div className="account-feedback-msg error" role="alert">{error}</div>}
     {sent && <div className="account-feedback-msg success" role="status">{copy.noPasswordSent(email)}</div>}
     <div><Button type="button" variant="primary" size="lg" onClick={send} loading={busy} disabled={busy || sent}>
       {busy ? copy.noPasswordSending : copy.noPasswordSend}
     </Button></div>
-  </div>;
+    </SettingsRowPanel>
+  </>;
 }
 
