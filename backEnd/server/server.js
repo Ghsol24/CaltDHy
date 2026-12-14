@@ -190,7 +190,6 @@ app.get('/api/health', (req, res) => {
     });
 });
 app.use('/api/auth', authLimiter, checkDbReady, require('./routes/auth'));
-app.use('/api/spending', checkDbReady, require('./routes/spendingExtras'));
 app.use('/api/spending', checkDbReady, require('./routes/spending'));
 app.use('/api/debts', checkDbReady, require('./routes/debts'));
 app.use('/api/jars', checkDbReady, require('./routes/jars'));

@@ -200,6 +200,59 @@ describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency:
         assert.equal((await target.send('post', '/api/spending', { type: 'expense', walletId: wallets[0].id, amount: 1, category: 'Food', date: '2025-12-28' })).status, 201);
     });
 
+    it('a backup carries every declared type, relinks all IDs and a reset follows the declared rule', async () => {
+        const { FINANCIAL_DATA } = require('../utils/userData');
+        const source = await client('Full source'), target = await client('Full target'), day = '2025-12-20';
+        const must = async (status, promise) => {
+            const response = await promise;
+            assert.equal(response.status, status, JSON.stringify(response.body));
+            return response.body.data;
+        };
+        const walletId = await wallet(source), otherWallet = await wallet(source, 500, 'Second');
+        const tx = await must(201, source.send('post', '/api/spending', { type: 'expense', walletId, amount: 100, category: 'Food', date: day }));
+        await must(200, source.send('put', '/api/spending/' + tx.id, { type: 'expense', walletId, amount: 150, category: 'Food', date: day }));
+        await must(201, source.send('post', '/api/spending', { type: 'transfer', walletId, toWalletId: otherWallet, amount: 10, category: 'Move', date: day }));
+        const jar = await must(201, source.send('post', '/api/jars', { name: 'Trip', target: 1000, current: 0 }));
+        await must(200, source.send('patch', '/api/jars/' + jar.id + '/deposit', { amount: 70, walletId }));
+        const bill = await must(201, source.send('post', '/api/jars/installments', { name: 'Net', amount: 30, category: 'Bills',
+            cycle: 'monthly', nextDueDate: '2025-12-31', walletId }));
+        await must(200, source.send('patch', '/api/jars/installments/' + bill.id + '/pay', { period: '2025-12-31' }));
+        await must(200, source.send('put', '/api/spending/budget?month=2099-01', { budgets: { Food: 5000 } }));
+        await must(200, source.send('put', '/api/spending/expected-days/' + day, { expected: true }));
+        await must(201, source.send('post', '/api/debts', { direction: 'lent', person: 'An', amount: 900, startDate: day }));
+        await must(200, source.send('put', '/api/spending/saved-filters', { filters: [{ name: 'Ví', criteria: { walletId } }] }));
+
+        const snapshot = async c => Object.fromEntries(await Promise.all(FINANCIAL_DATA.map(async ({ model, backupKey }) =>
+            [backupKey, await model.find({ userId: c.userId }).sort({ _id: 1 }).lean()])));
+        const before = await snapshot(source);
+        for (const [key, rows] of Object.entries(before)) assert.ok(rows.length > 0, 'test dữ liệu mẫu thiếu loại: ' + key);
+
+        const backup = (await source.agent.get('/api/spending/export')).body.data;
+        for (const { backupKey } of FINANCIAL_DATA) assert.ok(backup[backupKey]?.length > 0, 'file sao lưu thiếu ' + backupKey);
+        await must(200, target.send('post', '/api/spending/restore-backup', { backup, confirm: 'RESTORE' }));
+        const after = await snapshot(target);
+        const count = rows => Object.fromEntries(Object.entries(rows).map(([key, list]) => [key, list.length]));
+        assert.deepEqual(count(after), count(before));
+        // ID của tài khoản nguồn còn sót trong bản khôi phục nghĩa là một liên kết chưa được nối lại.
+        const restoredText = JSON.stringify(after);
+        for (const key of ['wallets', 'jars', 'installments', 'transactions', 'transactionRevisions', 'debts', 'budgets']) {
+            for (const row of before[key]) assert.ok(!restoredText.includes(String(row._id)), key + ' còn ID cũ');
+        }
+        assert.ok(!restoredText.includes(source.userId));
+        assert.deepEqual(Object.values(await getAllWalletBalances(target.userId)).sort(), Object.values(await getAllWalletBalances(source.userId)).sort());
+        assert.deepEqual(await snapshot(source), before, 'khôi phục không được đụng tài khoản nguồn');
+
+        await must(200, target.send('post', '/api/spending/reset-data', {}));
+        const cleared = await snapshot(target);
+        for (const { backupKey, reset, zero } of FINANCIAL_DATA) {
+            if (reset === 'delete') assert.equal(cleared[backupKey].length, 0, backupKey);
+            else assert.equal(cleared[backupKey].length, after[backupKey].length, backupKey);
+            if (reset === 'keep') assert.deepEqual(cleared[backupKey], after[backupKey], backupKey);
+            if (zero) for (const row of cleared[backupKey]) for (const [field, value] of Object.entries(zero)) assert.deepEqual(row[field], value);
+        }
+        assert.deepEqual(await snapshot(source), before, 'đặt lại không được đụng tài khoản khác');
+    });
+
     it('a backup keeps the base day of recurring items and refuses a day that does not exist', async () => {
         const source = await client('Recurring source'), walletId = await wallet(source);
         const created = await source.send('post', '/api/jars/installments', { name: 'Rent', amount: 100, category: 'Bills',

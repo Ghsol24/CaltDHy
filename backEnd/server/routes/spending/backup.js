@@ -1,96 +1,53 @@
-'use strict';
-// Các phần mở rộng của sổ chi tiêu: bộ lọc đã lưu và khôi phục từ file sao lưu. Được gắn vào /api/spending
-// trước router chính; đường dẫn nào không khớp ở đây sẽ đi tiếp sang router đó.
+// Router con của routes/spending.js, gắn sau router.use(protect) nên mọi route ở đây đã xác thực.
+// Gắn không kèm đường dẫn: req.baseUrl vẫn là /api/spending như trước khi tách (financialRequest dựa vào nó).
+// Sao lưu, khôi phục và đặt lại toàn bộ dữ liệu tài chính. Loại dữ liệu nào tham gia được khai báo ở
+// utils/userData.js.
 const express = require('express');
 const mongoose = require('mongoose');
 const router = express.Router();
-const { protect } = require('../middleware/authMiddleware');
-const { financialRequest } = require('../utils/financialRequest');
-const { isValidVNDAmount } = require('../utils/money');
-const { isValidDateString } = require('../utils/localDate');
-const { cleanTags, cleanNote } = require('../utils/transactionExtras');
-const { helpers: { isValidObjectId, parseTransactionDate } } = require('./spending');
-const Transaction = require('../models/Transaction');
-const TransactionRevision = require('../models/TransactionRevision');
-const FinanceSetting = require('../models/FinanceSetting');
-const Budget = require('../models/Budget');
-const Wallet = require('../models/Wallet');
-const WalletActivity = require('../models/WalletActivity');
-const Category = require('../models/Category');
-const Jar = require('../models/Jar');
-const Installment = require('../models/Installment');
-const ExpectedHighSpendDay = require('../models/ExpectedHighSpendDay');
-const Debt = require('../models/Debt');
-const User = require('../models/User');
+const { financialRequest } = require('../../utils/financialRequest');
+const { FINANCIAL_DATA } = require('../../utils/userData');
+const { baseDueDay } = require('../../utils/recurringSchedule');
+const { cleanTags, cleanNote } = require('../../utils/transactionExtras');
+const { parseTransactionDate } = require('./validation');
+const { cleanCriteria } = require('./savedFilters');
+const User = require('../../models/User');
+const Category = require('../../models/Category');
+const Installment = require('../../models/Installment');
+const FinanceSetting = require('../../models/FinanceSetting');
 
-const fail = (res, event, message) => {
-    console.error('[finance] ' + event);
-    return res.status(500).json({ success: false, message });
-};
-const transient = error => error?.hasErrorLabel?.('TransientTransactionError');
+/** Các mục là danh sách bản ghi trong file sao lưu (bộ lọc đã lưu được xử lý riêng). */
+const BACKUP_LISTS = FINANCIAL_DATA.filter(({ limit }) => limit !== null);
 
-// =============================================
-// Bộ lọc đã lưu
-// =============================================
-const DATE_PRESETS = ['all', 'thisMonth', 'lastMonth', 'last7Days', 'custom'];
-const FILTER_TYPES = ['all', 'income', 'expense', 'transfer', 'wallet_created'];
-function cleanCriteria(input) {
-    if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-    const text = (value, max, fallback) => typeof value === 'string' && value.length <= max ? value.trim() || fallback : null;
-    const amount = value => value === null || value === undefined || value === ''
-        ? null : (isValidVNDAmount(value, { allowZero: true }) ? value : undefined);
-    const date = value => value === '' || value === undefined || value === null ? '' : (isValidDateString(value) ? value : null);
-    const criteria = {
-        query: text(input.query ?? '', 100, ''),
-        type: FILTER_TYPES.includes(input.type ?? 'all') ? input.type ?? 'all' : null,
-        category: text(input.category ?? 'all', 50, 'all'),
-        walletId: input.walletId === undefined || input.walletId === 'all' ? 'all'
-            : (isValidObjectId(input.walletId) ? String(input.walletId) : null),
-        tag: text(input.tag ?? 'all', 30, 'all'),
-        minAmount: amount(input.minAmount), maxAmount: amount(input.maxAmount),
-        datePreset: DATE_PRESETS.includes(input.datePreset ?? 'all') ? input.datePreset ?? 'all' : null,
-        startDate: date(input.startDate), endDate: date(input.endDate),
-        excludeRecurring: input.excludeRecurring === true
-    };
-    // null is a valid "no bound" for the amounts, so they signal a bad value with undefined instead.
-    const invalid = ['query', 'type', 'category', 'walletId', 'tag', 'datePreset', 'startDate', 'endDate']
-        .some(key => criteria[key] === null) || criteria.minAmount === undefined || criteria.maxAmount === undefined;
-    return invalid ? null : criteria;
-}
-const publicSettings = setting => ({
-    savedFilters: (setting?.savedFilters || []).map(filter => ({
-        id: filter._id.toString(), name: filter.name, criteria: filter.criteria
-    }))
-});
-
-router.get('/settings', protect, async (req, res) => {
+// Export every persisted financial record for the signed-in account, including
+// archived wallets and budgets outside the month currently shown in the UI.
+router.get('/export', async (req, res) => {
     try {
-        const setting = await FinanceSetting.findOne({ userId: req.user.id }).lean();
-        return res.json({ success: true, data: publicSettings(setting) });
-    } catch { return fail(res, 'settings_read_failed', 'Không thể tải tùy chọn.'); }
-});
-
-router.put('/saved-filters', protect, async (req, res) => {
-    try {
-        const filters = req.body?.filters;
-        if (!Array.isArray(filters) || filters.length > 12) {
-            return res.status(400).json({ success: false, message: 'Chỉ lưu được tối đa 12 bộ lọc.' });
+        const userId = req.user.id;
+        const [user, financeSetting, ...records] = await Promise.all([
+            User.findById(userId).select('_id name email customCategories').lean(),
+            FinanceSetting.findOne({ userId }).select('-_id savedFilters').lean(),
+            ...BACKUP_LISTS.map(({ model }) => model.find({ userId }).lean())
+        ]);
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' });
         }
-        const clean = [];
-        for (const filter of filters) {
-            const name = typeof filter?.name === 'string' ? filter.name.trim() : '';
-            const criteria = cleanCriteria(filter?.criteria);
-            if (!name || name.length > 40 || !criteria) {
-                return res.status(400).json({ success: false, message: 'Bộ lọc không hợp lệ.' });
+
+        res.set('Cache-Control', 'no-store');
+        return res.json({
+            success: true,
+            data: {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                user: { id: user._id.toString(), name: user.name, email: user.email },
+                customCategories: user.customCategories || [],
+                ...Object.fromEntries(BACKUP_LISTS.map(({ backupKey }, index) => [backupKey, records[index]])),
+                savedFilters: financeSetting?.savedFilters || []
             }
-            clean.push({ name, criteria });
-        }
-        const setting = await FinanceSetting.findOneAndUpdate({ userId: req.user.id },
-            { $set: { savedFilters: clean } }, { returnDocument: 'after', upsert: true, runValidators: true, setDefaultsOnInsert: true }).lean();
-        return res.json({ success: true, message: 'Đã lưu bộ lọc.', data: publicSettings(setting) });
-    } catch (error) {
-        if (error?.code === 11000) return res.status(409).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });
-        return fail(res, 'saved_filters_failed', 'Không thể lưu bộ lọc.');
+        });
+    } catch {
+        console.error('[finance] export_failed');
+        return res.status(500).json({ success: false, message: 'Không thể sao lưu dữ liệu.' });
     }
 });
 
@@ -99,14 +56,12 @@ router.put('/saved-filters', protect, async (req, res) => {
 // Thay toàn bộ dữ liệu tài chính của tài khoản bằng nội dung file. Chạy trong một transaction:
 // file sai ở bất kỳ đâu, hoặc tạo ra số dư không hợp lệ, thì dữ liệu hiện tại được giữ nguyên.
 // =============================================
-const RESTORE_LIMITS = { transactions: 20000, budgets: 5000, wallets: 200, categories: 500, jars: 200,
-    installments: 500, expectedHighSpendDays: 5000, transactionRevisions: 20000, walletHistory: 1000, debts: 1000 };
 const INVALID_BACKUP = 'File sao lưu không hợp lệ hoặc không phải do CaltDHy xuất ra.';
 const idOf = value => {
     const id = value && typeof value === 'object' && value._id !== undefined ? value._id : value;
     return typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id) ? id.toLowerCase() : null;
 };
-router.post('/restore-backup', protect, financialRequest(async (req, res) => {
+router.post('/restore-backup', financialRequest(async (req, res) => {
     const invalid = () => res.status(400).json({ success: false, message: INVALID_BACKUP });
     try {
         const backup = req.body?.backup;
@@ -115,11 +70,11 @@ router.post('/restore-backup', protect, financialRequest(async (req, res) => {
         }
         if (!backup || typeof backup !== 'object' || Array.isArray(backup) || backup.version !== 1) return invalid();
         const lists = {};
-        for (const [key, limit] of Object.entries(RESTORE_LIMITS)) {
-            const list = backup[key] === undefined ? [] : backup[key];
+        for (const { backupKey, limit } of BACKUP_LISTS) {
+            const list = backup[backupKey] === undefined ? [] : backup[backupKey];
             if (!Array.isArray(list) || list.length > limit ||
                 list.some(item => !item || typeof item !== 'object' || Array.isArray(item))) return invalid();
-            lists[key] = list;
+            lists[backupKey] = list;
         }
         const userId = new mongoose.Types.ObjectId(req.user.id);
         const session = mongoose.transactionAsyncLocalStorage?.getStore()?.session;
@@ -198,15 +153,13 @@ router.post('/restore-backup', protect, financialRequest(async (req, res) => {
         }).filter(Boolean);
         // budgetSettings (ngân sách nâng cao, đã gỡ) có thể còn trong file sao lưu cũ: bỏ qua.
 
-        for (const Model of [Transaction, TransactionRevision, WalletActivity, Budget,
-            ExpectedHighSpendDay, Wallet, Jar, Installment, Category, Debt]) {
-            await Model.deleteMany({ userId }, options);
-        }
-        const inserts = [[Wallet, wallets], [Jar, jars], [Installment, installments], [Transaction, transactions],
-            [TransactionRevision, revisions], [WalletActivity, activities], [Budget, plain('budgets')],
-            [ExpectedHighSpendDay, plain('expectedHighSpendDays')], [Debt, plain('debts')]];
-        for (const [Model, documents] of inserts) {
-            if (documents.length) await Model.insertMany(documents, { ...options, ordered: true });
+        // Mục trỏ tới bản ghi khác đã được nối lại ID ở trên; mục còn lại chỉ cần ID và chủ sở hữu mới.
+        const relinked = { wallets, jars, installments, transactions, transactionRevisions: revisions, walletHistory: activities };
+        for (const { model } of BACKUP_LISTS) await model.deleteMany({ userId }, options);
+        for (const { model, backupKey } of BACKUP_LISTS) {
+            if (model === Category) continue; // dựng lại theo tên ngay bên dưới, để không trùng danh mục
+            const documents = relinked[backupKey] || plain(backupKey);
+            if (documents.length) await model.insertMany(documents, { ...options, ordered: true });
         }
         for (const name of categoryNames) await Category.ensureCategorySafe(req.user.id, name);
         await User.updateOne({ _id: userId }, { $set: { customCategories } }, options);
@@ -217,12 +170,42 @@ router.post('/restore-backup', protect, financialRequest(async (req, res) => {
             wallets: wallets.length, transactions: transactions.length, jars: jars.length,
             installments: installments.length, budgets: lists.budgets.length, debts: lists.debts.length } });
     } catch (error) {
-        if (transient(error)) throw error;
+        if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
         // Schema validation, cast and duplicate-key failures all mean the file is not a usable backup.
         if (['ValidationError', 'CastError', 'MongoBulkWriteError', 'StrictModeError'].includes(error?.name) || error?.code === 11000) {
             return invalid();
         }
-        return fail(res, 'restore_backup_failed', 'Không thể khôi phục dữ liệu. Dữ liệu hiện tại được giữ nguyên.');
+        console.error('[finance] restore_backup_failed');
+        return res.status(500).json({ success: false, message: 'Không thể khôi phục dữ liệu. Dữ liệu hiện tại được giữ nguyên.' });
+    }
+}));
+
+// =============================================
+// POST /api/spending/reset-data – Xóa toàn bộ giao dịch & ngân sách và đặt lại số dư Hũ, Trả góp
+// =============================================
+router.post('/reset-data', financialRequest(async (req, res) => {
+    try {
+        const userId = req.user.id;
+
+        // Khoản định kỳ cũ chưa lưu ngày gốc chỉ suy ra được từ lịch sử, nên lưu lại trước khi lịch sử bị xóa.
+        for (const item of await Installment.find({ userId, dueDay: null }).lean()) {
+            await Installment.updateOne({ _id: item._id, userId }, { $set: { dueDay: baseDueDay(item) } });
+        }
+
+        // Xóa sổ giao dịch và đưa số dư hũ, tiến độ khoản định kỳ về 0 cùng lúc, để sổ cái luôn khớp.
+        for (const { model, reset, zero } of FINANCIAL_DATA) {
+            if (reset === 'delete') await model.deleteMany({ userId });
+            else if (reset === 'zero') await model.updateMany({ userId }, { $set: zero });
+        }
+
+        res.json({
+            success: true,
+            message: 'Đã xóa toàn bộ giao dịch, ngân sách, và đặt lại số dư hũ tiết kiệm, tiến độ khoản định kỳ về 0.'
+        });
+    } catch (error) {
+        if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
+        console.error('[finance] route_failed');
+        res.status(500).json({ success: false, message: 'Lỗi server khi đặt lại dữ liệu chi tiêu.' });
     }
 }));
 
