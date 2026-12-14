@@ -42,5 +42,6 @@
   color: var(--color-text); box-shadow: var(--shadow-dialog); font: 600 14px var(--font-sans, system-ui, sans-serif); line-height: 1.4;
 }
 @media (max-width: 900px) {
-  .offline-sync-notice { left: 12px; right: 12px; bottom: auto; top: calc(8px + env(safe-area-inset-top)); max-width: none; }
+  /* Dưới thanh đầu trang: mất mạng vẫn xem được dữ liệu đã tải, nên ☰ và ảnh đại diện phải bấm được. */
+  .offline-sync-notice { left: 12px; right: 12px; bottom: auto; top: calc(var(--shell-sticky-top) + 8px + env(safe-area-inset-top)); max-width: none; }
 }

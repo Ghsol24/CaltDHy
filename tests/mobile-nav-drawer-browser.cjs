@@ -156,6 +156,18 @@ check('Back on Android closes one layer at a time instead of leaving the page', 
   await context.close();
 });
 
+check('the offline notice leaves the sidebar and the account button reachable', async ({ browser, server }) => {
+  const { context, page, drawer, menu } = await newPhone(browser, server);
+  await page.goto(`${server.url}/spending/home`);
+  await expect(page.locator('.user-chip')).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.locator('.offline-sync-notice')).toBeVisible();
+  await page.locator('.user-chip').click({ trial: true });
+  await menu.click();
+  await expect(drawer).toBeVisible();
+  await context.close();
+});
+
 check('targets are large enough, the bar stays put while scrolling and short phones reach every row', async ({ browser, server }) => {
   for (const [width, height, lang, theme] of [[320, 568, 'vi', 'dark'], [390, 844, 'en', 'cream'], [768, 1024, 'zh-CN', 'green'], [900, 700, 'vi', 'light']]) {
     const { context, page, drawer, menu } = await newPhone(browser, server, { width, height, lang, theme });
