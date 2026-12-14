@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useJarStore } from '../../stores/useJarStore';
 import { useTranslation } from '../../i18n/useTranslation';
+import { useCloseWatcher } from '../../hooks/useCloseWatcher';
 import { Dialog } from '../ui/Dialog';
 import { Icon } from '../ui/AppIcons';
 import { NavIcon } from '../ui/NavIcons';
@@ -23,6 +24,7 @@ export function MobileNavDrawer({ isOpen, onClose }) {
   const openSettingsModal = useSpendingStore((state) => state.openSettingsModal);
   const jarsCount = useJarStore((state) => (state.jars || []).length);
   const panelRef = useRef(null);
+  useCloseWatcher(isOpen);
 
   // Máy thấp: danh sách dài hơn màn hình, mục đang xem phải hiện sẵn.
   useEffect(() => {

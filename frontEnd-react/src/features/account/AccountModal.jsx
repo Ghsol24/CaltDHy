@@ -18,6 +18,7 @@ import { spendingService } from '../../services/spendingService';
 import { evaluatePasswordStrength, MIN_PASSWORD_LENGTH } from '../../utils/passwordStrength';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useIsMobile } from '../../hooks/useMediaQuery';
+import { useCloseWatcher } from '../../hooks/useCloseWatcher';
 import { Dialog } from '../../components/ui/Dialog';
 import { Icon, CloseOutlineIcon } from '../../components/ui/AppIcons';
 import { SettingsNavIcon } from './settings/SettingsNavIcon';
@@ -221,8 +222,9 @@ export function AccountModal() {
     navigate('/login');
   };
 
-  // Escape closes the nested dialog or sheet first (it sits on top of the
+  // Escape (and Back on Android) closes the nested dialog or sheet first (it sits on top of the
   // focus-trap stack), then steps back: on phones subpage → Settings home → closed.
+  useCloseWatcher(true);
 
   // Password strength
   const pwdStrength = useMemo(() => evaluatePasswordStrength(newPassword), [newPassword]);

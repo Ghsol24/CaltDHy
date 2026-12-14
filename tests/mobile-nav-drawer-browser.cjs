@@ -114,6 +114,48 @@ check('Settings opens from the sidebar and gives focus back to ☰', async ({ br
   await context.close();
 });
 
+check('Back on Android closes one layer at a time instead of leaving the page', async ({ browser, server }) => {
+  const { context, page, drawer, menu } = await newPhone(browser, server);
+  // Android's Back reaches the page as a CloseWatcher request; keep the watchers to send that request here.
+  await page.addInitScript(() => {
+    window.__watchers = [];
+    const Native = window.CloseWatcher;
+    window.CloseWatcher = class extends Native { constructor(...args) { super(...args); window.__watchers.push(this); } };
+  });
+  const back = () => page.evaluate(() => window.__watchers.at(-1).requestClose());
+  await page.goto(`${server.url}/spending/plan/wallets`);
+  await menu.click();
+  await expect(drawer).toBeVisible();
+  await back();
+  await expect(drawer).toHaveCount(0);
+  await page.waitForURL('**/spending/plan/wallets');
+
+  await page.locator('.user-chip').click();
+  const settings = page.locator('.settings-center-dialog');
+  // A choice sheet goes first, Settings stays.
+  await settings.locator('.settings-nav-item').filter({ hasText: 'Giao diện' }).click();
+  await expect(page.locator('.settings-choice-sheet')).toBeVisible();
+  await back();
+  await expect(page.locator('.settings-choice-sheet')).toHaveCount(0);
+  await expect(settings).toHaveAccessibleName('Cài đặt');
+  // Subpage → Settings home → ask about the unsaved name → closed.
+  await settings.locator('.settings-user-summary').click();
+  await settings.locator('#acc-display-name').fill('Tên chưa lưu');
+  await back();
+  await expect(settings).toHaveAccessibleName('Cài đặt');
+  await back();
+  const ask = page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?' });
+  await expect(ask).toBeVisible();
+  await back();
+  await expect(ask).toHaveCount(0);
+  await expect(settings).toBeVisible();
+  await back();
+  await ask.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
+  await expect(settings).toHaveCount(0);
+  assert.match(page.url(), /\/spending\/plan\/wallets$/);
+  await context.close();
+});
+
 check('targets are large enough, the bar stays put while scrolling and short phones reach every row', async ({ browser, server }) => {
   for (const [width, height, lang, theme] of [[320, 568, 'vi', 'dark'], [390, 844, 'en', 'cream'], [768, 1024, 'zh-CN', 'green'], [900, 700, 'vi', 'light']]) {
     const { context, page, drawer, menu } = await newPhone(browser, server, { width, height, lang, theme });
