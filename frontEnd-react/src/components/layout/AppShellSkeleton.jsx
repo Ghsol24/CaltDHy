@@ -5,14 +5,8 @@ import { useTranslation } from '../../i18n/useTranslation';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { readSidebarWidth } from './sidebarWidth';
 import { groupIdForView, normalizePinnedGroups } from './sidebarGroups';
+import { NAV_GROUPS } from './navItems';
 import { BrandMark } from '../ui/BrandMark';
-
-const GROUP_DEFS = [
-  { id: 'group_home', standalone: true, items: 1 },
-  { id: 'group_plan', labelKey: 'nav.plan', items: 4 },
-  { id: 'group_analytics', labelKey: 'nav.analytics', items: 5 },
-  { id: 'group_jars', standalone: true, items: 1 },
-];
 
 // Cùng khung với AppShell (đợt 15b): logo trong sidebar, tấm nội dung bo góc, viên kính góc
 // trên-phải trên máy tính; điện thoại vẫn là topbar có logo. Tải xong không nhảy bố cục.
@@ -21,7 +15,6 @@ export function AppShellSkeleton() {
   const { pathname } = useLocation();
   const pinnedGroups = normalizePinnedGroups(useAuthStore.getState().user?.preferences?.sidebarPinnedGroups);
   const activeGroupId = groupIdForView(pathname.split('/')[2]);
-  const groupDefs = GROUP_DEFS;
   const brand = (
     <>
       <BrandMark />
@@ -43,7 +36,7 @@ export function AppShellSkeleton() {
             <div className="sidebar-brand__link">{brand}</div>
           </div>
           <div className="sidebar-scrollable-content sidebar-scrollable-content--box">
-            {groupDefs.map((group) => {
+            {NAV_GROUPS.map((group) => {
               const isOpen = group.standalone || pinnedGroups.includes(group.id) || activeGroupId === group.id;
               return (
                 <div
@@ -56,8 +49,8 @@ export function AppShellSkeleton() {
                   )}
                   {isOpen && (
                     <div className="sidebar-group-items">
-                      {Array.from({ length: group.items }, (_, idx) => (
-                        <div key={idx} className="sidebar-nav-item sidebar-nav-item--box">
+                      {group.items.map((item) => (
+                        <div key={item.id} className="sidebar-nav-item sidebar-nav-item--box">
                           <div className="skeleton-item skeleton-avatar skeleton-avatar--xs skeleton-item--shell-icon" />
                           <div className="skeleton-item skeleton-text skeleton-item--shell-label" />
                         </div>
