@@ -50,10 +50,19 @@ async function settleScroll() {
   }));
 }
 
+// Phones name the page on the top bar; the H1 stays for screen readers (and takes the focus), so the
+// visible title to measure is the bar's, and the page's own first row must still start below the bar.
 async function readableRouteHeading(selector, label, headerSelector = selector) {
-  const heading = page.locator(selector);
-  await expect(heading).toBeVisible();
-  await expect(heading).toBeFocused();
+  const h1 = page.locator(selector);
+  await expect(h1).toBeVisible();
+  await expect(h1).toBeFocused();
+  const barTitle = page.locator('.tb-page-title');
+  const onBar = await barTitle.isVisible();
+  if (onBar) {
+    const name = (await barTitle.innerText()).trim();
+    assert.ok((await h1.innerText()).includes(name), `${label}: the top bar and the page heading carry the same name`);
+  }
+  const heading = onBar ? barTitle : h1;
   await settleScroll();
   const layout = await heading.evaluate((element, header) => {
     const rect = element.getBoundingClientRect();

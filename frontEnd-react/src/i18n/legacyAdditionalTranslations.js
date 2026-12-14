@@ -129,7 +129,7 @@ export const legacyAdditionalEntries = [
   ['Học tập', 'Education', '学习'], ['Du lịch', 'Travel', '旅行'],
   ['năm', 'year', '年'], ['quý', 'quarter', '季度'], ['tháng', 'month', '月'],
   ['Chọn danh mục', 'Choose category', '选择分类'], ['Chọn ví', 'Choose wallet', '选择钱包'],
-  ['Sắp đến hạn gần nhất', 'Due soonest', '最早到期'], ['Tháng này', 'This month', '本月'],
+  ['Sắp đến hạn gần nhất', 'Due soonest', '最早到期'], ['Tháng này', 'This month', '本月'], ['Về tháng này', 'This month', '回到本月'],
   ['Xóa khoản', 'Delete item', '删除项目'],
   ['Thêm khoản đầu tiên', 'Add first item', '添加第一个项目'], ['Chưa định ngày', 'No date set', '未设置日期'],
   ['Đánh dấu đã trả kỳ tới', 'Mark next period paid', '标记下期已支付'],

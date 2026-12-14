@@ -330,8 +330,7 @@ export function RecurringTab() {
             aria-label="Thêm khoản định kỳ mới"
           >
             <Icon name="plus" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-            <span className="plan-wide-copy">Thêm khoản định kỳ</span>
-            <span className="plan-mobile-copy">Thêm</span>
+            <span>Thêm khoản định kỳ</span>
           </button>
         )}
       />

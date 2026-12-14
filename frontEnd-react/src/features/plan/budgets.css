@@ -1033,6 +1033,27 @@ button.bdash-row:focus-visible .bdash-row__chevron {
   }
 }
 
+/* Tên trang đã ở thanh đầu trang (≤ 900px). Máy tính bảng: bộ chọn tháng và nút "Sửa hạn mức" chung một
+   hàng. Điện thoại: luôn hai hàng, vì có thêm "Về tháng này" là không còn đủ chỗ; để tự xuống hàng thì
+   đổi tháng sẽ đẩy cả trang lên xuống. Hàng nút cao cố định vì nhãn "Đã đóng kỳ" thấp hơn nút. */
+@media (max-width: 900px) {
+  .budgets-page-header.page-header--title-on-bar { gap: 10px; }
+
+  .budgets-page-header.page-header--title-on-bar .page-header__period {
+    order: 0;
+    flex: 1 1 auto;
+  }
+
+  .budgets-page-header.page-header--title-on-bar .page-header__actions { min-height: 44px; }
+
+  /* Nhãn trạng thái, không phải nút: giữ đúng cỡ chữ, không kéo dài hết hàng. */
+  .budgets-page-header.page-header--title-on-bar .bdash-closed { flex: none; margin-left: auto; }
+}
+
+@media (max-width: 599px) {
+  .budgets-page-header.page-header--title-on-bar .page-header__period { flex: 1 1 100%; }
+}
+
 @container budgets (max-width: 560px) {
   .bdash-hero {
     padding: 16px;

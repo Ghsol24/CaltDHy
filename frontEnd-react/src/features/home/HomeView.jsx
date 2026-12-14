@@ -77,6 +77,7 @@ export function HomeView() {
       <PageHeader
         icon="home"
         title={monthTitle}
+        keepTitleOnPhone
         titleClassName="home-dashboard-greeting"
         meta={status && (
           <span className={`home-status-chip is-${status.tone}`}>
