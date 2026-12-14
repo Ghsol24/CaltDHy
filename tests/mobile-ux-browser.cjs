@@ -332,6 +332,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await expect(page.locator('html')).toHaveClass(/cream-theme/);
     await openSettings();
     await dialog.locator('.settings-nav-item').filter({ hasText: 'Đăng nhập & bảo mật' }).click();
+    await dialog.getByRole('button', { name: /^Mật khẩu/ }).click();
     await dialog.locator('#acc-new-password').fill('Draft-password-123');
     // The account button returns to the Settings home and keeps the draft; opening another section asks first.
     await page.locator('.user-chip').evaluate(button => button.click());
@@ -344,6 +345,35 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await expect(dialog.locator('#acc-new-password')).toHaveValue('Draft-password-123');
     await dialog.locator('.account-modal-close-btn').click();
     await page.getByRole('button', { name: 'Bỏ thay đổi', exact: true }).click();
+  });
+
+  await check('settings subpages use one-tap rows, real switches and step back one level at a time', async () => {
+    await openSettings();
+    const open = async (name) => { await dialog.locator('.settings-nav-item').filter({ hasText: name }).click(); await expect(dialog).toHaveAccessibleName(name); };
+    await open('Thông báo');
+    const switches = dialog.getByRole('switch');
+    await expect(switches).toHaveCount(3);
+    // This account's email is not verified: reminders by email cannot be turned on, and the page says why.
+    await expect(dialog.getByRole('switch', { name: 'Khoản định kỳ sắp đến hạn' })).toBeDisabled();
+    await expect(dialog.locator('.settings-info-note')).toContainText('Cần xác minh email');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveAccessibleName('Cài đặt');
+    await expect(dialog.locator('.settings-nav-item').filter({ hasText: 'Thông báo' })).toBeFocused();
+    await open('Dữ liệu & sao lưu');
+    for (const row of await dialog.locator('button.settings-row').all()) {
+      const box = await row.boundingBox();
+      assert.ok(box.height >= 44 && box.width >= 300, 'the whole row is the button');
+    }
+    await dialog.getByRole('button', { name: /^Đặt lại dữ liệu chi tiêu/ }).click();
+    const reset = page.getByRole('alertdialog', { name: 'Xác nhận đặt lại dữ liệu' });
+    await expect(reset).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(reset).toHaveCount(0);
+    await expect(dialog).toHaveAccessibleName('Dữ liệu & sao lưu');
+    await dialog.locator('.settings-mobile-back').click();
+    await open('Giới thiệu');
+    await expect(dialog.locator('.settings-about-brand')).toContainText('Phiên bản');
+    await closeSettings();
   });
 
   await check('plan shows a compact alert strip and opens all alerts in a sheet without moving the page', async () => {

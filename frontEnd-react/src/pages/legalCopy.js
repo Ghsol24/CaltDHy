@@ -17,7 +17,7 @@ const vi = {
       { h: '2. Đăng nhập bằng Google hoặc Facebook', p: [
         'Khi bạn chọn đăng nhập bằng Google, chúng tôi chỉ nhận tên, địa chỉ email, trạng thái xác minh email và mã định danh tài khoản Google (phạm vi openid, email, profile).',
         'Khi bạn chọn đăng nhập bằng Facebook, chúng tôi chỉ nhận tên, địa chỉ email và mã định danh tài khoản Facebook (quyền public_profile và email).',
-        'Chúng tôi không đọc bạn bè, bài viết, ảnh, danh bạ hay bất kỳ dữ liệu nào khác trên Google hoặc Facebook, và không đăng gì thay bạn. Mã định danh chỉ dùng để nhận ra bạn ở lần đăng nhập sau. Bạn có thể gỡ liên kết trong Cài đặt → Dữ liệu & quyền riêng tư bất cứ lúc nào, miễn là còn một cách đăng nhập khác.',
+        'Chúng tôi không đọc bạn bè, bài viết, ảnh, danh bạ hay bất kỳ dữ liệu nào khác trên Google hoặc Facebook, và không đăng gì thay bạn. Mã định danh chỉ dùng để nhận ra bạn ở lần đăng nhập sau. Bạn có thể gỡ liên kết trong Cài đặt → Đăng nhập & bảo mật bất cứ lúc nào, miễn là còn một cách đăng nhập khác.',
       ] },
       { h: '3. Chúng tôi dùng dữ liệu để làm gì', list: [
         'Cung cấp ứng dụng: đăng nhập, lưu và hiển thị dữ liệu tài chính của bạn, thống kê và xuất dữ liệu.',
@@ -31,7 +31,7 @@ const vi = {
         'CaltDHy dùng cookie phiên đăng nhập (httpOnly) để giữ bạn đăng nhập và bảo vệ chống giả mạo yêu cầu, cùng bộ nhớ trình duyệt để nhớ ngôn ngữ và giao diện. Chúng tôi không dùng cookie quảng cáo hay công cụ theo dõi của bên thứ ba.',
       ] },
       { h: '6. Quyền của bạn và thời gian lưu trữ', list: [
-        'Xem và sửa dữ liệu ngay trong ứng dụng; xuất dữ liệu giao dịch trong Cài đặt → Dữ liệu & quyền riêng tư.',
+        'Xem và sửa dữ liệu ngay trong ứng dụng; xuất dữ liệu giao dịch trong Cài đặt → Dữ liệu & sao lưu.',
         'Gỡ liên kết Google hoặc Facebook, tắt nhắc nhở và đăng xuất khỏi các thiết bị bất cứ lúc nào.',
         'Yêu cầu xóa tài khoản và toàn bộ dữ liệu liên quan qua mục Liên hệ bên dưới. Chúng tôi giữ dữ liệu chừng nào tài khoản còn tồn tại và xóa sau khi xử lý yêu cầu của bạn.',
       ] },
@@ -75,7 +75,7 @@ const en = {
       { h: '2. Signing in with Google or Facebook', p: [
         'If you sign in with Google, we receive only your name, email address, whether the email is verified and your Google account ID (the openid, email and profile scopes).',
         'If you sign in with Facebook, we receive only your name, email address and Facebook account ID (the public_profile and email permissions).',
-        'We do not read your friends, posts, photos, contacts or any other Google or Facebook data, and we never post on your behalf. The ID is used only to recognise you next time. You can unlink either provider at any time in Settings → Data & privacy, as long as another sign-in method remains.',
+        'We do not read your friends, posts, photos, contacts or any other Google or Facebook data, and we never post on your behalf. The ID is used only to recognise you next time. You can unlink either provider at any time in Settings → Sign-in & security, as long as another sign-in method remains.',
       ] },
       { h: '3. What we use it for', list: [
         'Running the app: signing you in, storing and showing your finances, statistics and exports.',
@@ -89,7 +89,7 @@ const en = {
         'CaltDHy uses an httpOnly session cookie to keep you signed in and guard against request forgery, plus browser storage to remember your language and theme. We use no advertising cookies or third-party trackers.',
       ] },
       { h: '6. Your rights and retention', list: [
-        'View and edit your data in the app, and export your transactions in Settings → Data & privacy.',
+        'View and edit your data in the app, and export your transactions in Settings → Data & backup.',
         'Unlink Google or Facebook, turn reminders off and sign out of devices at any time.',
         'Ask us to delete your account and all related data using the Contact section below. We keep data while your account exists and delete it after handling your request.',
       ] },
@@ -134,7 +134,7 @@ const zhCN = {
       { h: '2. 使用 Google 或 Facebook 登录', p: [
         '使用 Google 登录时，我们只接收你的姓名、邮箱地址、邮箱是否已验证以及 Google 账户 ID（openid、email 和 profile 范围）。',
         '使用 Facebook 登录时，我们只接收你的姓名、邮箱地址以及 Facebook 账户 ID（public_profile 和 email 权限）。',
-        '我们不会读取你的好友、帖子、照片、通讯录或任何其他 Google / Facebook 数据，也绝不会代你发布内容。账户 ID 仅用于下次识别你的身份。只要还保留另一种登录方式，你可以随时在“设置 → 数据与隐私”中解除关联。',
+        '我们不会读取你的好友、帖子、照片、通讯录或任何其他 Google / Facebook 数据，也绝不会代你发布内容。账户 ID 仅用于下次识别你的身份。只要还保留另一种登录方式，你可以随时在“设置 → 登录与安全”中解除关联。',
       ] },
       { h: '3. 我们如何使用这些数据', list: [
         '提供应用功能：登录、保存并展示你的财务数据、统计与导出。',
@@ -148,7 +148,7 @@ const zhCN = {
         'CaltDHy 使用 httpOnly 会话 Cookie 保持你的登录状态并防范跨站请求伪造，同时使用浏览器存储记住你的语言与主题。我们不使用广告 Cookie 或第三方追踪器。',
       ] },
       { h: '6. 你的权利与数据保留', list: [
-        '在应用中查看和编辑你的数据，并在“设置 → 数据与隐私”中导出交易记录。',
+        '在应用中查看和编辑你的数据，并在“设置 → 数据与备份”中导出交易记录。',
         '随时解除 Google 或 Facebook 关联、关闭提醒并退出各设备上的登录。',
         '可通过下方联系方式要求删除你的账户及全部相关数据。账户存续期间我们会保留数据，处理你的请求后即予以删除。',
       ] },

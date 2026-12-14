@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Button } from '../../../components/ui/Button';
 import { TwoFactorPanel, SessionsPanel, CreatePasswordPanel } from './SecurityExtras';
+import { LinkedAccountsPanel } from './LinkedAccountsPanel';
+import { SettingsGroup, SettingsRow, SettingsRowPanel } from './SettingsRow';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { useTranslation } from '../../../i18n/useTranslation';
 
@@ -8,24 +10,24 @@ export function SettingsSecurityTab({ activeTab, confirmPassword, currentPasswor
   const { t } = useTranslation();
   // Only an explicit false hides the form: accounts created with Google/Facebook have no current password to type.
   const hasPassword = useAuthStore((state) => state.user?.hasPassword !== false);
-  return (activeTab === 'security' && (
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
+  // Leaving the page folds the form again; a half-typed password keeps it open so a draft is never hidden.
+  useEffect(() => { if (activeTab !== 'security') setIsPasswordOpen(false); }, [activeTab]);
+  const showPasswordForm = isPasswordOpen || Boolean(currentPassword || newPassword || confirmPassword);
+  if (activeTab !== 'security') return null;
+  return (
     <div className="account-tab-pane">
       <div className="account-tab-intro">
-        <h3 className="account-tab-intro-title">Bảo mật tài khoản</h3>
+        <h3 className="account-tab-intro-title">{t('settings.signInSecurity')}</h3>
       </div>
-  
-      {!hasPassword && <CreatePasswordPanel />}
-      {/* Change Password Form */}
-      {hasPassword && <form onSubmit={handleChangePassword} className="account-card-panel account-card-panel--layout">
-        <div className="account-card-panel__div--layout">
-          <span className="account-panel-label account-panel-label--text">
-            Đổi mật khẩu
-          </span>
-          <span className="account-card-panel__span--text">
-            Mật khẩu cần ít nhất 12 ký tự để bảo vệ tài khoản an toàn
-          </span>
-        </div>
-  
+
+      <SettingsGroup title={t('settings.signInMethods')}>
+        {!hasPassword && <CreatePasswordPanel />}
+        {hasPassword && <SettingsRow icon="security" title={t('settings.password')} value={t('settings.change')}
+          onClick={() => setIsPasswordOpen(!showPasswordForm)} expanded={showPasswordForm} />}
+        {hasPassword && showPasswordForm && <SettingsRowPanel as="form" onSubmit={handleChangePassword}>
+        <p className="security-text">Mật khẩu cần ít nhất 12 ký tự để bảo vệ tài khoản an toàn</p>
+
         <div className="account-form-group">
           <label htmlFor="acc-current-password" className="account-label">Mật khẩu hiện tại</label>
           <div className="account-input-box">
@@ -48,7 +50,7 @@ export function SettingsSecurityTab({ activeTab, confirmPassword, currentPasswor
             </button>
           </div>
         </div>
-  
+
         <div className="account-form-group">
           <label htmlFor="acc-new-password" className="account-label">Mật khẩu mới</label>
           <div className="account-input-box">
@@ -70,7 +72,7 @@ export function SettingsSecurityTab({ activeTab, confirmPassword, currentPasswor
               {showNewPwd ? 'Ẩn' : 'Hiện'}
             </button>
           </div>
-  
+
           {/* Password Strength Meter */}
           {newPassword && (
             <div className="account-strength-bar">
@@ -85,7 +87,7 @@ export function SettingsSecurityTab({ activeTab, confirmPassword, currentPasswor
             </div>
           )}
         </div>
-  
+
         <div className="account-form-group">
           <label htmlFor="acc-confirm-password" className="account-label">Xác nhận mật khẩu mới</label>
           <div className="account-input-box">
@@ -108,14 +110,14 @@ export function SettingsSecurityTab({ activeTab, confirmPassword, currentPasswor
             </button>
           </div>
         </div>
-  
+
         {pwdMsg.text && (
           <div className={`account-feedback-msg ${pwdMsg.type}`} role={pwdMsg.type === 'error' ? 'alert' : 'status'}>
             {pwdMsg.text}
           </div>
         )}
-  
-        <div className="account-card-panel__div--layout2">
+
+        <div className="security-actions">
           <Button
             type="submit"
             variant="primary"
@@ -126,10 +128,15 @@ export function SettingsSecurityTab({ activeTab, confirmPassword, currentPasswor
             {isPwdSaving ? 'Đang đổi...' : 'Cập nhật mật khẩu'}
           </Button>
         </div>
-      </form>}
+        </SettingsRowPanel>}
+        <LinkedAccountsPanel />
+      </SettingsGroup>
 
-      <TwoFactorPanel />
+      <SettingsGroup title={t('settings.extraProtection')}>
+        <TwoFactorPanel />
+      </SettingsGroup>
+
       <SessionsPanel />
     </div>
-  )) || null;
+  );
 }

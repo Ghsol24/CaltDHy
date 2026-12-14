@@ -583,7 +583,7 @@ function blendCssColor(color, background) {
     await settingsDialog.getByRole('button', { name: 'Dữ liệu & sao lưu' }).click();
     await expect(settingsDialog.locator('.account-header-desc')).toHaveText('Tài khoản');
     const downloadPromise = page.waitForEvent('download');
-    await settingsDialog.getByRole('button', { name: 'Xuất JSON' }).click();
+    await settingsDialog.getByRole('button', { name: /^Tải bản sao lưu/ }).click();
     const backupDownload = await downloadPromise;
     assert.match(backupDownload.suggestedFilename(), /^caltdhy_backup_\d{4}-\d{2}-\d{2}\.json$/);
     const backup = JSON.parse(fs.readFileSync(await backupDownload.path(), 'utf8'));
@@ -633,6 +633,11 @@ function blendCssColor(color, background) {
     await page.locator('.user-chip').click();
     const dialog = page.getByRole('dialog', { name: 'Cài đặt' });
     await dialog.getByRole('button', { name: 'Đăng nhập & bảo mật', exact: true }).click();
+    // The password form is folded into one row until it is asked for.
+    const passwordRow = dialog.getByRole('button', { name: /^Mật khẩu/ });
+    await expect(dialog.locator('#acc-new-password')).toHaveCount(0);
+    await passwordRow.click();
+    await expect(passwordRow).toHaveAttribute('aria-expanded', 'true');
     const newPassword = dialog.locator('#acc-new-password');
     await page.evaluate(() => {
       window.__keydownAdds = 0;
@@ -658,6 +663,7 @@ function blendCssColor(color, background) {
     await page.locator('.user-chip').evaluate((element) => element.click());
     await expect(dialog.getByRole('button', { name: 'Ngôn ngữ & tiền' })).toHaveAttribute('aria-current', 'page');
     await dialog.getByRole('button', { name: 'Đăng nhập & bảo mật', exact: true }).click();
+    await passwordRow.click();
     await dialog.locator('#acc-new-password').fill('Aa1!aaaaaaaa');
     await dialog.locator('#acc-new-password').press('Escape');
     await expect(page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?' })).toBeVisible();

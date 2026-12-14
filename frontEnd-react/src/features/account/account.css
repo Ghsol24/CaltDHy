@@ -414,35 +414,7 @@
 .account-strength-text.fair { color: #F59E0B; }
 .account-strength-text.strong { color: var(--primary, #078A59); }
 
-/* ── Info Cards & Sessions ── */
-.account-card-panel {
-  background: var(--surface-subtle, #F7FAF8);
-  border: 1px solid var(--border, #E2ECE6);
-  border-radius: var(--radius-md, 12px);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.account-card-panel-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.account-panel-label {
-  font-size: var(--font-sm);
-  font-weight: 600;
-  color: var(--text-secondary, #60766A);
-}
-
-.account-panel-val {
-  font-size: var(--font-sm);
-  font-weight: 700;
-  color: var(--text-primary, #173126);
-}
-
+/* ── Nhãn "Thiết bị này" ── */
 .account-session-badge {
   display: inline-flex;
   align-items: center;
@@ -461,50 +433,6 @@
   height: 6px;
   border-radius: 50%;
   background: var(--color-success);
-}
-
-/* ── Danger Zone ── */
-.account-danger-card {
-  background: rgba(239, 68, 68, 0.04);
-  border: 1.5px dashed rgba(239, 68, 68, 0.3);
-  border-radius: var(--radius-md, 12px);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.account-danger-title {
-  font-size: var(--font-base);
-  font-weight: 700;
-  color: var(--danger, #EF4444);
-  margin: 0;
-}
-
-.account-danger-desc {
-  font-size: var(--font-xs);
-  color: var(--text-muted, #7E9287);
-  margin: 0;
-  line-height: 1.45;
-}
-
-.btn-danger-reset {
-  align-self: flex-start;
-  padding: 8px 16px;
-  font-family: var(--font-sans);
-  font-size: var(--font-sm);
-  font-weight: 600;
-  color: #FFFFFF;
-  background: var(--danger, #EF4444);
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease, filter var(--dur-fast) ease;
-}
-
-.btn-danger-reset:hover {
-  filter: brightness(1.1);
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
 }
 
 /* ── Inline Feedback Notifications ── */
@@ -1124,6 +1052,117 @@
   color: var(--color-active-text);
 }
 
+/* ── Trang con: nhóm và hàng (SettingsRow.jsx) ── */
+.settings-group { display: flex; flex-direction: column; gap: 6px; }
+
+.settings-group__title {
+  margin: 0 4px;
+  color: var(--color-text-secondary, var(--text-secondary));
+  font-size: var(--font-sm);
+  font-weight: 650;
+}
+
+.settings-row {
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 0;
+  background: var(--color-surface, var(--surface));
+  color: var(--color-text, var(--text-primary));
+  font: inherit;
+  text-align: left;
+}
+
+button.settings-row,
+label.settings-row--switch { cursor: pointer; }
+
+button.settings-row { transition: background var(--dur-fast) ease; }
+
+@media (hover: hover) {
+  button.settings-row:hover:not(:disabled),
+  label.settings-row--switch:hover { background: var(--color-surface-muted, var(--surface-subtle)); }
+}
+
+button.settings-row:disabled { cursor: progress; opacity: 0.7; }
+
+button.settings-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--color-active-text);
+}
+
+.settings-preference-list > * + .settings-row,
+.settings-preference-list > * + .settings-row-panel { border-top: 1px solid var(--color-border, var(--border)); }
+
+.settings-row__icon {
+  flex: none;
+  display: inline-flex;
+  justify-content: center;
+  width: 22px;
+  color: var(--color-text-secondary, var(--text-secondary));
+}
+
+.settings-row__icon > svg { width: 20px; height: 20px; }
+
+.settings-row__copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-row__copy strong {
+  font-size: var(--font-base);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.settings-row__copy > span {
+  color: var(--color-text-secondary, var(--text-secondary));
+  font-size: var(--font-sm);
+  line-height: 1.4;
+}
+
+.settings-row__value {
+  flex: none;
+  max-width: 45%;
+  color: var(--color-text-secondary, var(--text-secondary));
+  font-size: var(--font-sm);
+  font-weight: 500;
+  text-align: right;
+}
+
+.settings-row__chevron {
+  flex: none;
+  color: var(--color-text-muted, var(--text-muted));
+  transition: transform var(--dur-fast) ease;
+}
+
+.settings-row__chevron.is-toggle { transform: rotate(90deg); }
+
+.settings-row[aria-expanded="true"] .settings-row__chevron.is-toggle { transform: rotate(-90deg); }
+
+.settings-row--danger,
+.settings-row--danger .settings-row__icon,
+.settings-row--danger .settings-row__chevron { color: var(--color-danger, var(--danger)); }
+
+.settings-row-panel {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  background: var(--color-surface, var(--surface));
+}
+
+.settings-row-panel .security-text { margin: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-row__chevron,
+  button.settings-row { transition: none; }
+}
+
 /* ── Giới thiệu ── */
 .settings-about-brand {
   display: flex;
@@ -1231,7 +1270,8 @@
   }
 
   .settings-center-content {
-    padding: 20px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+    padding: 18px 14px calc(28px + env(safe-area-inset-bottom, 0px));
+    background: var(--color-surface-muted, var(--surface-subtle));
   }
 
   .settings-user-summary {
@@ -1343,6 +1383,9 @@
     min-height: 44px;
   }
 
+  /* Nằm trong ô nhập cao 44px: thấp hơn một chút để không che viền ô. */
+  .settings-center-dialog .btn-pwd-text-toggle { min-height: 36px; }
+
   .settings-center-dialog .account-footer-actions {
     position: sticky;
     bottom: -1px;
@@ -1388,10 +1431,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .account-card-panel-row {
-    align-items: flex-start;
-    gap: 12px;
-  }
 }
 
 .account-danger-note { margin: 0; font-size: var(--font-xs); font-weight: 600; color: var(--color-danger); }
@@ -1471,13 +1510,6 @@
 }
 
 /* ── Cài đặt > Thông báo ── */
-.settings-notify-heading {
-  margin: 20px 0 8px;
-  font-size: var(--font-sm);
-  font-weight: 700;
-  color: var(--color-text, var(--text-primary));
-}
-
 .settings-notify-select {
   flex: 0 0 auto;
   min-height: 40px;
@@ -1700,63 +1732,6 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-}
-
-.account-card-panel.account-card-panel--layout {
-  gap: 14px;
-}
-
-.account-card-panel__div--layout {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.account-panel-label.account-panel-label--text {
-  font-size: var(--font-base);
-  color: var(--text-primary, #173126);
-}
-
-.account-card-panel__span--text {
-  font-size: var(--font-xs);
-  color: var(--text-muted, #7E9287);
-}
-
-.account-card-panel__div--layout2 {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 4px;
-}
-
-.account-panel-val.account-panel-val--box {
-  margin-top: 2px;
-}
-
-.account-card-panel__p--text {
-  margin: 0;
-  font-size: var(--font-xs);
-  color: var(--text-muted, #7E9287);
-  line-height: 1.4;
-}
-
-.account-card-panel-row__div--layout {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.account-panel-val.account-panel-val--text {
-  font-family: var(--font-mono);
-}
-
-.btn-pwd-text-toggle.btn-pwd-text-toggle--pos {
-  position: static;
-}
-
-.account-card-panel-row__div--text {
-  font-size: var(--font-xs);
-  color: var(--text-muted, #7E9287);
-  margin-top: 2px;
 }
 
 .account-reset-dialog__p--box {

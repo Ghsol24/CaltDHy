@@ -11,12 +11,13 @@ import { getUserErrorMessage } from '../../../utils/userErrors';
 import { Button } from '../../../components/ui/Button';
 import { Dialog } from '../../../components/ui/Dialog';
 import { getSecurityCopy } from './securityCopy';
+import { SettingsRow, SettingsRowPanel } from './SettingsRow';
 import '../../../components/ui/form-dialog.css';
 
 const MAX_FILE_BYTES = 12 * 1024 * 1024;
 const count = (value) => (Array.isArray(value) ? value.length : 0);
 
-/** Replace the account's financial data with a file exported by "Xuất JSON". */
+/** Replace the account's financial data with a file exported by "Tải bản sao lưu". */
 export function RestoreBackupPanel({ onRestored }) {
   const { lang } = useTranslation();
   const copy = getSecurityCopy(lang);
@@ -64,16 +65,10 @@ export function RestoreBackupPanel({ onRestored }) {
     finally { setBusy(false); }
   };
 
-  return <div className="account-card-panel">
-    <div className="account-card-panel-row">
-      <div>
-        <div className="account-panel-label">{copy.restoreTitle}</div>
-        <div className="account-card-panel-row__div--text">{copy.restoreDesc}</div>
-      </div>
-      <button type="button" className="btn-avatar-action btn-avatar-preset" onClick={() => fileRef.current?.click()}>{copy.restoreChoose}</button>
-      <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pick} />
-    </div>
-    {error && !picked && <div className="account-feedback-msg error" role="alert">{error}</div>}
+  return <>
+    <SettingsRow icon="upload" title={copy.restoreTitle} hint={copy.restoreHint} onClick={() => fileRef.current?.click()} />
+    <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={pick} />
+    {error && !picked && <SettingsRowPanel><div className="account-feedback-msg error" role="alert">{error}</div></SettingsRowPanel>}
 
     {picked && <Dialog isOpen onClose={() => setPicked(null)} busy={busy} closeOnBackdrop={false} portal={false}
       overlayClassName="form-dialog-overlay is-nested" className="form-dialog" labelledBy="restore-title" as="form"
@@ -96,5 +91,5 @@ export function RestoreBackupPanel({ onRestored }) {
           {busy ? copy.restoring : copy.restoreConfirm}</Button>
       </div>
     </Dialog>}
-  </div>;
+  </>;
 }

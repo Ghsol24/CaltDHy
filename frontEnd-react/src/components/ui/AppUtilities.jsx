@@ -11,12 +11,12 @@ export const AppUtilities = React.memo(function AppUtilities() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Coming back from linking Google/Facebook in Settings: reopen Data & privacy with the result.
+  // Coming back from linking Google/Facebook in Settings: reopen Sign-in & security with the result.
   useEffect(() => {
     if (!/[?&](linked|link_error)=/.test(location.search)) return;
     const recognised = captureLinkReturn(location.search);
     navigate({ pathname: location.pathname, search: '' }, { replace: true });
-    if (recognised) useSpendingStore.getState().openSettingsModal('data');
+    if (recognised) useSpendingStore.getState().openSettingsModal('security');
   }, [location.search, location.pathname, navigate]);
 
   return (

@@ -221,8 +221,8 @@ export function AccountModal() {
     navigate('/login');
   };
 
-  // Escape closes the nested reset dialog first (its own Dialog sits on top of
-  // the focus-trap stack), then the Settings Center.
+  // Escape closes the nested dialog or sheet first (it sits on top of the
+  // focus-trap stack), then steps back: on phones subpage → Settings home → closed.
 
   // Password strength
   const pwdStrength = useMemo(() => evaluatePasswordStrength(newPassword), [newPassword]);
@@ -397,6 +397,7 @@ export function AccountModal() {
       <Dialog
         isOpen
         onClose={() => { void requestCloseSettings(); }}
+        onEscape={isMobile && !showMobileMenu ? showSettingsHome : undefined}
         portal={false}
         overlayClassName="account-modal-overlay settings-center-overlay"
         className="account-modal-card settings-center-dialog"
@@ -475,11 +476,11 @@ export function AccountModal() {
             {/* ── TAB 1: HỒ SƠ ── */}
             {<SettingsProfileTab activeTab={activeTab} avatar={avatar} currentPassword={currentPassword} email={email} fileInputRef={fileInputRef} handleCancelProfile={handleCancelProfile} handleFileChange={handleFileChange} handleSaveProfile={handleSaveProfile} isProfileDirty={isProfileDirty} isProfileSaving={isProfileSaving} name={name} profileMsg={profileMsg} setAvatar={setAvatar} setCurrentPassword={setCurrentPassword} setEmail={setEmail} setName={setName} setShowPresetPicker={setShowPresetPicker} showPresetPicker={showPresetPicker} user={user} userInitials={userInitials} />}
 
-            {/* ── TAB 2: BẢO MẬT ── */}
+            {/* ── TAB 2: ĐĂNG NHẬP & BẢO MẬT ── */}
             {<SettingsSecurityTab activeTab={activeTab} confirmPassword={confirmPassword} currentPassword={currentPassword} handleChangePassword={handleChangePassword} isPwdSaving={isPwdSaving} newPassword={newPassword} pwdMsg={pwdMsg} pwdStrength={pwdStrength} setConfirmPassword={setConfirmPassword} setCurrentPassword={setCurrentPassword} setNewPassword={setNewPassword} setShowConfirmPwd={setShowConfirmPwd} setShowCurrentPwd={setShowCurrentPwd} setShowNewPwd={setShowNewPwd} showConfirmPwd={showConfirmPwd} showCurrentPwd={showCurrentPwd} showNewPwd={showNewPwd} />}
 
-            {/* ── TAB 3: DỮ LIỆU & RIÊNG TƯ ── */}
-            {<SettingsDataTab activeTab={activeTab} budgets={budgets} copyError={copyError} copySuccess={copySuccess} exportError={exportError} handleCopyUid={handleCopyUid} handleExportData={handleExportData} isExporting={isExporting} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} setResetError={setResetError} transactionCount={transactionCount} user={user} />}
+            {/* ── TAB 3: DỮ LIỆU & SAO LƯU ── */}
+            {<SettingsDataTab activeTab={activeTab} exportError={exportError} handleExportData={handleExportData} isExporting={isExporting} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} setResetError={setResetError} />}
 
             {<SettingsGeneralTab activeTab={activeTab} displayCurrency={displayCurrency} setDisplayCurrency={setDisplayCurrency} setLang={setLang} usdAvailable={usdAvailable} />}
 
