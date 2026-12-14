@@ -28,7 +28,7 @@ export function RecurringList({ currentMonthStr, displayItems, handleDelete, han
   
         const parsedDueDate = item.nextDueDate ? parseDate(item.nextDueDate) : null;
         const formattedEndDate = item.endDate ? formatDate(item.endDate, 'day-date') : '';
-        const dueDay = parsedDueDate ? parsedDueDate.getDate() : null;
+        const dueDay = item.dueDay || (parsedDueDate ? parsedDueDate.getDate() : null);
         const dayText = !parsedDueDate ? 'Chưa định ngày'
           : item.cycle === 'yearly' ? `Ngày ${dueDay}/${parsedDueDate.getMonth() + 1} hằng năm`
           : item.cycle === 'quarterly' ? `Ngày ${dueDay} hằng quý`

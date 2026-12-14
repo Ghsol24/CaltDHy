@@ -38,6 +38,8 @@ const normalizeInstallment = (i) => ({
   amount: Number(i.amount) || 0,
   cycle: i.cycle || 'monthly',
   nextDueDate: i.nextDueDate || null,
+  // Ngày gốc trong tháng: khoản ngày 31 vẫn là 31 khi kỳ này rơi vào 28/2. Thiếu khi server bản cũ.
+  dueDay: Number(i.dueDay) || null,
   endDate: i.endDate || null,
   active: i.active !== undefined ? i.active : (i.isActive !== undefined ? i.isActive : true),
   totalPaid: Number(i.totalPaid) || 0,

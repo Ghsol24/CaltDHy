@@ -56,6 +56,13 @@ Quy tắc field: `walletId` = nơi tiền **rời đi**, `toWalletId` = nơi ti�
 đến" hợp lệ (vd Hũ không nằm trong bảng `wallets`) thì để trống, đừng cố
 nhét cho đủ cặp.
 
+### Ngày đến hạn của khoản định kỳ
+
+Mỗi khoản nhớ **ngày gốc** (`dueDay`, 1–31). Kỳ sau luôn tính từ ngày gốc, **không** tính từ ngày của kỳ
+trước: tháng ngắn lấy ngày cuối tháng, tháng sau trở lại ngày gốc (31/1 → 28/2 → 31/3). Ngày gốc chỉ đổi
+khi người dùng chọn một ngày đến hạn khác. Mọi phép tính nằm ở `backEnd/server/utils/recurringSchedule.js`;
+đừng tự cộng tháng ở chỗ khác.
+
 ## 4. Checklist bắt buộc trước khi merge tính năng mới liên quan đến tiền
 
 - [ ] Đã trả lời được câu hỏi ở mục 1 cho MỌI transaction mới được tạo.

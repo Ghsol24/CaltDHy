@@ -17,6 +17,7 @@ const FinanceSetting = require('../models/FinanceSetting');
 const Debt = require('../models/Debt');
 const { cleanTags, cleanNote, snapshotTags } = require('../utils/transactionExtras');
 const { isValidVNDAmount } = require('../utils/money');
+const { baseDueDay } = require('../utils/recurringSchedule');
 const {
     isValidObjectId,
     parseTransactionDate,
@@ -689,6 +690,10 @@ router.post('/reset-data', financialRequest(async (req, res) => {
         const canRunExtraModelOps = (mongoose.connection.readyState === 1 || mongoose.connection.readyState === 2) || (Jar.updateMany !== mongoose.Model.updateMany);
         if (canRunExtraModelOps) {
             await Jar.updateMany({ userId }, { $set: { current: 0, history: [] } });
+            // Khoản cũ chưa lưu ngày gốc chỉ suy ra được từ lịch sử, nên lưu lại trước khi lịch sử bị xóa.
+            for (const item of await Installment.find({ userId, dueDay: null }).lean()) {
+                await Installment.updateOne({ _id: item._id, userId }, { $set: { dueDay: baseDueDay(item) } });
+            }
             await Installment.updateMany({ userId }, { $set: { totalPaid: 0, paidMonths: 0, history: [] } });
         }
 

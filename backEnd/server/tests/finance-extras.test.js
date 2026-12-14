@@ -200,6 +200,29 @@ describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency:
         assert.equal((await target.send('post', '/api/spending', { type: 'expense', walletId: wallets[0].id, amount: 1, category: 'Food', date: '2025-12-28' })).status, 201);
     });
 
+    it('a backup keeps the base day of recurring items and refuses a day that does not exist', async () => {
+        const source = await client('Recurring source'), walletId = await wallet(source);
+        const created = await source.send('post', '/api/jars/installments', { name: 'Rent', amount: 100, category: 'Bills',
+            cycle: 'monthly', nextDueDate: '2026-01-31', walletId });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        assert.equal((await source.send('patch', '/api/jars/installments/' + created.body.data.id + '/pay', { period: '2026-01-31' })).status, 200);
+        const backup = (await source.agent.get('/api/spending/export')).body.data;
+        assert.deepEqual(backup.installments.map(item => [item.nextDueDate, item.dueDay]), [['2026-02-28', 31]]);
+
+        const target = await client('Recurring target'), url = '/api/spending/restore-backup';
+        for (const dueDay of [0, 32, 1.5, 'abc']) {
+            const bad = structuredClone(backup);
+            bad.installments[0].dueDay = dueDay;
+            assert.equal((await target.send('post', url, { backup: bad, confirm: 'RESTORE' })).status, 400, String(dueDay));
+        }
+        const restored = await target.send('post', url, { backup, confirm: 'RESTORE' });
+        assert.equal(restored.status, 200, JSON.stringify(restored.body));
+        const [item] = (await target.agent.get('/api/jars/installments')).body.data;
+        assert.deepEqual([item.nextDueDate, item.dueDay], ['2026-02-28', 31]);
+        const paid = await target.send('patch', '/api/jars/installments/' + item.id + '/pay', { period: '2026-02-28' });
+        assert.equal(paid.body.data.nextDueDate, '2026-03-31');
+    });
+
     it('restores an old backup that still carries budgetSettings and splitGroupId, ignoring both', async () => {
         const source = await client('Old source'), walletId = await wallet(source, 500000, 'Ví cũ');
         const first = (await source.send('post', '/api/spending', { type: 'expense', walletId, amount: 10000, category: 'Food', date: '2025-12-21' })).body.data;
