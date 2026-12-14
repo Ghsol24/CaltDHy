@@ -178,7 +178,7 @@ function SignatureLoginAttempt({ attemptId, state, startedAt, kind }) {
     };
 
     const findTarget = () => {
-      // Logo đang hiển thị: trong sidebar trên máy tính, trên topbar ở điện thoại (đợt 15b).
+      // Logo đang hiển thị: trong sidebar trên máy tính, trên thanh đầu trang ở điện thoại (luôn vào Trang chủ, nơi thanh đó hiện logo).
       const icon = [...document.querySelectorAll('[data-brand-mark]')]
         .find((node) => node.getClientRects().length > 0);
       if (!icon || !characterRef.current) return;

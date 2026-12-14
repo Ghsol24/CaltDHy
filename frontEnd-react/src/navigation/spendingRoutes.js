@@ -4,9 +4,10 @@ const ANALYTICS_TABS = new Set(['overview', 'spending', 'cash-flow', 'reports', 
 const LEGACY_JARS_PATHS = new Set(['goals', 'list', 'history']);
 
 // groupKey names the sidebar group so both "Tổng quan" pages get distinct tab titles.
+// barTitleKey is the name on the phone top bar, where "Tổng quan" alone would not say of what.
 const ROUTE_META = {
   home: { titleKey: 'nav.home', focus: '.home-dashboard-greeting' },
-  'plan:overview': { groupKey: 'nav.plan', titleKey: 'nav.overview', focus: '.plan-overview-title' },
+  'plan:overview': { groupKey: 'nav.plan', titleKey: 'nav.overview', barTitleKey: 'nav.plan', focus: '.plan-overview-title' },
   'plan:wallets': { groupKey: 'nav.plan', titleKey: 'nav.wallets', focus: '.wallets-v2-heading' },
   'plan:budgets': { groupKey: 'nav.plan', titleKey: 'nav.budgets', focus: '.budgets-view-title' },
   'plan:recurring': { groupKey: 'nav.plan', titleKey: 'nav.recurring', focus: '.recurring-route-heading' },

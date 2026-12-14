@@ -997,10 +997,9 @@
 }
 
 @media (max-width: 900px) {
-  /* Luồng của một người là một màn con toàn màn hình (như Messenger, Splitwise): thanh trên, thanh
-     mục con và thanh đáy ẩn đi (cũng không còn hai nút + chồng nhau); nút ‹ đưa về danh sách. */
+  /* Luồng của một người là một màn con toàn màn hình (như Messenger, Splitwise): thanh đầu
+     trang và thanh đáy ẩn đi (cũng không còn hai nút + chồng nhau); nút ‹ đưa về danh sách. */
   .app-shell:has(.debts-view.is-thread-open) .topbar,
-  .app-shell:has(.debts-view.is-thread-open) .mobile-section-nav,
   .app-shell:has(.debts-view.is-thread-open) .mobile-primary-nav { display: none; }
 
   .app-shell:has(.debts-view.is-thread-open) { padding-bottom: 0; }

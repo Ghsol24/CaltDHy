@@ -6,7 +6,7 @@ import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useTranslation } from '../../i18n/useTranslation';
 import { Topbar } from './Topbar';
 import { SidebarNav } from './SidebarNav';
-import { MobilePrimaryNavigation, MobileSectionNavigation } from './MobileNavigation';
+import { MobilePrimaryNavigation } from './MobileNavigation';
 import { ToastRegion } from '../ui/ToastRegion';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { CommandPaletteHost } from './CommandPaletteHost';
@@ -42,14 +42,13 @@ export function AppShell({ children }) {
       <div className="app-body-container">
         <SidebarNav />
         {/* Máy tính: tấm nội dung bo góc cạnh sidebar; Topbar thành viên kính nổi bên trong
-            (đợt 15b). Điện thoại: tấm phẳng, Topbar vẫn là thanh trên cùng như cũ. */}
+            (đợt 15b). Điện thoại: tấm phẳng, Topbar là thanh đầu trang có ☰ mở sidebar trượt. */}
         <div className="app-column">
           <Topbar />
           {isMonthLoading && <div className="app-month-loading" role="status">
             <span className="u-sr-only">{t('common.loadingData')}</span>
           </div>}
           <main id="main-content" className="app-main" tabIndex={-1} aria-busy={isFirstLoad || isMonthLoading || undefined}>
-            <MobileSectionNavigation />
             <div className="app-container">
               {children || <Outlet />}
             </div>

@@ -979,14 +979,21 @@ function blendCssColor(color, background) {
 
     await primaryNav.getByRole('button', { name: 'Kế hoạch' }).click();
     await mobilePage.waitForURL('**/spending/plan/overview');
-    const planNav = mobilePage.getByRole('navigation', { name: 'Điều hướng Kế hoạch' });
-    await expect(planNav).toBeVisible();
+    // Trang con mở từ sidebar trượt (☰), dùng chung cho mọi khu vực.
+    const menuButton = mobilePage.getByRole('button', { name: 'Mở menu' });
+    const mobileDrawer = mobilePage.getByRole('dialog', { name: 'Menu' });
+    const openMobilePage = async (name) => {
+      await menuButton.click();
+      await mobileDrawer.getByRole('button', { name, exact: true }).click();
+      await expect(mobileDrawer).toHaveCount(0);
+    };
+    await expect(menuButton).toBeVisible();
     await mobilePage.locator('.plan-btn-create-primary').evaluate((button) => button.scrollIntoView({ block: 'center' }));
     const planCreateIsTouchable = await mobilePage.locator('.plan-btn-create-primary').evaluate((button) => {
       const box = button.getBoundingClientRect();
       return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.closest('button') === button;
     });
-    assert.equal(planCreateIsTouchable, true, 'Tab con không được đè lên nút tạo kế hoạch');
+    assert.equal(planCreateIsTouchable, true, 'Thanh đầu trang không được đè lên nút tạo kế hoạch');
     await mobilePage.evaluate(() => window.scrollTo(0, document.scrollingElement.scrollHeight));
     const planBottomIsReachable = await mobilePage.evaluate(() => {
       const last = document.querySelector('.plan-overview-container')?.lastElementChild?.getBoundingClientRect();
@@ -994,7 +1001,7 @@ function blendCssColor(color, background) {
       return Boolean(last && nav && last.bottom <= nav.top);
     });
     assert.equal(planBottomIsReachable, true, 'Nội dung cuối kế hoạch phải ở trên thanh điều hướng đáy');
-    await planNav.getByRole('button', { name: 'Ngân sách' }).click();
+    await openMobilePage('Ngân sách');
     await mobilePage.waitForURL('**/spending/plan/budgets');
     await expect(mobilePage.getByRole('heading', { name: 'Ngân sách', exact: true })).toBeVisible();
     await expect(mobilePage).toHaveTitle('Kế hoạch · Ngân sách – CaltDHy');
@@ -1076,11 +1083,9 @@ function blendCssColor(color, background) {
     await expect(monthLabel).toHaveText(monthName(fixtureMonth));
     await primaryNav.getByRole('button', { name: 'Phân tích' }).click();
     await mobilePage.waitForURL('**/spending/analytics/overview');
-    const analyticsNav = mobilePage.getByRole('navigation', { name: 'Điều hướng Phân tích' });
-    await expect(analyticsNav).toBeVisible();
     await expect(mobilePage.locator('#analytics-overview')).toBeVisible();
     await expect(mobilePage.locator('#analytics-spending, #analytics-cashflow, #analytics-reports')).toHaveCount(0);
-    await analyticsNav.getByRole('button', { name: 'Chi tiêu' }).click();
+    await openMobilePage('Chi tiêu');
     await mobilePage.waitForURL('**/spending/analytics/spending');
     await expect(mobilePage.locator('#analytics-spending')).toBeVisible();
     await expect(mobilePage.locator('#analytics-overview, #analytics-cashflow, #analytics-reports')).toHaveCount(0);
@@ -1103,9 +1108,9 @@ function blendCssColor(color, background) {
     await expect(categorySheet.getByRole('button', { name: 'Dịch vụ', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await categorySheet.locator('.transaction-sheet-apply').click();
     await expect(categorySheet).toHaveCount(0);
-    await analyticsNav.getByRole('button', { name: 'Chi tiêu' }).click();
+    await openMobilePage('Chi tiêu');
     await mobilePage.waitForURL('**/spending/analytics/spending');
-    await analyticsNav.getByRole('button', { name: 'Dòng tiền' }).click();
+    await openMobilePage('Dòng tiền');
     await mobilePage.waitForURL('**/spending/analytics/cash-flow');
     const cashFlowPanel = mobilePage.locator('#analytics-cashflow');
     await expect(cashFlowPanel.locator('.trend-week-nav__range')).toHaveText(/Ngày 1–7\//);
@@ -1190,13 +1195,10 @@ function blendCssColor(color, background) {
     await dayDrawer.getByRole('button', { name: 'Xem đầy đủ trong lịch sử' }).click();
     await mobilePage.waitForURL(/\/spending\/analytics\/transactions\?date=/);
     await expect(mobilePage.getByRole('heading', { name: 'Lịch sử giao dịch' })).toBeVisible();
-    await expect(analyticsNav.locator('button[aria-current="page"]').filter({ hasText: 'Lịch sử' })).toHaveCount(1);
-    const historyTabVisible = await analyticsNav.evaluate((nav) => {
-      const scroller = nav.querySelector('.mobile-section-nav__scroller').getBoundingClientRect();
-      const active = nav.querySelector('[aria-current="page"]').getBoundingClientRect();
-      return active.left >= scroller.left - 1 && active.right <= scroller.right + 1;
-    });
-    assert.equal(historyTabVisible, true, 'Tab Lịch sử đang chọn phải tự hiện trong thanh tab con');
+    await menuButton.click();
+    await expect(mobileDrawer.locator('[aria-current="page"]')).toHaveText(['Lịch sử giao dịch']);
+    await mobilePage.keyboard.press('Escape');
+    await expect(mobileDrawer).toHaveCount(0);
     await expect(mobilePage.locator('.transaction-ledger-row')).toHaveCount(2);
     await openHistoryFilters();
     await mobilePage.locator('.transaction-filter-toggle').click();
@@ -1257,18 +1259,18 @@ function blendCssColor(color, background) {
     await openHistoryFilters();
     await mobilePage.getByRole('button', { name: 'Xóa bộ lọc' }).click();
     await expect(mobilePage.locator('.transaction-ledger-row')).toHaveCount(2);
-    await analyticsNav.getByRole('button', { name: 'Dòng tiền' }).click();
+    await openMobilePage('Dòng tiền');
     await mobilePage.waitForURL('**/spending/analytics/cash-flow');
-    await analyticsNav.getByRole('button', { name: 'Chi tiêu' }).click();
+    await openMobilePage('Chi tiêu');
     await mobilePage.waitForURL('**/spending/analytics/spending');
-    await analyticsNav.getByRole('button', { name: 'Dòng tiền' }).click();
+    await openMobilePage('Dòng tiền');
     await mobilePage.waitForURL('**/spending/analytics/cash-flow');
     await expect(mobilePage.getByTestId('cashflow-display-trigger')).toBeEnabled();
-    await analyticsNav.getByRole('button', { name: 'Chi tiêu' }).click();
+    await openMobilePage('Chi tiêu');
     await mobilePage.waitForURL('**/spending/analytics/spending');
     await primaryNav.getByRole('button', { name: 'Hũ' }).click();
     await mobilePage.waitForURL('**/spending/jars');
-    await expect(mobilePage.getByRole('navigation', { name: 'Điều hướng Hũ' })).toHaveCount(0);
+    await expect(mobilePage.locator('.tb-page-title')).toHaveText('Hũ tiết kiệm');
     await expect(mobilePage.getByText('Bạn chưa có hũ tiết kiệm')).toBeVisible();
     const emptyJarsDomCount = await mobilePage.locator('.jars-page-root *').count();
     assert.ok(emptyJarsDomCount < 80, `Hũ rỗng không được dựng dashboard nặng (${emptyJarsDomCount} node)`);
@@ -1276,7 +1278,7 @@ function blendCssColor(color, background) {
     await mobilePage.goBack();
     await mobilePage.waitForURL('**/spending/analytics/spending');
     await expect(mobilePage.locator('#analytics-spending')).toBeVisible();
-    await expect(mobilePage.getByRole('navigation', { name: 'Điều hướng Phân tích' })).toBeVisible();
+    await expect(mobilePage.locator('.tb-page-title')).toHaveText('Chi tiêu');
     await mobilePage.goForward();
     await mobilePage.waitForURL('**/spending/jars');
     await expect(mobilePage.getByText('Bạn chưa có hũ tiết kiệm')).toBeVisible();

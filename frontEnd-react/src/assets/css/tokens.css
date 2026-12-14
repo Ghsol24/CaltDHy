@@ -173,7 +173,6 @@
      Page chrome and overlays use these tokens, never raw numbers. Values of
      100 or less that only lift an open menu above neighbouring cards inside
      the page may stay local. */
-  --z-section-nav: 18;          /* sticky section tabs on phones */
   --z-header: 20;               /* sticky topbar */
   --z-bottom-nav: 80;           /* fixed bottom navigation on phones */
   --z-dropdown: 300;            /* page-level menus */

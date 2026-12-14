@@ -490,17 +490,20 @@ async function check(name, work) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.setViewportSize({ width: 390, height: 844 });
     await enter();
-    const navigation = page.getByRole('navigation', { name: 'Điều hướng Phân tích' });
+    const openPage = async (name) => {
+      await page.locator('.tb-menu-btn').click();
+      await page.locator('.mobile-drawer').getByRole('button', { name, exact: true }).click();
+    };
     for (let cycle = 0; cycle < 3; cycle++) {
       for (const section of ['Chi tiêu', 'Dòng tiền', 'Báo cáo', 'Dòng tiền', 'Tóm tắt thu chi']) {
-        await navigation.getByRole('button', { name: section, exact: true }).click();
+        await openPage(section);
         await expect(page.getByText('Đã xảy ra lỗi hiển thị', { exact: true })).toHaveCount(0);
         await expect(page.getByText('Chưa thể hiển thị nội dung', { exact: true })).toHaveCount(0);
         if (section === 'Dòng tiền') await expect(chart).toBeVisible();
       }
       await page.setViewportSize({ width: cycle % 2 ? 430 : 320, height: 844 });
     }
-    await navigation.getByRole('button', { name: 'Dòng tiền', exact: true }).click();
+    await openPage('Dòng tiền');
     await expect(chart).toBeVisible();
     await expect(chart).toHaveAttribute('data-scale-min', '0');
     await page.emulateMedia({ reducedMotion: 'reduce' });

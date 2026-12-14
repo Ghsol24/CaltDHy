@@ -58,7 +58,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
   const layout = await heading.evaluate((element, header) => {
     const rect = element.getBoundingClientRect();
     const headerRect = document.querySelector(header).getBoundingClientRect();
-    const obstructionBottom = Math.max(0, ...[...document.querySelectorAll('.topbar, .mobile-section-nav')]
+    const obstructionBottom = Math.max(0, ...[...document.querySelectorAll('.topbar')]
       .filter(node => ['sticky', 'fixed'].includes(getComputedStyle(node).position) && node.getClientRects().length)
       .map(node => node.getBoundingClientRect().bottom));
     return { top: rect.top, bottom: rect.bottom, headingWidth: rect.width, height: rect.height,
@@ -147,7 +147,12 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
         await expect(page.locator('html')).toHaveClass(new RegExp(theme + '-theme'));
         await expect(page.locator('.home-txns-view-all-btn')).toBeVisible();
         const desktop = width > 900;
-        const planNavigation = desktop ? page.locator('.sidebar-nav-group').nth(1) : page.locator('.mobile-section-nav');
+        const planNavigation = page.locator('.sidebar-nav-group').nth(1);
+        // Phones open every page from the slide-in sidebar behind ☰.
+        const openFromDrawer = async (name) => {
+          await page.locator('.tb-menu-btn').click();
+          await page.locator('.mobile-drawer').getByRole('button', { name, exact: true }).click();
+        };
         const ensureDesktopGroupOpen = async (group) => {
           const toggle = group.locator('.sidebar-group-toggle');
           if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
@@ -165,7 +170,8 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
           ['recurring', 'Khoản định kỳ', '.recurring-route-heading', '.recurring-page-header']
         ]) {
           await scrollDown();
-          await planNavigation.getByRole('button', { name, exact: true }).click();
+          if (desktop) await planNavigation.getByRole('button', { name, exact: true }).click();
+          else await openFromDrawer(name);
           await page.waitForURL('**/spending/plan/' + tab);
           const layout = await readableRouteHeading(selector, `${theme}/${width}/${tab}`, header);
           layouts.push({ theme, width, route: 'plan/' + tab, ...layout });
@@ -176,10 +182,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
           const analyticsGroup = page.locator('.sidebar-nav-group').nth(2);
           await ensureDesktopGroupOpen(analyticsGroup);
           await analyticsGroup.getByRole('button', { name: 'Lịch sử giao dịch', exact: true }).click();
-        } else {
-          await page.locator('.mobile-primary-nav').getByRole('button', { name: 'Phân tích', exact: true }).click();
-          await page.locator('.mobile-section-nav').getByRole('button', { name: 'Lịch sử giao dịch', exact: true }).click();
-        }
+        } else await openFromDrawer('Lịch sử giao dịch');
         await page.waitForURL('**/spending/analytics/transactions');
         layouts.push({ theme, width, route: 'analytics/transactions', ...await readableRouteHeading('#transaction-history-title', `${theme}/${width}/history`, '.transaction-history-header') });
         if (saveEvidence) await page.screenshot({ path: path.join(evidence, `route-history-${theme}-${width}.png`) });
@@ -189,11 +192,9 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
         await page.locator('.txn-modal-close-btn').click();
         await expect(page.getByRole('dialog', { name: 'Thêm giao dịch mới' })).toHaveCount(0);
         await page.goBack();
-        if (!desktop) await page.goBack();
         await page.waitForURL('**/spending/plan/recurring');
         await readableRouteHeading('.recurring-route-heading', `${theme}/${width}/back`, '.recurring-page-header');
         await scrollDown();
-        if (!desktop) await page.goForward();
         await page.goForward();
         await page.waitForURL('**/spending/analytics/transactions');
         await readableRouteHeading('#transaction-history-title', `${theme}/${width}/forward`, '.transaction-history-header');
