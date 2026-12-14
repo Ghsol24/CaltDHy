@@ -49,8 +49,9 @@ async function validateInput(req) {
     }
 }
 async function verifyBalances(userId) {
-    const balances = await getAllWalletBalances(userId);
+    // Đọc lần lượt, không Promise.all: mọi truy vấn ở đây chạy chung một phiên transaction của MongoDB.
     const wallets = await Wallet.find({ userId }).lean();
+    const balances = await getAllWalletBalances(userId, wallets);
     for (const wallet of wallets) {
         const balance = balances[wallet._id.toString()];
         if (!Number.isSafeInteger(balance)) reject('Số dư vượt miền số nguyên chính xác.', 409);
@@ -95,9 +96,15 @@ async function runWithMoneyLock(userId, work) {
  * Bọc một route tiền trong transaction. Lệnh ghi cầm khoá của tài khoản. Lệnh đọc (GET/HEAD) không cầm
  * khoá: nó đọc một snapshot đã commit nên các truy vấn trong cùng request luôn khớp nhau, và không
  * chặn lệnh nào. Vì vậy handler GET không được ghi dữ liệu.
+ *
+ * Sau mỗi lệnh ghi, số dư mọi ví và hũ được cộng lại từ sổ để kiểm. Chỉ tắt (`verifyBalances: false`) cho route
+ * chắc chắn không ghi vào ví, giao dịch, hũ hay số tiền của khoản định kỳ; khoá tiền, Idempotency-Key và
+ * transaction vẫn giữ nguyên. Danh sách route được tắt bị khoá bởi tests/money-integrity.test.js.
+ * @param {(req: any, res: any, next: (error?: unknown) => void) => unknown} handler
+ * @param {{ verifyBalances?: boolean }} [options]
  */
-function financialRequest(handler) {
-    return async function transactionHandler(req, res, next) {
+function financialRequest(handler, { verifyBalances: checkBalances = true } = {}) {
+    async function transactionHandler(req, res, next) {
         const write = !['GET', 'HEAD'].includes(req.method);
         const key = req.get('Idempotency-Key');
         if (write && (typeof key !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(key))) {
@@ -128,7 +135,7 @@ function financialRequest(handler) {
                 if (!result) throw new Error('Missing financial response.');
                 if (result.status >= 400) throw new Rejected(result.status, result.body);
                 if (write) {
-                    await verifyBalances(req.user.id);
+                    if (checkBalances) await verifyBalances(req.user.id);
                     let needsExactJson = false;
                     const bodyJson = JSON.stringify(result.body, (property, value) => {
                         if (['__proto__', 'constructor', 'prototype'].includes(property)) needsExactJson = true;
@@ -148,6 +155,8 @@ function financialRequest(handler) {
             return res.status(503).json({ success: false, code: 'TRANSACTION_FAILED',
                 message: 'Giao dịch chưa được xác nhận. Hãy thử lại với cùng mã yêu cầu.' });
         }
-    };
+    }
+    transactionHandler.verifiesBalances = checkBalances;
+    return transactionHandler;
 }
 module.exports = { financialRequest, runWithMoneyLock };

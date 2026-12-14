@@ -12,10 +12,13 @@ const mongoose = require('mongoose');
 const { createHash } = require('node:crypto');
 
 const ALLOWED_DATABASES = new Set(['caltdhy_dev', 'caltdhy_test']);
-const COLLECTIONS = [
-    'wallets', 'transactions', 'transactionrevisions', 'budgets', 'jars',
-    'installments', 'categories', 'expectedhighspenddays', 'pushsubscriptions', 'authsessions', 'idempotencyreceipts', 'moneylocks', 'users'
-];
+// Tên collection viết thẳng, không nạp model: script tự mở connection riêng và không được tạo collection.
+// tests/user-data.test.js đối chiếu danh sách này với utils/userData.js. Xóa 'users' sau cùng.
+const COLLECTIONS = Object.freeze([
+    'wallets', 'transactions', 'transactionrevisions', 'walletactivities', 'budgets', 'jars',
+    'installments', 'categories', 'expectedhighspenddays', 'debts', 'financesettings',
+    'pushsubscriptions', 'authsessions', 'idempotencyreceipts', 'moneylocks', 'users'
+]);
 const MAX_USERS = 100;
 const QUERY_TIMEOUT_MS = 10000;
 
@@ -221,4 +224,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { cleanup };
+module.exports = { cleanup, COLLECTIONS };

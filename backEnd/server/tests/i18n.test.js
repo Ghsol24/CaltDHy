@@ -33,9 +33,11 @@ test('validation and wallet messages retain their details in every locale', () =
 
 test('literal API messages have specific translations, not generic fallbacks', () => {
     const roots = ['routes', 'middleware', 'utils'];
-    const files = roots.flatMap((dir) => fs.readdirSync(path.join(__dirname, '..', dir))
-        .filter((name) => name.endsWith('.js') && name !== 'i18n.js')
+    // Quét cả thư mục con (routes/spending/...), để route tách ra file riêng vẫn phải có bản dịch.
+    const files = roots.flatMap((dir) => fs.readdirSync(path.join(__dirname, '..', dir), { recursive: true })
+        .map(String).filter((name) => name.endsWith('.js') && name !== 'i18n.js')
         .map((name) => path.join(__dirname, '..', dir, name)));
+    assert.ok(files.some((file) => file.endsWith(path.join('spending', 'budget.js'))));
     files.push(path.join(__dirname, '..', 'server.js'));
     const missing = [];
     for (const file of files) {

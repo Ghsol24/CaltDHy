@@ -14,6 +14,7 @@ const Budget = require('../models/Budget');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { isValidVNDAmount } = require('../utils/money');
 const { getVietnamTodayString, nowAsVietnamDateAnchor, isValidDateString } = require('../utils/localDate');
+const { advanceDueDate, baseDueDay, dayOfDueDate } = require('../utils/recurringSchedule');
 
 const RECURRING_TYPES = ['expense', 'income'];
 const recurringDesc = (type, name) => `${type === 'income' ? 'Thu nhập định kỳ' : 'Thanh toán định kỳ'}: ${name}`;
@@ -76,6 +77,7 @@ router.post('/installments', financialRequest(async (req, res) => {
             amount: Number(amount),
             cycle,
             nextDueDate,
+            dueDay: dayOfDueDate(nextDueDate),
             endDate: endDate ?? null,
             active: true,
             totalPaid: 0
@@ -112,6 +114,8 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         const oldCategory = item.category;
         const oldName = item.name;
         const oldWalletId = item.walletId;
+        // Khoản cũ chưa lưu ngày gốc: suy ra theo lịch hiện tại, trước khi chu kỳ hay ngày bị đổi bên dưới.
+        item.dueDay = baseDueDay(item);
 
         const { name, icon, amount, cycle, nextDueDate, endDate, category, walletId } = req.body;
         const itemType = item.type === 'income' ? 'income' : 'expense';
@@ -154,6 +158,8 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
             if (!isValidDateString(nextDueDate)) {
                 return res.status(400).json({ success: false, message: 'Định dạng ngày không hợp lệ (YYYY-MM-DD).' });
             }
+            // Form sửa luôn gửi lại ngày dù chỉ đổi tên; chỉ khi ngày khác đi mới là người dùng chọn ngày gốc mới.
+            if (nextDueDate !== item.nextDueDate) item.dueDay = dayOfDueDate(nextDueDate);
             item.nextDueDate = nextDueDate;
         }
         if (category !== undefined) {
@@ -223,39 +229,6 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật khoản định kỳ.' });
     }
 }));
-
-function advanceNextDueDate(dateStr, cycle) {
-    if (!dateStr || typeof dateStr !== 'string') return dateStr;
-    const parts = dateStr.split('-');
-    if (parts.length !== 3) return dateStr;
-    const year = parseInt(parts[0], 10);
-    const month = parseInt(parts[1], 10) - 1;
-    const day = parseInt(parts[2], 10);
-
-    let targetYear = year;
-    let targetMonth = month;
-    if (cycle === 'monthly') {
-        targetMonth = month + 1;
-        if (targetMonth > 11) {
-            targetYear += Math.floor(targetMonth / 12);
-            targetMonth = targetMonth % 12;
-        }
-    } else if (cycle === 'quarterly') {
-        targetMonth = month + 3;
-        if (targetMonth > 11) {
-            targetYear += Math.floor(targetMonth / 12);
-            targetMonth = targetMonth % 12;
-        }
-    } else if (cycle === 'yearly') {
-        targetYear += 1;
-    }
-
-    const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
-    const targetDay = Math.min(day, daysInTargetMonth);
-
-    const pad = n => String(n).padStart(2, '0');
-    return `${targetYear}-${pad(targetMonth + 1)}-${pad(targetDay)}`;
-}
 
 // PATCH /api/jars/installments/:id/pay — Đánh dấu "Đã trả kỳ này" (Bọc transaction, tự động sinh Transaction Expense)
 router.patch('/installments/:id/pay', financialRequest(async (req, res) => {
@@ -338,7 +311,9 @@ router.patch('/installments/:id/pay', financialRequest(async (req, res) => {
                 const err = new Error('WALLET_NOT_FOUND'); err.status = 400; throw err;
             }
             const prevDueDate = item.nextDueDate;
-            const nextDate = advanceNextDueDate(item.nextDueDate, item.cycle);
+            // Suy ra ngày gốc trước khi ghi thêm lịch sử và đổi kỳ (khoản cũ chưa lưu ngày gốc).
+            item.dueDay = baseDueDay(item);
+            const nextDate = advanceDueDate(item.nextDueDate, item.cycle, item.dueDay);
 
             const todayDate = getVietnamTodayString();
             const historyEntry = {
@@ -420,7 +395,7 @@ router.patch('/installments/:id/toggle', financialRequest(async (req, res) => {
         console.error('[finance] route_failed');
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật trạng thái.' });
     }
-}));
+}, { verifyBalances: false }));
 
 // DELETE /api/jars/installments/:id — Xóa khoản định kỳ và dọn dẹp các giao dịch liên quan
 router.delete('/installments/:id', financialRequest(async (req, res) => {

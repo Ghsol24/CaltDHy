@@ -9,7 +9,7 @@ function normalizeLocale(header = '') {
     return 'vi';
 }
 
-const { apiMessages } = require('../../../frontEnd-react/src/i18n/apiMessages.mjs');
+const { apiMessages } = require('../i18n/apiMessages.mjs');
 
 function translateDynamic(message, locale) {
     const index = locale === 'en' ? 0 : 1;

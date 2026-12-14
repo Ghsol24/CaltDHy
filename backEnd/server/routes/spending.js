@@ -1,20 +1,13 @@
+// Sổ giao dịch: xem, thêm, sửa, xóa, khôi phục và lịch sử thay đổi. Các phần khác của /api/spending nằm
+// trong routes/spending/ và được gắn vào đây.
 const express = require('express');
-const mongoose = require('mongoose');
 const router = express.Router();
 const { financialRequest } = require('../utils/financialRequest');
 const { protect } = require('../middleware/authMiddleware');
 const Transaction = require('../models/Transaction');
 const TransactionRevision = require('../models/TransactionRevision');
-const WalletActivity = require('../models/WalletActivity');
-const Budget = require('../models/Budget');
 const Wallet = require('../models/Wallet');
-const User = require('../models/User');
 const Category = require('../models/Category');
-const Jar = require('../models/Jar');
-const Installment = require('../models/Installment');
-const ExpectedHighSpendDay = require('../models/ExpectedHighSpendDay');
-const FinanceSetting = require('../models/FinanceSetting');
-const Debt = require('../models/Debt');
 const { cleanTags, cleanNote, snapshotTags } = require('../utils/transactionExtras');
 const { isValidVNDAmount } = require('../utils/money');
 const {
@@ -24,99 +17,18 @@ const {
     validateTransactionWallets,
     validateTransactionOwnership
 } = require('./spending/validation');
-const categoriesRouter = require('./spending/categories');
-const budgetRouter = require('./spending/budget');
 
 // Tất cả các routes chi tiêu đều cần đăng nhập để xác thực
 router.use(protect);
 
-// Export every persisted financial record for the signed-in account, including
-// archived wallets and budgets outside the month currently shown in the UI.
-router.get('/export', async (req, res) => {
-    try {
-        const userId = req.user.id;
-        const [user, transactions, budgets, wallets, categories, jars, installments, expectedHighSpendDays, transactionRevisions, walletHistory, debts, financeSetting] = await Promise.all([
-            User.findById(userId).select('_id name email customCategories').lean(),
-            Transaction.find({ userId }).lean(),
-            Budget.find({ userId }).lean(),
-            Wallet.find({ userId }).lean(),
-            Category.find({ userId }).lean(),
-            Jar.find({ userId }).lean(),
-            Installment.find({ userId }).lean(),
-            ExpectedHighSpendDay.find({ userId }).lean(),
-            TransactionRevision.find({ userId }).lean(),
-            WalletActivity.find({ userId }).lean(),
-            Debt.find({ userId }).lean(),
-            FinanceSetting.findOne({ userId }).select('-_id savedFilters').lean()
-        ]);
-        if (!user) {
-            return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' });
-        }
-
-        res.set('Cache-Control', 'no-store');
-        return res.json({
-            success: true,
-            data: {
-                version: 1,
-                exportedAt: new Date().toISOString(),
-                user: { id: user._id.toString(), name: user.name, email: user.email },
-                customCategories: user.customCategories || [],
-                transactions,
-                budgets,
-                wallets,
-                categories,
-                jars,
-                installments,
-                expectedHighSpendDays,
-                transactionRevisions,
-                walletHistory,
-                debts,
-                savedFilters: financeSetting?.savedFilters || []
-            }
-        });
-    } catch {
-        console.error('[finance] export_failed');
-        return res.status(500).json({ success: false, message: 'Không thể sao lưu dữ liệu.' });
-    }
-});
-
-// Acknowledged high-spend dates belong to the signed-in user and never affect balances.
-router.get('/expected-days', async (req, res) => {
-    try {
-        const month = req.query.month;
-        if (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-            return res.status(400).json({ success: false, message: 'Tháng không hợp lệ.' });
-        }
-        const records = await ExpectedHighSpendDay.find({
-            userId: req.user.id,
-            date: { $gte: `${month}-01`, $lte: `${month}-31` }
-        }).select('date -_id').lean();
-        return res.json({ success: true, data: records.map((record) => record.date) });
-    } catch {
-        console.error('[finance] expected_days_read_failed');
-        return res.status(500).json({ success: false, message: 'Không thể tải các ngày đã xác nhận.' });
-    }
-});
-
-router.put('/expected-days/:date', async (req, res) => {
-    try {
-        const { date } = req.params;
-        if (!parseTransactionDate(date) || typeof req.body?.expected !== 'boolean') {
-            return res.status(400).json({ success: false, message: 'Ngày hoặc trạng thái không hợp lệ.' });
-        }
-        const filter = { userId: req.user.id, date };
-        if (req.body.expected) {
-            await ExpectedHighSpendDay.updateOne(filter, { $setOnInsert: filter }, { upsert: true });
-        } else {
-            await ExpectedHighSpendDay.deleteOne(filter);
-        }
-        return res.json({ success: true, data: { date, expected: req.body.expected } });
-    } catch (error) {
-        if (error?.code === 11000) return res.json({ success: true, data: { date: req.params.date, expected: true } });
-        console.error('[finance] expected_days_write_failed');
-        return res.status(500).json({ success: false, message: 'Không thể lưu trạng thái ngày.' });
-    }
-});
+// Gắn không kèm đường dẫn để req.baseUrl vẫn là /api/spending (financialRequest dựa vào nó), và gắn trước
+// các route /:id bên dưới để /categories, /budget, /saved-filters... không bị hiểu thành ID giao dịch.
+router.use(require('./spending/savedFilters'));
+router.use(require('./spending/backup'));
+router.use(require('./spending/expectedDays'));
+router.use(require('./spending/importCsv'));
+router.use(require('./spending/categories'));
+router.use(require('./spending/budget'));
 
 function transactionSnapshot(transaction) {
     const json = transaction.toJSON();
@@ -157,12 +69,6 @@ async function recordTransactionRevision(req, before, after) {
         after
     });
 }
-
-// Danh mục (routes/spending/categories.js) và ngân sách (routes/spending/budget.js).
-// Gắn không kèm đường dẫn để req.baseUrl vẫn là /api/spending, và gắn trước PUT/DELETE /:id
-// như thứ tự route cũ để /categories và /budget không bị route theo ID bắt mất.
-router.use(categoriesRouter);
-router.use(budgetRouter);
 
 // =============================================
 // GET /api/spending – Lấy danh sách giao dịch
@@ -257,11 +163,10 @@ router.get('/', financialRequest(async (req, res) => {
         let range;
         if (req.query.range === '1') {
             const userId = req.user.id;
-            const [first, total, hasUserTransactions] = await Promise.all([
-                Transaction.findOne({ userId }).sort({ date: 1, _id: 1 }).select('date').lean(),
-                Transaction.countDocuments({ userId }),
-                Transaction.exists({ userId, systemGenerated: { $ne: true } })
-            ]);
+            // Lần lượt, không Promise.all: MongoDB không hỗ trợ chạy song song trong cùng một transaction.
+            const first = await Transaction.findOne({ userId }).sort({ date: 1, _id: 1 }).select('date').lean();
+            const total = await Transaction.countDocuments({ userId });
+            const hasUserTransactions = await Transaction.exists({ userId, systemGenerated: { $ne: true } });
             range = {
                 earliestDate: first?.date ? new Date(first.date).toISOString().slice(0, 10) : null,
                 total,
@@ -340,76 +245,6 @@ router.post('/', financialRequest(async (req, res) => {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
         console.error('[finance] route_failed');
         res.status(500).json({ success: false, message: 'Lỗi khi tạo giao dịch.' });
-    }
-}));
-
-// =============================================
-// POST /api/spending/import – Nhập nhiều giao dịch thu/chi vào một ví (từ CSV đã đọc ở client)
-// Tất cả hoặc không gì cả: một dòng sai thì không dòng nào được ghi; financialRequest
-// kiểm lại số dư sau khi ghi nên một file làm ví xuống dưới 0 cũng bị từ chối toàn bộ.
-// =============================================
-const IMPORT_MAX_ROWS = 500;
-const importKey = (date, type, amount, desc) => [date, type, amount, String(desc || '').trim().toLowerCase()].join('|');
-router.post('/import', financialRequest(async (req, res) => {
-    try {
-        const { walletId, rows } = req.body || {};
-        const skipDuplicates = req.body?.skipDuplicates !== false;
-        if (!isValidObjectId(walletId)) {
-            return res.status(400).json({ success: false, message: 'Cần chọn ví để nhập giao dịch.' });
-        }
-        if (!Array.isArray(rows) || rows.length === 0 || rows.length > IMPORT_MAX_ROWS) {
-            return res.status(400).json({ success: false, message: 'Mỗi lần nhập cần từ 1 đến 500 giao dịch.' });
-        }
-        const wallet = await Wallet.findOne({ _id: walletId, userId: req.user.id, archived: false });
-        if (!wallet) {
-            return res.status(400).json({ success: false, message: 'Ví đã chọn không tồn tại hoặc không thuộc quyền sở hữu của bạn.' });
-        }
-
-        const invalidRows = [];
-        const clean = rows.map((row, index) => {
-            const valid = row && typeof row === 'object' && !Array.isArray(row) &&
-                ['income', 'expense'].includes(row.type) &&
-                !validateTransactionPayload(row) &&
-                row.category.trim().length <= 50 &&
-                (row.desc === undefined || (typeof row.desc === 'string' && row.desc.length <= 200));
-            if (!valid) { invalidRows.push(index + 1); return null; }
-            return { type: row.type, amount: row.amount, category: row.category.trim(),
-                date: row.date, desc: typeof row.desc === 'string' ? row.desc.trim() : '' };
-        });
-        if (invalidRows.length) {
-            return res.status(400).json({ success: false, code: 'IMPORT_INVALID_ROWS',
-                message: 'File có dòng không hợp lệ nên chưa nhập giao dịch nào.', invalidRows: invalidRows.slice(0, 50) });
-        }
-
-        // Trùng = cùng ví, ngày, loại, số tiền và mô tả với một giao dịch thu/chi đã có trong sổ.
-        // Hai dòng giống nhau trong cùng file vẫn được giữ (hai lần mua thật trong một ngày).
-        let skipped = 0;
-        let accepted = clean;
-        if (skipDuplicates) {
-            const dates = [...new Set(clean.map(row => row.date))].map(parseTransactionDate);
-            const existing = await Transaction.find({
-                userId: req.user.id, walletId, type: { $in: ['income', 'expense'] }, date: { $in: dates }
-            }).select('type amount desc date').lean();
-            const seen = new Set(existing.map(tx => importKey(tx.date.toISOString().slice(0, 10), tx.type, tx.amount, tx.desc)));
-            accepted = clean.filter(row => !seen.has(importKey(row.date, row.type, row.amount, row.desc)));
-            skipped = clean.length - accepted.length;
-        }
-
-        if (accepted.length) {
-            await Transaction.create(accepted.map(row => ({
-                userId: req.user.id, walletId, type: row.type, amount: row.amount, fee: 0,
-                category: row.category, desc: row.desc, date: parseTransactionDate(row.date)
-            })), { ordered: true });
-            for (const category of new Set(accepted.map(row => row.category))) {
-                await Category.ensureCategorySafe(req.user.id, category);
-            }
-        }
-        res.status(201).json({ success: true, message: 'Đã nhập giao dịch từ file.',
-            data: { imported: accepted.length, skipped } });
-    } catch (error) {
-        if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
-        res.status(500).json({ success: false, message: 'Lỗi khi nhập giao dịch.' });
     }
 }));
 
@@ -671,38 +506,4 @@ router.post('/:id/restore', financialRequest(async (req, res) => {
     }
 }));
 
-// =============================================
-// POST /api/spending/reset-data – Xóa toàn bộ giao dịch & ngân sách và đặt lại số dư Hũ, Trả góp
-// =============================================
-router.post('/reset-data', financialRequest(async (req, res) => {
-    try {
-        const userId = req.user.id;
-
-        // 1. Xóa sạch giao dịch, ngân sách và ngày chi tiêu được đánh dấu của user hiện tại
-        await Transaction.deleteMany({ userId });
-        await TransactionRevision.deleteMany({ userId });
-        await WalletActivity.deleteMany({ userId });
-        await Budget.deleteMany({ userId });
-        await ExpectedHighSpendDay.deleteMany({ userId });
-
-        // 2. Đặt lại số dư Hũ tiết kiệm và tiến độ Trả góp định kỳ về 0 để bảo toàn tính nhất quán sổ cái
-        const canRunExtraModelOps = (mongoose.connection.readyState === 1 || mongoose.connection.readyState === 2) || (Jar.updateMany !== mongoose.Model.updateMany);
-        if (canRunExtraModelOps) {
-            await Jar.updateMany({ userId }, { $set: { current: 0, history: [] } });
-            await Installment.updateMany({ userId }, { $set: { totalPaid: 0, paidMonths: 0, history: [] } });
-        }
-
-        res.json({
-            success: true,
-            message: 'Đã xóa toàn bộ giao dịch, ngân sách, và đặt lại số dư hũ tiết kiệm, tiến độ khoản định kỳ về 0.'
-        });
-    } catch (error) {
-        if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
-        res.status(500).json({ success: false, message: 'Lỗi server khi đặt lại dữ liệu chi tiêu.' });
-    }
-}));
-
 module.exports = router;
-// Dùng chung với routes/spendingExtras.js để hóa đơn chia nhỏ tuân theo đúng luật của giao dịch thường.
-module.exports.helpers = { isValidObjectId, parseTransactionDate };

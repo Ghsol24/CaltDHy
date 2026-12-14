@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { readFresh } from '../services/api';
 import { walletService } from '../services/walletService';
 import { spendingService } from '../services/spendingService';
-import { useTransactionStore } from './useTransactionStore';
+import { ledger, registerLedgerLinks } from './ledgerLinks';
 import { registerSessionStore } from './sessionStores';
 import { calculateWalletBalances, walletBalanceDelta } from '../utils/financeMath';
 import { getLocalDateString } from '../utils/formatters';
@@ -30,7 +30,7 @@ const withServerBalances = (list, balances) => list.map((w) => ({
 const shiftBalances = (list, delta) => list.map((w) => (delta[w.id]
   ? { ...w, currentBalance: (Number(w.currentBalance) || 0) + delta[w.id] } : w));
 // Tự cộng từ giao dịch đã tải: chỉ dùng khi server không gửi số dư (bản server cũ, môi trường test).
-const localBalances = (list) => calculateWalletBalances(list, useTransactionStore.getState()?.transactions || []).wallets;
+const localBalances = (list) => calculateWalletBalances(list, ledger.transactions()).wallets;
 
 // Mỗi lần hỏi số dư được đánh số; chỉ câu trả lời của lần hỏi mới nhất được ghi vào store.
 let balanceSeq = 0;
@@ -178,9 +178,7 @@ return ({
         throw new Error(getUserErrorMessage(res, 'error.generic'));
       }
       // Re-fetch transactions because backend moved orphaned transactions to fallback wallet
-      if (useTransactionStore.getState()?.fetchTransactions) {
-        await useTransactionStore.getState().fetchTransactions();
-      }
+      await ledger.reloadTransactions();
 
       // Tải lại danh sách ví từ server để cập nhật initialBalance mới của ví mặc định (đã được cộng dồn)
       await get().fetchWallets();
@@ -201,9 +199,7 @@ return ({
       }
 
       // Nếu có chuyển tiền tất toán, fetch lại transactions
-      if (options.transferToWalletId && useTransactionStore.getState()?.fetchTransactions) {
-        await useTransactionStore.getState().fetchTransactions();
-      }
+      if (options.transferToWalletId) await ledger.reloadTransactions();
 
       // Tải lại danh sách ví
       await get().fetchWallets();
@@ -249,7 +245,7 @@ return ({
       }
 
       // Fetch lại cả transactions và wallets sau khi chuyển tiền thành công
-      await useTransactionStore.getState().fetchTransactions();
+      await ledger.reloadTransactions();
       await get().fetchWallets();
       set({ isLoading: false });
       return { success: true, data: res.data };
@@ -260,3 +256,23 @@ return ({
 
 // Đăng xuất thì đưa về trạng thái ban đầu (sessionStores.js).
 registerSessionStore(useWalletStore);
+
+// Việc kho giao dịch và kho hũ được nhờ kho này làm (ledgerLinks.js).
+registerLedgerLinks({
+  reloadWallets: () => useWalletStore.getState().fetchWallets(),
+  // Số dư theo thay đổi vừa ghi: cập nhật ngay, rồi để server (hoặc sổ đã tải) xác nhận lại.
+  transactionsChanged: (removed, added) => {
+    const { applyBalanceChange, syncWalletBalances } = useWalletStore.getState();
+    applyBalanceChange(removed, added);
+    void syncWalletBalances();
+  },
+  // Số dư server tính không đổi khi chỉ tải lại giao dịch; tự cộng thì cần cộng lại theo sổ mới.
+  transactionsReloaded: () => {
+    const { balancesFromServer, syncWalletBalances } = useWalletStore.getState();
+    if (!balancesFromServer) void syncWalletBalances();
+  },
+  ledgerCleared: () => {
+    useWalletStore.setState({ walletHistory: [] });
+    void useWalletStore.getState().syncWalletBalances();
+  },
+});

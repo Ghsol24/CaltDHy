@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { isValidDateString } = require('../utils/localDate');
+const { dueDayOf } = require('../utils/recurringSchedule');
 
 const installmentHistorySchema = new mongoose.Schema(
     {
@@ -66,6 +67,16 @@ const installmentSchema = new mongoose.Schema(
             type: String, // ISO date string: 'YYYY-MM-DD'
             required: [true, 'Ngày đến hạn tiếp theo không được để trống.']
         },
+        // Ngày gốc trong tháng (1–31), để tháng ngắn không kéo lệch các kỳ sau. null = khoản tạo trước khi
+        // có trường này: utils/recurringSchedule.js suy ra từ lịch sử và lưu lại ở lần trả kế tiếp.
+        dueDay: {
+            type: Number,
+            default: null,
+            validate: {
+                validator: value => value == null || (Number.isInteger(value) && value >= 1 && value <= 31),
+                message: 'Ngày gốc không hợp lệ.'
+            }
+        },
         endDate: {
             type: String, // Inclusive final due date; null means no fixed term.
             default: null,
@@ -101,6 +112,7 @@ const installmentSchema = new mongoose.Schema(
             transform: (doc, /** @type {Record<string, any>} */ ret) => {
                 ret.id = ret._id.toString();
                 ret.type = ret.type === 'income' ? 'income' : 'expense';
+                ret.dueDay = dueDayOf(ret);
                 delete ret.lastReminderPeriod;
                 ret.userId = ret.userId.toString();
                 if (ret.walletId) ret.walletId = ret.walletId.toString();

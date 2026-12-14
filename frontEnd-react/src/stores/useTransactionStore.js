@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { readFresh } from '../services/api';
 import { spendingService } from '../services/spendingService';
 import { registerMonthLoader, useSpendingStore } from './useSpendingStore';
-import { useWalletStore } from './useWalletStore';
+import { ledger, registerLedgerLinks } from './ledgerLinks';
 import { useToastStore } from './useToastStore';
 import { registerSessionStore } from './sessionStores';
 import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryIcon } from '../utils/categories';
@@ -90,13 +90,6 @@ const normalizeTxn = (t) => ({
   note: t.note || ''
 });
 
-/** Số dư ví theo thay đổi vừa ghi: cập nhật ngay, rồi để server (hoặc sổ đã tải) xác nhận lại. */
-function syncBalances(removed, added) {
-  const walletStore = useWalletStore.getState();
-  walletStore?.applyBalanceChange?.(removed, added);
-  walletStore?.syncWalletBalances?.();
-}
-
 export const useTransactionStore = create((storeSet, storeGet) => {
 const set = storeSet;
 const get = storeGet;
@@ -152,9 +145,7 @@ return ({
         set({ transactions: txns, loadedFrom: from, ...rangeState(res.range, from),
           isLoading: false, hasLoadedTransactions: true, loadFailed: false });
 
-        // Số dư server tính không đổi khi chỉ tải lại; tự cộng thì cần cộng lại theo sổ mới.
-        const walletStore = useWalletStore.getState();
-        if (walletStore && !walletStore.balancesFromServer) walletStore.syncWalletBalances?.();
+        ledger.transactionsReloaded();
         return { success: true, data: txns };
       } else {
         throw new Error(getUserErrorMessage(res, 'error.generic'));
@@ -330,7 +321,7 @@ return ({
           earliestDate: earlierDate(state.earliestDate, newTxn.date),
           transactionTotal: state.transactionTotal === null || alreadyLoaded ? state.transactionTotal : state.transactionTotal + 1,
           hasUserTransactions: newTxn.systemGenerated ? state.hasUserTransactions : true });
-        syncBalances([], [newTxn]);
+        ledger.transactionsChanged([], [newTxn]);
         return { success: true, data: newTxn };
       } else {
         throw new Error(getUserErrorMessage(res, 'error.generic'));
@@ -357,7 +348,7 @@ return ({
           : [updatedTxn, ...state.transactions];
       set({ transactions: updated, editingTransaction: null, isLoading: false,
         earliestDate: earlierDate(state.earliestDate, updatedTxn.date) });
-      syncBalances(previous ? [previous] : [], [updatedTxn]);
+      ledger.transactionsChanged(previous ? [previous] : [], [updatedTxn]);
       return { success: true, data: updatedTxn };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
@@ -374,7 +365,7 @@ return ({
       const updated = state.transactions.filter((t) => t.id !== id);
       set({ transactions: updated, isLoading: false,
         transactionTotal: state.transactionTotal === null ? null : Math.max(0, state.transactionTotal - 1) });
-      syncBalances(previous ? [previous] : [], []);
+      ledger.transactionsChanged(previous ? [previous] : [], []);
       return { success: true };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
@@ -395,7 +386,7 @@ return ({
     const updated = inLoadedRange(state, restored) ? [...others, restored] : others;
     set({ transactions: updated, earliestDate: earlierDate(state.earliestDate, restored.date),
       transactionTotal: state.transactionTotal === null ? null : state.transactionTotal + 1 });
-    syncBalances([], [restored]);
+    ledger.transactionsChanged([], [restored]);
     return { success: true, data: restored };
   },
 
@@ -430,11 +421,7 @@ return ({
         financialResetVersion: state.financialResetVersion + 1,
         isLoading: false
       }));
-      const walletStore = useWalletStore.getState();
-      useWalletStore.setState({ walletHistory: [] });
-      if (walletStore?.syncWalletBalances) {
-        walletStore.syncWalletBalances();
-      }
+      ledger.ledgerCleared();
       return { success: true };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   }
@@ -443,6 +430,13 @@ return ({
 
 // Đăng xuất thì đưa về trạng thái ban đầu (sessionStores.js).
 registerSessionStore(useTransactionStore);
+
+// Việc kho ví và kho hũ được nhờ kho này làm (ledgerLinks.js).
+registerLedgerLinks({
+  transactions: () => useTransactionStore.getState().transactions,
+  reloadTransactions: () => useTransactionStore.getState().fetchTransactions(),
+  reloadBudgets: () => useTransactionStore.getState().fetchBudgets(),
+});
 
 // Đổi tháng đang xem (useSpendingStore.setSelectedMonth): tháng đó và 6 tháng trước đã có thì đổi
 // ngay; chưa có thì tải xong mới đổi, để màn hình không bao giờ hiện một tháng thiếu giao dịch.

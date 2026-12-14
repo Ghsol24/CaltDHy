@@ -13,7 +13,7 @@ const { readFresh } = await import('../src/services/api.js');
 // after logout, without requiring a live database or listening socket.
 const source = (await readFile(new URL('../src/stores/useWalletStore.js', import.meta.url), 'utf8'))
   .replace(/^import .*;\n/gm, '').replace('export const useWalletStore', 'const useWalletStore');
-const factory = new Function('create', 'walletService', 'useTransactionStore', 'calculateWalletBalances',
+const factory = new Function('create', 'walletService', 'ledger', 'registerLedgerLinks', 'calculateWalletBalances',
   'sessionEpoch', 'scopedSet', 'scopedGet', 'getUserErrorMessage', 'registerSessionStore', 'readFresh', `${source}\nreturn useWalletStore;`);
 const wallet = { id: 'wallet-1', name: 'New wallet', initialBalance: 125000 };
 const activity = { id: 'event-1', walletId: wallet.id, walletName: wallet.name,
@@ -21,7 +21,7 @@ const activity = { id: 'event-1', walletId: wallet.id, walletName: wallet.name,
 const response = { success: true, data: wallet, activity };
 
 function harness(service) {
-  return factory(create, service, { getState: () => ({ transactions: [] }) }, calculateWalletBalances,
+  return factory(create, service, { transactions: () => [] }, () => {}, calculateWalletBalances,
     sessionEpoch, scopedSet, scopedGet, error => error.message || 'Request failed', (store) => store, readFresh);
 }
 

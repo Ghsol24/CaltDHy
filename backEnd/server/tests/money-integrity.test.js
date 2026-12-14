@@ -283,6 +283,67 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(leap.status, 201, JSON.stringify(leap.body));
     });
 
+    it('a recurring item due on the 31st returns to the 31st after February', async () => {
+        const c = await client(), w = await wallet(c, 1000000);
+        const created = await c.send('post', '/api/jars/installments', { name: 'Rent', amount: 100, category: 'Bills',
+            cycle: 'monthly', nextDueDate: '2026-01-31', walletId: w });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        assert.equal(created.body.data.dueDay, 31);
+        const url = '/api/jars/installments/' + created.body.data.id;
+        const pay = async period => {
+            const response = await c.send('patch', url + '/pay', { period });
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            return response.body.data;
+        };
+        const edit = async body => {
+            const response = await c.send('put', url, body);
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            return response.body.data;
+        };
+        assert.equal((await pay('2026-01-31')).nextDueDate, '2026-02-28');
+        // The edit form always sends the due date back, so a rename must not turn 28 into the new base day.
+        assert.equal((await edit({ name: 'Rent 2', cycle: 'monthly', nextDueDate: '2026-02-28' })).dueDay, 31);
+        // Yearly shows a day February really has, and switching back keeps the 31st.
+        assert.equal((await edit({ cycle: 'yearly', nextDueDate: '2026-02-28' })).dueDay, 29);
+        assert.equal((await edit({ cycle: 'monthly', nextDueDate: '2026-02-28' })).dueDay, 31);
+        assert.equal((await pay('2026-02-28')).nextDueDate, '2026-03-31');
+        assert.equal((await pay('2026-03-31')).nextDueDate, '2026-04-30');
+        // Picking another date is how the person changes the base day.
+        assert.equal((await edit({ nextDueDate: '2026-04-15' })).dueDay, 15);
+        assert.equal((await pay('2026-04-15')).nextDueDate, '2026-05-15');
+        assert.deepEqual((await Transaction.find({ userId: c.userId }).sort({ period: 1 }).lean()).map(tx => tx.period),
+            ['2026-01-31', '2026-02-28', '2026-03-31', '2026-04-15']);
+        // A client cannot set the base day directly.
+        assert.equal((await edit({ dueDay: 3 })).dueDay, 15);
+    });
+
+    it('items that drifted before the base day existed recover on the next payment, also after a data reset', async () => {
+        const c = await client(), w = await wallet(c, 1000000);
+        const legacy = async () => {
+            const id = new mongoose.Types.ObjectId();
+            const entry = cycleDate => ({ amount: 100, paidDate: cycleDate, cycleDate, createdAt: new Date() });
+            await Installment.collection.insertOne({ _id: id, userId: new mongoose.Types.ObjectId(c.userId), type: 'expense',
+                name: 'Old plan', category: 'Bills', icon: 'x', amount: 100, cycle: 'monthly', nextDueDate: '2026-04-28',
+                endDate: null, walletId: new mongoose.Types.ObjectId(w), active: true, totalPaid: 300,
+                history: ['2026-03-28', '2026-02-28', '2026-01-31'].map(entry) });
+            return id.toString();
+        };
+        const paidNow = await legacy(), resetFirst = await legacy();
+        const listed = (await c.agent.get('/api/jars/installments')).body.data;
+        assert.deepEqual(listed.map(item => item.dueDay), [31, 31]);
+        assert.equal((await Installment.findById(paidNow)).dueDay, null, 'a read must not write');
+
+        const paid = await c.send('patch', '/api/jars/installments/' + paidNow + '/pay', { period: '2026-04-28' });
+        assert.equal(paid.status, 200, JSON.stringify(paid.body));
+        assert.equal(paid.body.data.nextDueDate, '2026-05-31');
+        assert.equal((await Installment.findById(paidNow)).dueDay, 31);
+
+        assert.equal((await c.send('post', '/api/spending/reset-data', {})).status, 200);
+        const kept = await Installment.findById(resetFirst);
+        assert.deepEqual([kept.dueDay, kept.history.length, kept.totalPaid], [31, 0, 0]);
+        assert.equal((await Installment.findById(paidNow)).dueDay, 31);
+    });
+
     it('an ended recurring link does not block archiving a settled wallet', async () => {
         const c = await client(), defaultWallet = await wallet(c, 0, { isDefault: true });
         const source = await wallet(c, 100);
@@ -560,17 +621,18 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
     });
 
 
-    it('development cleanup removes only the selected account sessions, receipts, money fence and expected days', async () => {
+    it('development cleanup removes every collection of the selected account and nothing else', async () => {
         const connection = await mongoose.createConnection(db.getUri('caltdhy_test')).asPromise();
         try {
             const selected = new mongoose.Types.ObjectId(), untouched = new mongoose.Types.ObjectId();
             for (const name of ['users', 'moneylocks']) {
                 await connection.db.collection(name).insertMany([{ _id: selected }, { _id: untouched }]);
             }
-            for (const name of ['authsessions', 'idempotencyreceipts', 'expectedhighspenddays', 'transactionrevisions']) {
+            const { cleanup, COLLECTIONS } = require('../scripts/cleanup-users');
+            const owned = COLLECTIONS.filter(name => !['users', 'moneylocks'].includes(name));
+            for (const name of owned) {
                 await connection.db.collection(name).insertMany([{ userId: selected }, { userId: untouched }]);
             }
-            const { cleanup } = require('../scripts/cleanup-users');
             const options = { mongoUri: db.getUri('caltdhy_test'), expectedDb: 'caltdhy_test', userIds: [selected.toString()] };
             const preview = await cleanup(options);
             assert.equal(preview.counts.moneylocks, 1); assert.equal(preview.counts.authsessions, 1);
@@ -581,7 +643,10 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
             assert.equal(result.deleted.idempotencyreceipts, 1);
             assert.equal(result.deleted.expectedhighspenddays, 1);
             assert.equal(result.deleted.transactionrevisions, 1);
-            for (const name of ['users', 'moneylocks', 'authsessions', 'idempotencyreceipts', 'expectedhighspenddays', 'transactionrevisions']) {
+            assert.equal(result.deleted.debts, 1);
+            assert.equal(result.deleted.financesettings, 1);
+            assert.equal(result.deleted.walletactivities, 1);
+            for (const name of COLLECTIONS) {
                 const filter = ['users', 'moneylocks'].includes(name) ? { _id: untouched } : { userId: untouched };
                 assert.equal(await connection.db.collection(name).countDocuments(), 1);
                 assert.equal(await connection.db.collection(name).countDocuments(filter), 1);
@@ -686,6 +751,88 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
                 assert.deepEqual(writes, [], url);
             }
         } finally { mongo.off('commandStarted', record); }
+    });
+
+    it('only the reviewed routes that cannot move money skip the balance check', () => {
+        const skipped = [];
+        const walk = (stack, prefix) => {
+            for (const layer of stack) {
+                if (layer.route) {
+                    for (const { handle, method } of layer.route.stack) {
+                        if (handle.verifiesBalances === false) skipped.push(method.toUpperCase() + ' ' + prefix + layer.route.path);
+                    }
+                } else if (layer.name === 'router') walk(layer.handle.stack, prefix);
+            }
+        };
+        for (const [prefix, file] of [['/api/spending', 'spending'], ['/api/debts', 'debts'], ['/api/jars', 'jars'], ['/api/wallets', 'wallets']]) {
+            walk(require('../routes/' + file).stack, prefix);
+        }
+        // Thêm route vào đây chỉ khi nó không ghi vào ví, giao dịch, hũ hay số tiền của khoản định kỳ.
+        assert.deepEqual(skipped.sort(), [
+            'DELETE /api/debts/:id',
+            'DELETE /api/debts/:id/payments/:paymentId',
+            'PATCH /api/jars/installments/:id/toggle',
+            'POST /api/debts/',
+            'POST /api/debts/:id/payments',
+            'PUT /api/debts/:id',
+            'PUT /api/spending/budget',
+            'PUT /api/spending/categories'
+        ]);
+    });
+
+    it('routes without a balance check leave money alone and stay locked, idempotent writes; the others still sum the ledger', async () => {
+        const c = await client(), w = await wallet(c, 1000), j = await jar(c, 100), bill = await installment(c, w);
+        const entry = (await c.send('post', '/api/spending', spending(w, 100))).body.data.id;
+        const seen = [];
+        const record = (event) => seen.push({ name: event.commandName, collection: event.command[event.commandName] });
+        const mongo = mongoose.connection.getClient();
+        const run = async (method, url, body, status) => {
+            seen.length = 0;
+            const key = crypto.randomUUID(), response = await c.send(method, url, body, key);
+            assert.equal(response.status, status, url + ' ' + JSON.stringify(response.body));
+            const commands = seen.slice();
+            assert.deepEqual((await c.send(method, url, body, key)).body, response.body, 'a retry replays the answer: ' + url);
+            return { body: response.body, commands };
+        };
+        const sumsLedger = commands => commands.some(({ name, collection }) => name === 'aggregate' && collection === 'transactions');
+        const balances = await getAllWalletBalances(c.userId);
+        mongo.on('commandStarted', record);
+        try {
+            const created = await run('post', '/api/debts', { direction: 'lent', person: 'An', amount: 500, startDate: date }, 201);
+            const debt = '/api/debts/' + created.body.data.id;
+            const payment = await run('post', debt + '/payments', { amount: 200, date }, 201);
+            const quiet = [created, payment,
+                await run('put', debt, { note: 'x' }, 200),
+                await run('delete', debt + '/payments/' + payment.body.data.payments[0].id, undefined, 200),
+                await run('delete', debt, undefined, 200),
+                await run('put', '/api/spending/budget?month=2099-01', { budgets: { Food: 5000 } }, 200),
+                await run('put', '/api/spending/categories', { categories: ['Food', 'Bills'] }, 200),
+                await run('patch', '/api/jars/installments/' + bill + '/toggle', undefined, 200)];
+            for (const { commands } of quiet) {
+                assert.equal(sumsLedger(commands), false);
+                assert.ok(commands.some(({ name, collection }) => name === 'update' && collection === 'moneylocks'));
+                assert.ok(commands.some(({ name, collection }) => name === 'insert' && collection === 'idempotencyreceipts'));
+                const moneyWrites = commands.filter(({ name, collection }) => ['insert', 'update', 'delete', 'findAndModify'].includes(name)
+                    && ['wallets', 'transactions', 'jars'].includes(collection));
+                assert.deepEqual(moneyWrites, []);
+            }
+            const checked = [
+                await run('post', '/api/spending', spending(w, 10), 201),
+                await run('put', '/api/spending/' + entry, spending(w, 90), 200),
+                await run('patch', '/api/jars/' + j + '/deposit', { amount: 5, walletId: w }, 200),
+                await run('put', '/api/jars/installments/' + bill, { amount: 120 }, 200),
+                await run('put', '/api/wallets/' + w, { name: 'Renamed' }, 200),
+                await run('delete', '/api/spending/' + entry, undefined, 200)
+            ];
+            for (const { commands } of checked) {
+                assert.equal(sumsLedger(commands), true);
+                // One wallet read for the check itself, not two.
+                const check = commands.slice(commands.findIndex(({ name, collection }) => name === 'aggregate' && collection === 'transactions'));
+                assert.equal(check.filter(({ name, collection }) => name === 'find' && collection === 'wallets').length, 0);
+            }
+        } finally { mongo.off('commandStarted', record); }
+        assert.equal((await getAllWalletBalances(c.userId))[w], balances[w] + 100 - 10 - 5);
+        assert.equal((await c.send('post', '/api/spending', spending(w, 1000000))).status, 409);
     });
 
     it('opening the app in several tabs at once creates exactly one starting wallet', async () => {

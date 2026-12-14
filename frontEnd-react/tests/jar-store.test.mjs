@@ -11,7 +11,7 @@ const trip = { _id: 'trip', name: 'Du lịch', target: 10_000_000, current: 2_00
   history: [{ _id: 'e1', type: 'deposit', amount: 2_000_000, reason: 'Mở hũ', date: '2026-01-02T00:00:00.000Z' }] };
 const laptop = { _id: 'laptop', name: 'Laptop', target: 30_000_000, current: 0 };
 const rent = { _id: 'rent', name: 'Tiền nhà', category: 'Housing & Bills', amount: 5_000_000,
-  nextDueDate: inThisMonth('10'), walletId: { _id: 'bank', name: 'Ngân hàng' }, active: true };
+  nextDueDate: inThisMonth('10'), dueDay: 10, walletId: { _id: 'bank', name: 'Ngân hàng' }, active: true };
 const phone = { _id: 'phone', name: 'Trả góp điện thoại', amount: 900_000, totalAmount: 10_800_000,
   totalMonths: 12, paidMonths: 3, nextDueDate: inThisMonth('20'), walletId: 'cash', isActive: false };
 
@@ -43,11 +43,12 @@ test('loading normalises jars and recurring items for the screens', async (t) =>
   assert.deepEqual(store().jars[1].history, []);
   assert.deepEqual(store().installments[0], {
     id: 'rent', type: 'expense', name: 'Tiền nhà', category: 'Housing & Bills', icon: 'recurring', amount: 5_000_000,
-    cycle: 'monthly', nextDueDate: inThisMonth('10'), endDate: null, active: true, totalPaid: 0, history: [],
+    cycle: 'monthly', nextDueDate: inThisMonth('10'), dueDay: 10, endDate: null, active: true, totalPaid: 0, history: [],
     totalAmount: 5_000_000, remainingAmount: 0, monthlyAmount: 5_000_000, dueDate: inThisMonth('10'),
     totalMonths: 0, paidMonths: 0, walletId: 'bank', isActive: true
   });
   const paused = store().installments[1];
+  assert.equal(paused.dueDay, null, 'an older server does not send the base day');
   assert.deepEqual([paused.active, paused.isActive, paused.walletId, paused.totalAmount, paused.totalMonths, paused.paidMonths],
     [false, false, 'cash', 10_800_000, 12, 3]);
 });

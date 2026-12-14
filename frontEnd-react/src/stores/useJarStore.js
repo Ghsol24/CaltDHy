@@ -3,8 +3,7 @@ import { sessionEpoch, scopedSet, scopedGet } from '../services/sessionRuntime';
 import { create } from 'zustand';
 import { readFresh } from '../services/api';
 import { jarsService } from '../services/jarsService';
-import { useTransactionStore } from './useTransactionStore';
-import { useWalletStore } from './useWalletStore';
+import { ledger } from './ledgerLinks';
 import { registerSessionStore } from './sessionStores';
 
 const normalizeJar = (j) => ({
@@ -38,6 +37,8 @@ const normalizeInstallment = (i) => ({
   amount: Number(i.amount) || 0,
   cycle: i.cycle || 'monthly',
   nextDueDate: i.nextDueDate || null,
+  // Ngày gốc trong tháng: khoản ngày 31 vẫn là 31 khi kỳ này rơi vào 28/2. Thiếu khi server bản cũ.
+  dueDay: Number(i.dueDay) || null,
   endDate: i.endDate || null,
   active: i.active !== undefined ? i.active : (i.isActive !== undefined ? i.isActive : true),
   totalPaid: Number(i.totalPaid) || 0,
@@ -121,8 +122,8 @@ return ({
       const updated = get().jars.map((jar) => (jar.id === id ? updatedJar : jar));
       set({ jars: updated });
       // Tự động đồng bộ giao dịch và số dư ví sau khi nạp/rút hũ
-      useTransactionStore.getState()?.fetchTransactions?.();
-      useWalletStore.getState()?.fetchWallets?.();
+      void ledger.reloadTransactions();
+      void ledger.reloadWallets();
       return { success: true, data: updatedJar };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
@@ -162,8 +163,8 @@ return ({
 
       // Đồng bộ lại transactions và budgets nếu category hoặc name có thay đổi
       if (data && (data.category !== undefined || data.name !== undefined)) {
-        useTransactionStore.getState()?.fetchTransactions?.();
-        useTransactionStore.getState()?.fetchBudgets?.();
+        void ledger.reloadTransactions();
+        void ledger.reloadBudgets();
       }
 
       return { success: true, data: updatedInst };
@@ -180,8 +181,8 @@ return ({
       const updated = get().installments.map((item) => (item.id === id ? updatedInst : item));
       set({ installments: updated });
       // Tự động đồng bộ giao dịch chi tiêu mới và số dư ví sau khi thanh toán định kỳ
-      useTransactionStore.getState()?.fetchTransactions?.();
-      useWalletStore.getState()?.fetchWallets?.();
+      void ledger.reloadTransactions();
+      void ledger.reloadWallets();
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
 
