@@ -546,14 +546,14 @@ function blendCssColor(color, background) {
     await settingsButton.click();
     const settingsDialog = page.getByRole('dialog', { name: 'Cài đặt' });
     await expect(settingsDialog).toBeVisible();
-    await expect(settingsDialog.locator('.account-header-desc')).toHaveText('Giao diện và ngôn ngữ');
-    await expect(settingsDialog.locator('.settings-nav-group').nth(1).locator('p')).toHaveText('GIAO DIỆN VÀ NGÔN NGỮ');
-    await expect(settingsDialog.getByRole('button', { name: 'Ngôn ngữ & khu vực' })).toHaveAttribute('aria-current', 'page');
-    for (const label of ['Hồ sơ', 'Bảo mật', 'Dữ liệu & quyền riêng tư', 'Giao diện', 'Hướng dẫn sử dụng', 'Đăng xuất']) {
+    await expect(settingsDialog.locator('.account-header-desc')).toHaveText('Ứng dụng');
+    await expect(settingsDialog.locator('.settings-nav-group').nth(1).locator('p')).toHaveText('Ứng dụng');
+    await expect(settingsDialog.getByRole('button', { name: 'Ngôn ngữ & tiền' })).toHaveAttribute('aria-current', 'page');
+    for (const label of ['Hồ sơ', 'Đăng nhập & bảo mật', 'Dữ liệu & sao lưu', 'Giao diện', 'Thông báo', 'Hướng dẫn sử dụng', 'Giới thiệu', 'Đăng xuất']) {
       await expect(settingsDialog.getByRole('button', { name: label, exact: true })).toBeVisible();
     }
     const languageGroup = settingsDialog.getByRole('group', { name: 'Ngôn ngữ' });
-    const currencyGroup = settingsDialog.getByRole('group', { name: 'Đơn vị tiền hiển thị' });
+    const currencyGroup = settingsDialog.getByRole('group', { name: 'Tiền hiển thị' });
     await expect(languageGroup.getByRole('button')).toHaveCount(3);
     await expect(currencyGroup.getByRole('button', { name: 'VND' })).toHaveAttribute('aria-pressed', 'true');
     // Đợt 16c: máy chủ có tỷ giá thì USD bật, kèm dòng tỷ giá và nguồn.
@@ -561,9 +561,9 @@ function blendCssColor(color, background) {
     await expect(settingsDialog.locator('.settings-info-note')).toContainText('1 USD = 25.000 VND');
     await expect(settingsDialog.locator('.settings-info-note')).toContainText('Nguồn: Tỷ giá kiểm thử');
     for (const [buttonName, locale, groupTitle] of [
-      ['English', 'en', 'Appearance and language'],
-      ['简体中文', 'zh-CN', '界面与语言'],
-      ['Tiếng Việt', 'vi', 'Giao diện và ngôn ngữ']
+      ['English', 'en', 'App'],
+      ['简体中文', 'zh-CN', '应用'],
+      ['Tiếng Việt', 'vi', 'Ứng dụng']
     ]) {
       await page.locator('.settings-center-dialog').getByRole('button', { name: buttonName, exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('lang', locale);
@@ -573,15 +573,15 @@ function blendCssColor(color, background) {
         `${locale}: Settings không được tràn ngang`);
     }
     await settingsDialog.getByRole('button', { name: 'Giao diện', exact: true }).click();
-    await expect(settingsDialog.locator('.account-header-desc')).toHaveText('Giao diện và ngôn ngữ');
+    await expect(settingsDialog.locator('.account-header-desc')).toHaveText('Ứng dụng');
     const themeGroup = settingsDialog.getByRole('group', { name: 'Chọn giao diện' });
     await expect(themeGroup.getByRole('button')).toHaveCount(4);
     await themeGroup.getByRole('button', { name: 'Giao diện Tối' }).click();
     await expect(page.locator('html')).toHaveClass(/dark-theme/);
     await themeGroup.getByRole('button', { name: 'Giao diện Sáng' }).click();
     await expect(page.locator('html')).toHaveClass(/light-theme/);
-    await settingsDialog.getByRole('button', { name: 'Dữ liệu & quyền riêng tư' }).click();
-    await expect(settingsDialog.locator('.account-header-desc')).toHaveText('Quản lý Tài khoản');
+    await settingsDialog.getByRole('button', { name: 'Dữ liệu & sao lưu' }).click();
+    await expect(settingsDialog.locator('.account-header-desc')).toHaveText('Tài khoản');
     const downloadPromise = page.waitForEvent('download');
     await settingsDialog.getByRole('button', { name: 'Xuất JSON' }).click();
     const backupDownload = await downloadPromise;
@@ -589,14 +589,17 @@ function blendCssColor(color, background) {
     const backup = JSON.parse(fs.readFileSync(await backupDownload.path(), 'utf8'));
     assert.equal(backup.user.email, emailA);
     assert.ok(Array.isArray(backup.wallets) && Array.isArray(backup.budgets));
-    await settingsDialog.getByRole('button', { name: 'Hướng dẫn sử dụng', exact: true }).click();
+    await settingsDialog.getByRole('button', { name: 'Giới thiệu', exact: true }).click();
     await expect(settingsDialog.locator('.account-header-desc')).toHaveText('Hỗ trợ');
-    await settingsDialog.getByRole('button', { name: 'Mở hướng dẫn' }).click();
+    await expect(settingsDialog.locator('.settings-about-brand')).toContainText(/Phiên bản \d+\.\d+/);
+    // The guide opens directly: no page in between with a second "open" button.
+    await settingsDialog.getByRole('button', { name: 'Hướng dẫn sử dụng', exact: true }).click();
+    await expect(settingsDialog).toHaveCount(0);
     const guideDialog = page.getByRole('dialog', { name: 'Hướng dẫn sử dụng CaltDHy' });
     await expect(guideDialog).toBeVisible();
     await guideDialog.getByRole('button', { name: 'Đóng hướng dẫn' }).click();
     await settingsButton.click();
-    await expect(settingsDialog.getByRole('button', { name: 'Ngôn ngữ & khu vực' })).toHaveAttribute('aria-current', 'page');
+    await expect(settingsDialog.getByRole('button', { name: 'Ngôn ngữ & tiền' })).toHaveAttribute('aria-current', 'page');
     await settingsDialog.getByRole('button', { name: 'Đóng trung tâm cài đặt' }).click();
     await expect(settingsDialog).toHaveCount(0);
     await expect(settingsButton).toBeFocused();
@@ -605,7 +608,7 @@ function blendCssColor(color, background) {
     const profileDialog = page.getByRole('dialog', { name: 'Cài đặt' });
     await profileDialog.getByRole('button', { name: 'Hồ sơ', exact: true }).click();
     await expect(profileDialog.getByRole('button', { name: 'Hồ sơ', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(profileDialog.locator('.account-header-desc')).toHaveText('Quản lý Tài khoản');
+    await expect(profileDialog.locator('.account-header-desc')).toHaveText('Tài khoản');
     const displayName = profileDialog.locator('#acc-display-name');
     await displayName.fill('Tên chưa lưu');
     await profileDialog.getByRole('button', { name: 'Đóng trung tâm cài đặt' }).click();
@@ -629,7 +632,7 @@ function blendCssColor(color, background) {
   await check('password strength, external Settings tab changes and Escape stay in sync', async () => {
     await page.locator('.user-chip').click();
     const dialog = page.getByRole('dialog', { name: 'Cài đặt' });
-    await dialog.getByRole('button', { name: 'Bảo mật', exact: true }).click();
+    await dialog.getByRole('button', { name: 'Đăng nhập & bảo mật', exact: true }).click();
     const newPassword = dialog.locator('#acc-new-password');
     await page.evaluate(() => {
       window.__keydownAdds = 0;
@@ -653,8 +656,8 @@ function blendCssColor(color, background) {
     assert.equal(keydownAdds, 0, 'Gõ mật khẩu không được gắn lại listener Escape');
     await newPassword.fill('');
     await page.locator('.user-chip').evaluate((element) => element.click());
-    await expect(dialog.getByRole('button', { name: 'Ngôn ngữ & khu vực' })).toHaveAttribute('aria-current', 'page');
-    await dialog.getByRole('button', { name: 'Bảo mật', exact: true }).click();
+    await expect(dialog.getByRole('button', { name: 'Ngôn ngữ & tiền' })).toHaveAttribute('aria-current', 'page');
+    await dialog.getByRole('button', { name: 'Đăng nhập & bảo mật', exact: true }).click();
     await dialog.locator('#acc-new-password').fill('Aa1!aaaaaaaa');
     await dialog.locator('#acc-new-password').press('Escape');
     await expect(page.getByRole('dialog', { name: 'Bỏ thay đổi chưa lưu?' })).toBeVisible();
@@ -1500,16 +1503,21 @@ function blendCssColor(color, background) {
     const mobileSettingsDialog = mobilePage.locator('.settings-center-dialog');
     await expect(mobileSettingsDialog).toBeVisible();
     await expect(mobileSettingsDialog).toHaveAccessibleName('Cài đặt');
-    await expect(mobileSettingsDialog.getByRole('group', { name: 'Chọn giao diện' }).getByRole('button')).toHaveCount(4);
+    await expect(mobileSettingsDialog.locator('.settings-nav-list .settings-nav-item')).toHaveCount(9);
     const mobileSettingsBox = await mobileSettingsDialog.boundingBox();
     assert.ok(mobileSettingsBox && mobileSettingsBox.width >= 389 && mobileSettingsBox.height >= 843,
       'Settings Center phải chiếm toàn màn hình trên mobile');
-    await mobileSettingsDialog.getByRole('button', { name: 'Ngôn ngữ & khu vực', exact: true }).click();
-    const mobileCurrencyGroup = mobileSettingsDialog.getByRole('group', { name: 'Đơn vị tiền hiển thị' });
+    const mobileCurrencyRow = mobileSettingsDialog.getByRole('button', { name: /^Tiền hiển thị/ });
+    await expect(mobileCurrencyRow).toContainText('VND');
+    await mobileCurrencyRow.click();
+    const mobileCurrencyGroup = mobilePage.getByRole('group', { name: 'Tiền hiển thị' });
     await expect(mobileCurrencyGroup.getByRole('button', { name: 'VND' })).toHaveAttribute('aria-pressed', 'true');
     await expect(mobileCurrencyGroup.getByRole('button', { name: 'USD' })).toBeEnabled();
-    await expect(mobileSettingsDialog.getByRole('button', { name: 'CNY' })).toHaveCount(0);
-    await mobileSettingsDialog.getByRole('button', { name: 'Quay lại cài đặt' }).click();
+    await expect(mobileCurrencyGroup.getByRole('button')).toHaveCount(2);
+    await expect(mobilePage.locator('.settings-choice-sheet .settings-info-note')).toContainText('1 USD = 25.000 VND');
+    await mobileCurrencyGroup.getByRole('button', { name: 'VND' }).click();
+    await expect(mobileCurrencyGroup).toHaveCount(0);
+    await expect(mobileCurrencyRow).toBeFocused();
     await expect(mobileSettingsDialog).toHaveAccessibleName('Cài đặt');
     await expect(mobileSettingsDialog.locator('.settings-center-content')).toBeHidden();
     await mobileSettingsDialog.locator('.settings-user-summary').click();
@@ -1555,7 +1563,7 @@ function blendCssColor(color, background) {
     }
     const observerStartsBeforeVietnamese = await mobilePage.evaluate(() => window.__localizationObserverStarts);
     await mobilePage.locator('.user-chip').click();
-    await mobilePage.getByRole('button', { name: '语言与地区' }).click();
+    await mobilePage.getByRole('button', { name: /^语言/ }).click();
     await mobilePage.getByRole('button', { name: 'Tiếng Việt', exact: true }).click();
     await expect(mobilePage.locator('html')).toHaveAttribute('lang', 'vi');
     await expect(mobilePage.locator('.mobile-primary-nav')).toContainText('Trang chủ');

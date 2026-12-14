@@ -1,5 +1,5 @@
 // Strings used only by screens that load on demand: the notification settings, the home reminder card,
-// the email-preferences page, the theme picker and the income balance hint. Kept out of translations.js
+// the email-preferences page, the Settings dialog and the income balance hint. Kept out of translations.js
 // so they stay out of the initial bundle; each of those screens imports this file, which registers the
 // strings before it renders.
 import { registerTranslations } from './translations';
@@ -28,6 +28,11 @@ registerTranslations({
     'notify.managePause': 'Tạm dừng 30 ngày', 'notify.manageTurnOff': 'Tắt hẳn email nhắc',
     'notify.managePaused': 'Đã tạm dừng email nhắc trong 30 ngày. Bạn có thể nhận lại sớm hơn trong Cài đặt > Thông báo.',
     'notify.manageOff': 'Đã tắt email nhắc. Bạn có thể bật lại trong Cài đặt > Thông báo.',
+    'settings.signInSecurity': 'Đăng nhập & bảo mật', 'settings.dataBackup': 'Dữ liệu & sao lưu',
+    'settings.languageCurrency': 'Ngôn ngữ & tiền', 'settings.about': 'Giới thiệu',
+    'settings.twoFactorOn': '2 lớp: bật', 'settings.twoFactorOff': '2 lớp: tắt', 'settings.version': 'Phiên bản {version}',
+    'settings.joined': 'Ngày tham gia', 'settings.savedTransactions': 'Giao dịch đã lưu', 'settings.budgetLimits': 'Hạn mức ngân sách',
+    'settings.accountId': 'Mã tài khoản', 'settings.copy': 'Sao chép', 'settings.copied': 'Đã sao chép',
     'settings.on': 'Bật', 'settings.off': 'Tắt',
     'settings.theme.darkDesc': 'Nền tối, dịu mắt khi thiếu sáng', 'settings.theme.lightDesc': 'Nền trắng, rõ nét ban ngày',
     'settings.theme.creamDesc': 'Tông giấy ấm, dễ đọc lâu', 'settings.theme.greenDesc': 'Sắc xanh lá nhẹ, tươi mát',
@@ -57,6 +62,11 @@ registerTranslations({
     'notify.managePause': 'Pause for 30 days', 'notify.manageTurnOff': 'Turn reminder emails off',
     'notify.managePaused': 'Reminder emails are paused for 30 days. You can resume sooner in Settings > Notifications.',
     'notify.manageOff': 'Reminder emails are off. You can turn them back on in Settings > Notifications.',
+    'settings.signInSecurity': 'Sign-in & security', 'settings.dataBackup': 'Data & backup',
+    'settings.languageCurrency': 'Language & currency', 'settings.about': 'About',
+    'settings.twoFactorOn': '2-step: on', 'settings.twoFactorOff': '2-step: off', 'settings.version': 'Version {version}',
+    'settings.joined': 'Joined', 'settings.savedTransactions': 'Saved transactions', 'settings.budgetLimits': 'Budget limits',
+    'settings.accountId': 'Account ID', 'settings.copy': 'Copy', 'settings.copied': 'Copied',
     'settings.on': 'On', 'settings.off': 'Off',
     'settings.theme.darkDesc': 'Dark background, easy in low light', 'settings.theme.lightDesc': 'White background, crisp in daylight',
     'settings.theme.creamDesc': 'Warm paper tone for long reading', 'settings.theme.greenDesc': 'Soft, fresh green tint',
@@ -86,6 +96,11 @@ registerTranslations({
     'notify.managePause': '暂停 30 天', 'notify.manageTurnOff': '关闭提醒邮件',
     'notify.managePaused': '提醒邮件已暂停 30 天。您可以在“设置 > 通知”中提前恢复。',
     'notify.manageOff': '提醒邮件已关闭。您可以在“设置 > 通知”中重新开启。',
+    'settings.signInSecurity': '登录与安全', 'settings.dataBackup': '数据与备份',
+    'settings.languageCurrency': '语言与货币', 'settings.about': '关于',
+    'settings.twoFactorOn': '两步验证：开', 'settings.twoFactorOff': '两步验证：关', 'settings.version': '版本 {version}',
+    'settings.joined': '加入日期', 'settings.savedTransactions': '已保存的交易', 'settings.budgetLimits': '预算限额',
+    'settings.accountId': '账户 ID', 'settings.copy': '复制', 'settings.copied': '已复制',
     'settings.on': '开启', 'settings.off': '关闭',
     'settings.theme.darkDesc': '深色背景，弱光下更护眼', 'settings.theme.lightDesc': '白色背景，白天清晰易读',
     'settings.theme.creamDesc': '暖色纸张质感，适合长时间阅读', 'settings.theme.greenDesc': '清新柔和的浅绿色调',

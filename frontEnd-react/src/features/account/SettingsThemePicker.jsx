@@ -33,12 +33,12 @@ function ThemePreview({ colors }) {
   );
 }
 
-export function SettingsThemePicker({ theme, onChange, compact = false }) {
+export function SettingsThemePicker({ theme, onChange }) {
   const { t } = useTranslation();
 
   return (
     <div
-      className={`theme-grid settings-theme-grid${compact ? ' settings-theme-grid--compact' : ' settings-theme-grid--preview'}`}
+      className="theme-grid settings-theme-grid settings-theme-grid--preview"
       role="group"
       aria-label={t('settings.chooseTheme')}
     >
@@ -51,12 +51,10 @@ export function SettingsThemePicker({ theme, onChange, compact = false }) {
           aria-label={`${t('settings.appearance')} ${t(option.labelKey)}`}
           onClick={() => onChange(option.id)}
         >
-          {compact
-            ? <span className="theme-card__swatch theme-card__swatch--tone" style={{ '--theme-card__swatch-background': option.swatch }} aria-hidden="true" />
-            : <ThemePreview colors={option.preview} />}
+          <ThemePreview colors={option.preview} />
           <span className="theme-card__caption">
             <span className="theme-card__name">{t(option.labelKey)}</span>
-            {!compact && <span className="theme-card__desc">{t(option.descKey)}</span>}
+            <span className="theme-card__desc">{t(option.descKey)}</span>
           </span>
           <svg className="theme-card__check-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
             <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />

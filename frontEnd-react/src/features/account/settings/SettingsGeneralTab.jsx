@@ -1,37 +1,20 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { LOCALE_META, SUPPORTED_LOCALES } from '../../../i18n/translations';
-import { formatDate, formatNumber } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
-import { useCurrencyStore } from '../../../stores/useCurrencyStore';
-import { APP_TIMEZONE } from '../../../utils/appTimezone';
 import { setMoneyKeypadPreference, useMoneyKeypadPreference } from '../../../components/ui/money-keypad/moneyKeypadPref';
+import { CurrencyRateNote } from './CurrencyRateNote';
 
-// "Nguồn: X · Cập nhật: Y" với X là liên kết tới nhà cung cấp khi có (điều khoản nguồn yêu cầu ghi nguồn).
-function ExchangeRateMeta({ exchangeRate, lang, t }) {
-  const asOf = formatDate(exchangeRate.asOf, 'short', { locale: lang });
-  const marker = '\u0000';
-  const [before, after = ''] = t('settings.exchangeRateMeta', { source: marker, asOf }).split(marker);
-  const source = exchangeRate.sourceUrl
-    ? <a href={exchangeRate.sourceUrl} target="_blank" rel="noopener noreferrer">{exchangeRate.source}</a>
-    : exchangeRate.source;
-  return <>{before}{source}{after}</>;
-}
-
-export function SettingsGeneralTab({ activeTab, displayCurrency, exchangeRate, setDisplayCurrency, setLang, usdAvailable }) {
+/** Máy tính: ngôn ngữ, tiền hiển thị và bàn phím chung một trang. Điện thoại chọn từng mục trong SettingsHome. */
+export function SettingsGeneralTab({ activeTab, displayCurrency, setDisplayCurrency, setLang, usdAvailable }) {
   const { lang, t } = useTranslation();
-  const rateStatus = useCurrencyStore((state) => state.rateStatus);
-  const loadExchangeRate = useCurrencyStore((state) => state.loadExchangeRate);
   const moneyKeypad = useMoneyKeypadPreference();
-  const isGeneral = activeTab === 'general';
-  useEffect(() => {
-    if (isGeneral) void loadExchangeRate();
-  }, [isGeneral, loadExchangeRate]);
-  return (isGeneral && (
+  if (activeTab !== 'general') return null;
+  return (
     <div className="account-tab-pane">
       <div className="account-tab-intro">
-        <h3 className="account-tab-intro-title">{t('settings.languageRegion')}</h3>
+        <h3 className="account-tab-intro-title">{t('settings.languageCurrency')}</h3>
       </div>
-  
+
       <div className="settings-preference-list">
         <div className="settings-preference-row">
           <div>
@@ -62,13 +45,6 @@ export function SettingsGeneralTab({ activeTab, displayCurrency, exchangeRate, s
         </div>
         <div className="settings-preference-row">
           <div>
-            <strong>{t('settings.timeZone')}</strong>
-            <span>{t('settings.timeZoneHint')}</span>
-          </div>
-          <span className="settings-readonly-value">{Intl.DateTimeFormat().resolvedOptions().timeZone || APP_TIMEZONE}</span>
-        </div>
-        <div className="settings-preference-row">
-          <div>
             <strong>{t('settings.moneyKeypad')}</strong>
             <span>{t('settings.moneyKeypadHint')}</span>
           </div>
@@ -82,17 +58,8 @@ export function SettingsGeneralTab({ activeTab, displayCurrency, exchangeRate, s
           </div>
         </div>
       </div>
-  
-      {!usdAvailable ? (
-        <div id="usd-rate-unavailable" className="settings-info-note" role="note" aria-live="polite">
-          {t(rateStatus === 'loading' ? 'settings.exchangeRateLoading' : 'settings.usdUnavailable')}
-        </div>
-      ) : (
-        <div className="settings-info-note" role="note">
-          {t('settings.exchangeRate', { rate: formatNumber(exchangeRate.vndPerUsd, { locale: lang }) })}<br />
-          <ExchangeRateMeta exchangeRate={exchangeRate} lang={lang} t={t} />
-        </div>
-      )}
+
+      <CurrencyRateNote />
     </div>
-  )) || null;
+  );
 }
