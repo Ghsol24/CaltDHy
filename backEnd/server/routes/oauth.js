@@ -190,7 +190,8 @@ module.exports = function oauthRoutes({ consumeSecondFactor, TWO_FACTOR_FIELDS }
                     oauth: { [provider + 'Id']: profile.sub },
                     preferences: {
                         sidebarPinnedGroups: [...DEFAULT_SIDEBAR_PINNED_GROUPS],
-                        notifications: { locale: LOCALES.includes(attempt.locale) ? attempt.locale : 'vi' }
+                        notifications: { locale: LOCALES.includes(attempt.locale) ? attempt.locale : 'vi' },
+                        welcomePending: true
                     }
                 }], { session });
                 await Wallet.create([{ userId: user._id, name: 'Tiền mặt', type: 'cash', icon: '💵', initialBalance: 0, isDefault: true }], { session });

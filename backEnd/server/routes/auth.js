@@ -143,7 +143,8 @@ router.post('/register', async (req, res) => {
                 name: name.trim(), email: normalizeEmail(email), password: passwordHash, emailVerified: false,
                 preferences: {
                     sidebarPinnedGroups: [...DEFAULT_SIDEBAR_PINNED_GROUPS],
-                    notifications: { locale: notificationLocale }
+                    notifications: { locale: notificationLocale },
+                    welcomePending: true
                 }
             }], { session });
             await Wallet.create([{ userId: user._id, name: 'Tiền mặt', type: 'cash',

@@ -164,6 +164,7 @@ describe('Google / Facebook sign-in', { concurrency: false }, () => {
         assert.equal(session.status, 200);
         assert.deepEqual([session.body.user.email, session.body.user.name, session.body.user.emailVerified,
             session.body.user.hasPassword, session.body.user.linkedProviders], [email, 'New Person', true, false, ['google']]);
+        assert.equal(session.body.user.preferences.welcomePending, true);
         assert.ok(!JSON.stringify(session.body).includes(sub));
         const stored = await User.findOne({ email }).select('+password +oauth.googleId').lean();
         assert.equal(stored.password, undefined);
