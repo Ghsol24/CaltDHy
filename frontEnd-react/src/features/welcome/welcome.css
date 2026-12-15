@@ -152,7 +152,7 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry-title {
   margin: 0;
   color: inherit;
-  font-size: var(--jerry-title);
+  font-size: var(--jerry-title); /* scale-exempt: tiêu đề của cảnh, to theo màn hình */
   font-weight: 800;
   letter-spacing: -.035em;
   line-height: 1.12;
@@ -172,18 +172,19 @@ body:has(> .jerry) { overflow: hidden; }
   text-align: center;
   pointer-events: none;
 }
-.jerry-text p { margin: 0; max-width: 46ch; color: var(--jerry-soft); font-size: 15px; text-wrap: balance; }
+.jerry-text p { margin: 0; max-width: 46ch; color: var(--jerry-soft); font-size: var(--font-lg); text-wrap: balance; }
 .jerry-text--top { height: auto; padding-top: 8px; }
 .jerry-text--talk { --jerry-title: 42px; }
-.jerry-text--talk p { font-size: 18px; }
+.jerry[data-short] .jerry-text p { font-size: var(--font-sm); }
+.jerry .jerry-text--talk p { font-size: var(--font-xl); }
 .jerry[data-large] .jerry-text--talk { --jerry-title: 50px; }
-.jerry[data-large] .jerry-text--talk p { font-size: 22px; }
+.jerry[data-large] .jerry-text--talk p { font-size: 20px; }
 .jerry[data-keypad] .jerry-text--talk { --jerry-title: 36px; }
 .jerry[data-short] .jerry-text--talk { --jerry-title: 31px; }
 .jerry[data-short] .jerry-text--talk p { font-size: 16px; }
 .jerry-income {
   color: var(--jerry-pale);
-  font-size: var(--fit);
+  font-size: var(--fit); /* scale-exempt: co theo số chữ số */
   font-weight: 800;
   letter-spacing: -.045em;
   line-height: 1.1;
@@ -212,7 +213,7 @@ body:has(> .jerry) { overflow: hidden; }
 }
 .jerry:not([data-keypad]) .jerry-bar { inset-inline: 28px; }
 .jerry button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.jerry-bar button { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 14px; font-size: 15px; font-weight: 700; pointer-events: auto; }
+.jerry-bar button { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 14px; font-size: var(--font-lg); font-weight: 700; pointer-events: auto; }
 .jerry button:focus-visible { outline: 3px solid var(--jerry-pale); outline-offset: 2px; }
 .jerry .jerry-key:focus-visible { outline-color: var(--jerry-ink); outline-offset: -3px; }
 
@@ -240,13 +241,13 @@ body:has(> .jerry) { overflow: hidden; }
   height: var(--bill-text);
   padding: 24px 22px 6px;
 }
-.jerry-title--bill { font-size: 22px; letter-spacing: -.025em; line-height: 1.2; }
+.jerry-title--bill { font-size: 20px; letter-spacing: -.025em; line-height: 1.2; }
 .jerry[data-keypad] .jerry-title--bill { font-size: 24px; }
-.jerry[data-large] .jerry-title--bill { font-size: 27px; }
+.jerry[data-large] .jerry-title--bill { font-size: 24px; }
 .jerry[data-short] .jerry-bill__text { gap: 5px; padding-top: 14px; }
 .jerry[data-short] .jerry-title--bill { font-size: 20px; }
-.jerry[data-short] .jerry-title--bill.is-long { font-size: 17px; }
-.jerry-bill__amount { font-size: var(--fit); font-weight: 800; letter-spacing: -.04em; line-height: 1.15; white-space: nowrap; }
+.jerry[data-short] .jerry-title--bill.is-long { font-size: var(--font-lg); }
+.jerry-bill__amount { font-size: var(--fit); font-weight: 800; letter-spacing: -.04em; line-height: 1.15; white-space: nowrap; } /* scale-exempt: co theo số chữ số */
 .jerry-bill__amount.is-empty { opacity: .4; }
 .jerry-bill__rest {
   display: flex;
@@ -255,7 +256,7 @@ body:has(> .jerry) { overflow: hidden; }
   margin: 0;
   padding-top: 8px;
   border-top: 2px dashed rgba(16, 40, 28, .4);
-  font-size: var(--fit);
+  font-size: var(--fit); /* scale-exempt: co theo số chữ số */
   font-weight: 600;
   white-space: nowrap;
 }
@@ -285,11 +286,11 @@ body:has(> .jerry) { overflow: hidden; }
   gap: 6px;
   height: 0;
   color: var(--jerry-soft);
-  font-size: 13px;
+  font-size: var(--font-xs);
   font-weight: 700;
 }
 .jerry-jar__mark::after { content: ''; width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
-.jerry-jar__tip { position: absolute; left: 34%; top: 36%; width: 27%; font-size: 15px; font-weight: 700; line-height: 1.25; pointer-events: none; }
+.jerry-jar__tip { position: absolute; left: 34%; top: 27%; width: 27%; font-size: var(--font-sm); font-weight: 700; line-height: 1.25; pointer-events: none; }
 
 /* Thanh trượt thật cho bàn phím và trình đọc màn hình; chuột và ngón tay kéo thẳng trên hình. */
 .jerry-range { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
@@ -316,7 +317,7 @@ body:has(> .jerry) { overflow: hidden; }
   letter-spacing: -.01em;
   line-height: 1.35;
 }
-.jerry[data-large] .jerry-talk { font-size: 22px; }
+.jerry[data-large] .jerry-talk { font-size: 20px; }
 .jerry[data-keypad] .jerry-talk { left: 24px; width: calc(var(--jerry-panel-width) - 42px); }
 .jerry[data-short] .jerry-talk { font-size: 16px; }
 
@@ -334,13 +335,13 @@ body:has(> .jerry) { overflow: hidden; }
   height: var(--key-height, 56px);
   padding: 0;
   border-radius: 20px;
-  font-size: 31px;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: -.02em;
   line-height: 1;
   touch-action: manipulation;
 }
-.jerry .jerry-key.is-small { font-size: 23px; }
+.jerry .jerry-key.is-small { font-size: 24px; }
 .jerry-key:active { background: rgba(16, 40, 28, .16); }
 @media (hover: hover) { .jerry .jerry-key:hover { background: rgba(16, 40, 28, .08); } }
 
@@ -353,7 +354,7 @@ body:has(> .jerry) { overflow: hidden; }
   gap: 8px;
   width: calc(var(--jerry-panel-width) - 64px);
   border-bottom: 4px solid var(--jerry-ink);
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
 }
 .jerry-amount input {
@@ -365,7 +366,7 @@ body:has(> .jerry) { overflow: hidden; }
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: var(--fit);
+  font-size: var(--fit); /* scale-exempt: co theo số chữ số */
   font-weight: 800;
   letter-spacing: -.04em;
   line-height: 1.1;
@@ -374,21 +375,22 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry-amount input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
 .jerry-amount input::placeholder { color: rgba(16, 40, 28, .42); opacity: 1; }
 
-.jerry-saving { position: absolute; left: 24px; top: 46px; display: grid; width: calc(var(--jerry-panel-width) - 30px); font-size: 15px; font-weight: 600; text-wrap: balance; }
-.jerry-saving output { font-size: var(--fit); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
+.jerry-saving { position: absolute; left: 24px; top: 46px; display: grid; width: calc(var(--jerry-panel-width) - 30px); font-size: var(--font-lg); font-weight: 600; text-wrap: balance; }
+.jerry-saving output { font-size: var(--fit); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; } /* scale-exempt: co theo số chữ số */
 .jerry-saving span + span { margin-top: 8px; }
-.jerry[data-short] .jerry-saving { width: calc(var(--jerry-panel-width) - 26px); font-size: 13px; }
+.jerry[data-keypad] .jerry-saving { width: calc(var(--jerry-panel-width) - 26px); font-size: var(--font-sm); }
 .jerry-steppers { position: absolute; left: 4px; top: 166px; display: flex; gap: 6px; }
 .jerry[data-keypad] .jerry-steppers { top: 158px; }
 .jerry[data-short] .jerry-steppers { top: 152px; }
-.jerry :is(.jerry-steppers, .jerry-pockets__foot) .jerry-key { width: 72px; height: 54px; font-size: 34px; }
+.jerry :is(.jerry-steppers, .jerry-pockets__foot) .jerry-key { width: 72px; height: 54px; font-size: 32px; }
 
 /* ── Câu 4: ngăn ví ── */
 .jerry-pockets__head { position: absolute; inset: 32px 22px auto; }
-.jerry-title--pockets { font-size: min(26px, calc(var(--jerry-wallet) / 15.6)); letter-spacing: -.03em; line-height: 1.15; }
-.jerry[data-keypad] .jerry-title--pockets { font-size: min(21px, calc(var(--jerry-wallet) / 15.6)); }
+.jerry-title--pockets { font-size: 24px; letter-spacing: -.03em; line-height: 1.15; }
+.jerry[data-keypad] .jerry-title--pockets { font-size: 20px; }
+.jerry[data-short] .jerry-title--pockets { font-size: var(--font-xl); }
 .jerry-pockets__head p { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
-.jerry[data-short] .jerry-pockets__head p { font-size: 13px; }
+.jerry[data-short] .jerry-pockets__head p { font-size: var(--font-xs); }
 .jerry-pockets__error { font-weight: 700; }
 .jerry-pocket {
   position: absolute;
@@ -423,7 +425,7 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry-pocket.is-picked .jerry-pocket__front { background: #7CCBA8; }
 .jerry-pocket__bill { position: absolute; left: 14px; top: 4px; width: 42%; height: 40px; border: 3px solid var(--jerry-ink); background: var(--jerry-pale); }
 .jerry-pockets__foot { position: absolute; inset: var(--foot-top) 0 auto; height: 160px; border-top: 4px solid var(--jerry-ink); }
-.jerry-pockets__foot > span { position: absolute; left: 22px; top: 12px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.jerry-pockets__foot > span { position: absolute; left: 22px; top: 12px; font-size: var(--font-sm); font-weight: 700; white-space: nowrap; }
 .jerry-pockets__foot > div { position: absolute; left: 2px; top: 34px; display: flex; gap: 6px; }
 
 /* ── Khuy cài = nút đi tiếp ── */
@@ -457,7 +459,7 @@ body:has(> .jerry) { overflow: hidden; }
   place-items: center;
   width: var(--jerry-coin-label);
   height: 100%;
-  font-size: var(--jerry-clasp-font);
+  font-size: 24px;
   font-weight: 800;
   letter-spacing: -.02em;
   line-height: 1.05;
@@ -465,6 +467,10 @@ body:has(> .jerry) { overflow: hidden; }
   white-space: pre-line;
   transition: opacity .18s;
 }
+.jerry:is([data-step='hello'], [data-step='done']) .jerry-clasp__label { font-size: 20px; }
+.jerry[data-keypad] .jerry-clasp__label { font-size: var(--font-xl); }
+.jerry[data-keypad]:is([data-step='hello'], [data-step='done']) .jerry-clasp__label { font-size: var(--font-lg); }
+.jerry[data-step='pockets'] .jerry-clasp__label { font-size: var(--font-sm); }
 .jerry-clasp:disabled .jerry-clasp__label { opacity: .6; }
 .jerry[data-step='closed'] .jerry-clasp__label { opacity: 0; }
 

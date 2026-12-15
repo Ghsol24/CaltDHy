@@ -71,7 +71,7 @@ registerTranslations({
     'welcome.savingTitle': 'How much goes in the jar before you spend?',
     'welcome.savingLabel': 'Money put in the jar each month',
     'welcome.savingDrag': 'Drag up to add coins',
-    'welcome.savingNone': 'Nothing yet is fine too',
+    'welcome.savingNone': 'None yet is fine too',
     'welcome.savingMonthly': 'a month',
     'welcome.savingMonthlyPercent': 'a month, {percent}% of income',
     'welcome.perDay': '{amount} a day left to spend',

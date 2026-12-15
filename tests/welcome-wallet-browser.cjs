@@ -161,6 +161,18 @@ check('a failed save reopens the wallet with everything in it, and a retry makes
   await v.done();
 });
 
+check('someone who already keeps an emergency fund gets no second one', async (browser) => {
+  const v = await visit(browser);
+  v.db.jars = [{ _id: 'mine', name: 'Quỹ dự phòng', target: 50000000, current: 2000000, history: [] }];
+  await v.page.reload();
+  await reachPockets(v);
+  await v.button('Đóng ví và lưu hạn mức').click();
+  await v.at('done');
+  assert.deepEqual(v.db.jars.map((jar) => [jar._id, jar.target, jar.current]), [['mine', 50000000, 2000000]]);
+  assert.equal(v.db.budgets['Housing & Bills'], 3000000);
+  await v.done();
+});
+
 check('"Để sau" skips for good, and step 2 on Home brings Jerry back at question 1', async (browser) => {
   const v = await visit(browser);
   await v.button('Để sau').click();

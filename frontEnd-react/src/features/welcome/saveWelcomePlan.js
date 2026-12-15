@@ -39,6 +39,8 @@ export async function saveWelcomePlan({ limits, fund, fundName, fundId, retrying
     if (refreshed?.success === false) throw new Error(refreshed.error);
     id = useJarStore.getState().jars.find((jar) => jar.name === fundName && !jar.current)?.id || null;
   }
+  // Người dùng cũ đã tự lập hũ cùng tên: để yên hũ đó, không tạo hũ trùng.
+  if (!id && useJarStore.getState().jars.some((jar) => jar.name === fundName)) return null;
   const { createJar, updateJar, deleteJar } = useJarStore.getState();
   if (fund && id) await updateJar(id, fund);
   else if (fund) id = (await createJar({ ...FUND_LOOK, name: fundName, ...fund })).data.id;

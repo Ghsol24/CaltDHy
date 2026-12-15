@@ -305,7 +305,6 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
   const pickedName = label(POCKETS[picked].category);
   const claspText = t({ hello: 'welcome.start', pockets: 'welcome.closeWallet', done: 'welcome.enter' }[step] || 'welcome.next');
   const claspLabel = t({ hello: 'welcome.start', pockets: 'welcome.closeWalletLabel', done: 'welcome.enterLabel' }[step] || 'welcome.next').replace('\n', ' ');
-  const claspFont = { hello: keypad ? 16 : 19, done: keypad ? 16 : 19, pockets: 15 }[step] || (keypad ? 18 : 22);
   const large = geometry.scale > 1.6;
   const titleFont = keypad ? (geometry.short ? 25 : 29) : large ? 44 : 38;
   const panelWidth = geometry.claspLeft;
@@ -325,7 +324,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
     '--jerry-sink': `${geometry.sink}px`,
     '--jerry-clasp-left': px(geometry.claspLeft), '--jerry-clasp-top': px(geometry.claspTop),
     '--jerry-clasp-width': px(geometry.claspWidth), '--jerry-clasp-height': px(geometry.claspHeight),
-    '--jerry-coin-label': px(COIN_LABEL_WIDTH * geometry.claspScale), '--jerry-clasp-font': px(claspFont),
+    '--jerry-coin-label': px(COIN_LABEL_WIDTH * geometry.claspScale),
     '--jerry-text-top': px(geometry.textTop), '--jerry-text-height': px(geometry.textHeight), '--jerry-title': px(titleFont),
     '--jerry-panel-width': px(panelWidth),
   };
@@ -361,7 +360,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
                     <output className={`jerry-bill__amount${housing ? '' : ' is-empty'}`} aria-live="polite"
                       style={{ '--fit': px(fitText(housingText, geometry.short ? 36 : 44, geometry.billWidth - 60)) }}>{housingText}</output>
                   )}
-                  <p className="jerry-bill__rest" style={{ '--fit': px(fitText(billLeft + billRight, 15, geometry.billWidth - 54, 11)) }}>
+                  <p className="jerry-bill__rest" style={{ '--fit': px(fitText(billLeft + billRight, 14, geometry.billWidth - 54, 12)) }}>
                     <span>{billLeft}</span><strong>{billRight}</strong>
                   </p>
                 </div>
