@@ -168,10 +168,12 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
       await wait(motionOff() ? 0 : 300);
       if (!aliveRef.current) return;
       patch({ awake: true, hand: 'wave', ...(opening.intro ? { step: 'hello' } : {}) });
+      // Nút đã hiện thì bấm được ngay, không đợi Jerry vẫy tay xong.
+      if (opening.intro) busyRef.current = false;
       await wait(motionOff() ? 0 : 300);
       await waveHand(handRef.current);
-      if (!aliveRef.current) return;
-      if (!opening.intro) patch({ step: 'income', hand: 'hide' });
+      if (!aliveRef.current || opening.intro) return;
+      patch({ step: 'income', hand: 'hide' });
       busyRef.current = false;
     };
     run();
@@ -197,6 +199,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
       markWelcomeSeen();
       if (!aliveRef.current) return;
       patch({ step: 'done', awake: true, hand: 'wave', saving: false });
+      busyRef.current = false;
       await wait(motionOff() ? 0 : 420);
       if (!aliveRef.current) return;
       toss(5, true);
@@ -204,7 +207,6 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
     } catch (error) {
       fundRef.current.retrying = true;
       if (aliveRef.current) patch({ step: 'pockets', awake: true, saving: false, error: getUserErrorMessage(error, 'error.save') });
-    } finally {
       busyRef.current = false;
     }
   };

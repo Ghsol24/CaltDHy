@@ -237,9 +237,9 @@ check('signing up runs straight from the coin rain into Jerry, then into the app
   await v.page.locator('form button[type="submit"]').click();
   await expect(v.page.locator('.signature-login')).toBeVisible();
   await v.at('hello');
-  await expect(v.page.locator('.signature-login')).toHaveCount(0);
-  await v.page.waitForTimeout(900);
+  // Nút vừa hiện là bấm được, kể cả khi Jerry còn đang vẫy tay.
   await v.button('Để sau').click();
+  await expect(v.page.locator('.signature-login')).toHaveCount(0);
   await expect(v.jerry).toHaveCount(0);
   await expect(v.page.locator('.topbar [data-brand-mark]')).toHaveCSS('opacity', '1');
   // Cả hai màn phủ đều khóa cuộn; đóng hết rồi thì trang phải cuộn lại được.
