@@ -1,0 +1,479 @@
+/* Màn Jerry chào (WelcomeWallet.jsx): logo CaltDHy phóng to hết màn hình.
+   Màu lấy thẳng từ logo nên giống nhau ở mọi theme, như màn "Mưa xu" lúc đăng nhập.
+   Mọi kích thước là biến --jerry-* tính trong welcomeGeometry.js. Chuyển động chỉ đổi
+   transform/opacity, trừ chiều cao mặt ví và vị trí khuy lúc đổi bước. */
+
+.jerry {
+  --jerry-ink: #10281C;
+  --jerry-cream: #F5F1E3;
+  --jerry-green: #105440;
+  --jerry-mint: #54B48C;
+  --jerry-gold: #F0B43B;
+  --jerry-pale: #FCE394;
+  --jerry-soft: #CFE3D6;
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-blocking-overlay);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  background: var(--jerry-green);
+  color: var(--jerry-cream);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.jerry:focus { outline: none; }
+/* Lúc thu về hay nở ra từ logo, phần ngoài ô xanh phải thấy được app phía sau. */
+.jerry[data-flying] { overflow: hidden; background: transparent; }
+
+.jerry-stage {
+  position: relative;
+  height: var(--jerry-height);
+  min-height: 100%;
+  overflow: hidden;
+  background: var(--jerry-green);
+}
+
+/* ── Chiếc ví và Jerry ── */
+.jerry-wallet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--jerry-wallet);
+  height: 0;
+  transform: translate(var(--jerry-left), var(--jerry-top));
+  transition: transform .5s cubic-bezier(.3, 0, .2, 1);
+}
+.jerry[data-flying] .jerry-wallet { visibility: hidden; }
+.jerry-wallet__body {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: var(--jerry-leather);
+  transform-origin: 50% 100%;
+}
+.jerry-layer {
+  position: absolute;
+  left: var(--jerry-box-left);
+  top: var(--jerry-box-top);
+  width: var(--jerry-box);
+  height: var(--jerry-box);
+  overflow: visible;
+  pointer-events: none;
+}
+.jerry-leather {
+  position: absolute;
+  left: calc(var(--jerry-line) / -2);
+  top: calc(var(--jerry-line) / -2);
+  width: calc(100% + var(--jerry-line));
+  height: calc(var(--jerry-leather) + var(--jerry-line));
+  border: var(--jerry-line) solid var(--jerry-ink);
+  border-radius: 0 calc(var(--jerry-corner) + var(--jerry-line) / 2) var(--jerry-bottom-corner) var(--jerry-bottom-corner);
+  background: var(--jerry-mint);
+  transition: height .45s cubic-bezier(.3, 0, .2, 1), border-radius .45s;
+}
+
+.jerry-head__lift { transform: translateY(var(--jerry-sink)); transition: transform .45s cubic-bezier(.3, 1.35, .5, 1); }
+.jerry-head__turn { transform-origin: 250px 242px; }
+.jerry-gaze { transition: transform .16s ease-out; }
+.jerry-eyes { transform-origin: 250px 189px; transition: opacity .16s; animation: jerry-blink 5s infinite; }
+.jerry-eye { transform-origin: var(--eye-x) 189px; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
+.jerry-eye__glint { opacity: 0; transition: opacity .2s; }
+.jerry-lid, .jerry-brows, .jerry-joy { opacity: 0; transition: transform .45s ease-out, opacity .2s; }
+.jerry-lid--left { transform: translate(211.5px, 174px); }
+.jerry-lid--right { transform: translate(289.5px, 174px); }
+
+.jerry[data-mood='sad'] :is(.jerry-lid, .jerry-brows),
+.jerry[data-mood='down'] :is(.jerry-lid, .jerry-brows),
+.jerry[data-mood='joy'] .jerry-joy,
+.jerry[data-mood='glad'] .jerry-eye__glint { opacity: 1; }
+.jerry[data-mood='joy'] .jerry-eyes { opacity: 0; }
+.jerry[data-mood='glad'] .jerry-eye { transform: scale(1.22); }
+.jerry[data-mood='sad'] .jerry-brows { transform: translateY(-1px); }
+.jerry[data-mood='sad'] .jerry-lid--left { transform: translate(211.5px, 183.5px) rotate(-24deg); }
+.jerry[data-mood='sad'] .jerry-lid--right { transform: translate(289.5px, 183.5px) rotate(24deg); }
+.jerry[data-mood='down'] .jerry-brows { transform: translateY(3px); }
+.jerry[data-mood='down'] .jerry-lid--left { transform: translate(211.5px, 189px) rotate(-20deg); }
+.jerry[data-mood='down'] .jerry-lid--right { transform: translate(289.5px, 189px) rotate(20deg); }
+
+@keyframes jerry-blink {
+  0%, 96%, 100% { transform: scaleY(1); }
+  98% { transform: scaleY(.1); }
+}
+
+/* Tay giấu trong ví; vẫy chào thì vươn ra, cầm hóa đơn thì ló sau vai. */
+.jerry-hand { transform: translate(calc(var(--jerry-box) * -.371), calc(var(--jerry-box) * .227)); transition: transform .4s cubic-bezier(.3, 1.2, .5, 1); }
+.jerry-hand__arm { transform-origin: 340px 250px; }
+.jerry[data-hand='wave'] .jerry-hand { transform: translateX(calc(var(--jerry-box) * -.066)); }
+.jerry[data-hand='hold'] .jerry-hand,
+.jerry[data-hand='wave'][data-keypad] .jerry-hand { transform: translateX(calc(var(--jerry-box) * -.184)); }
+
+/* ── Đồng xu ── */
+.jerry-coin {
+  position: absolute;
+  width: var(--coin);
+  height: var(--coin);
+  border: 3px solid var(--jerry-ink);
+  border-radius: 50%;
+  background: var(--jerry-gold);
+  box-shadow: inset 0 0 0 3px var(--jerry-gold), inset 0 0 0 5px var(--jerry-pale);
+}
+.jerry-coin--falling {
+  --coin: 46px;
+  left: 0;
+  top: 0;
+  border-width: 5px;
+  box-shadow: inset 0 0 0 5px var(--jerry-gold), inset 0 0 0 8px var(--jerry-pale);
+  opacity: 0;
+}
+.jerry-coin--jar { left: var(--x); top: var(--y); animation: jerry-coin-drop .42s cubic-bezier(.4, 0, .6, 1) both; }
+.jerry-coin--pocket { --coin: 32px; left: var(--x); top: calc(20px - var(--peek)); animation: jerry-coin-peek .28s ease-out both; }
+@keyframes jerry-coin-drop {
+  from { transform: translateY(-190px); opacity: 0; }
+  25% { opacity: 1; }
+  72% { transform: translateY(0); }
+  84% { transform: translateY(-7px); }
+  to { transform: none; }
+}
+@keyframes jerry-coin-peek {
+  from { transform: translateY(22px); }
+  60% { transform: translateY(-4px); }
+  to { transform: none; }
+}
+
+/* ── Chữ trên nền xanh ── */
+.jerry-title {
+  margin: 0;
+  color: inherit;
+  font-size: var(--jerry-title);
+  font-weight: 800;
+  letter-spacing: -.035em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.jerry-title:focus { outline: none; }
+.jerry-text {
+  position: absolute;
+  inset: var(--jerry-text-top) 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: var(--jerry-text-height);
+  padding: 0 22px;
+  text-align: center;
+  pointer-events: none;
+}
+.jerry-text p { margin: 0; max-width: 46ch; color: var(--jerry-soft); font-size: 15px; text-wrap: balance; }
+.jerry-text--top { height: auto; padding-top: 8px; }
+.jerry-text--talk { --jerry-title: 42px; }
+.jerry-text--talk p { font-size: 18px; }
+.jerry[data-large] .jerry-text--talk { --jerry-title: 50px; }
+.jerry[data-large] .jerry-text--talk p { font-size: 22px; }
+.jerry[data-keypad] .jerry-text--talk { --jerry-title: 36px; }
+.jerry[data-short] .jerry-text--talk { --jerry-title: 31px; }
+.jerry[data-short] .jerry-text--talk p { font-size: 16px; }
+.jerry-income {
+  color: var(--jerry-pale);
+  font-size: var(--fit);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.jerry-income.is-empty { opacity: .45; }
+.jerry-saving-note {
+  position: absolute;
+  inset: calc(var(--jerry-height) * .2) 0 auto;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+/* Lưu nhanh thì khỏi hiện chữ cho đỡ nhấp nháy. */
+.jerry-saving-note:not(:empty) { animation: jerry-appear .2s .9s both; }
+@keyframes jerry-appear { from { opacity: 0; } }
+
+.jerry-bar {
+  position: absolute;
+  inset: 6px 8px auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.jerry:not([data-keypad]) .jerry-bar { inset-inline: 28px; }
+.jerry button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.jerry-bar button { min-width: 44px; min-height: 44px; padding: 0 10px; border-radius: 14px; font-size: 15px; font-weight: 700; pointer-events: auto; }
+.jerry button:focus-visible { outline: 3px solid var(--jerry-pale); outline-offset: 2px; }
+.jerry .jerry-key:focus-visible { outline-color: var(--jerry-ink); outline-offset: -3px; }
+
+/* ── Câu 2: tờ hóa đơn ── */
+.jerry-bill {
+  position: absolute;
+  left: var(--bill-left);
+  top: var(--bill-top);
+  width: var(--bill-width);
+  height: var(--bill-height);
+  color: var(--jerry-ink);
+  transform: translateY(calc(var(--bill-height) + 20px));
+  visibility: hidden;
+  transition: transform .5s cubic-bezier(.3, 1.25, .5, 1), visibility .5s;
+}
+.jerry[data-step='housing'] .jerry-bill { transform: rotate(-1.5deg); visibility: visible; }
+.jerry-bill > svg { position: absolute; inset: 0; overflow: visible; }
+.jerry-bill path { fill: var(--jerry-pale); stroke: var(--jerry-ink); stroke-width: 7; stroke-linejoin: round; }
+.jerry-bill__text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  height: var(--bill-text);
+  padding: 24px 22px 6px;
+}
+.jerry-title--bill { font-size: 22px; letter-spacing: -.025em; line-height: 1.2; }
+.jerry[data-keypad] .jerry-title--bill { font-size: 24px; }
+.jerry[data-large] .jerry-title--bill { font-size: 27px; }
+.jerry[data-short] .jerry-bill__text { gap: 5px; padding-top: 14px; }
+.jerry[data-short] .jerry-title--bill { font-size: 20px; }
+.jerry-bill__amount { font-size: var(--fit); font-weight: 800; letter-spacing: -.04em; line-height: 1.15; white-space: nowrap; }
+.jerry-bill__amount.is-empty { opacity: .4; }
+.jerry-bill__rest {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding-top: 8px;
+  border-top: 2px dashed rgba(16, 40, 28, .4);
+  font-size: var(--fit);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jerry-bill__rest strong { font-weight: 800; }
+
+/* ── Câu 3: hũ ── */
+.jerry-jar {
+  position: absolute;
+  left: var(--jar-left);
+  top: var(--jar-top);
+  width: var(--jar-width);
+  height: var(--jar-height);
+  cursor: ns-resize;
+  touch-action: none;
+}
+.jerry-jar > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jerry-jar__glass { fill: #1B6B53; }
+.jerry-jar__front { fill: none; stroke: var(--jerry-ink); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.jerry-jar__neck { fill: var(--jerry-soft); }
+.jerry-jar__shine { stroke: #fff; stroke-opacity: .75; stroke-width: 2.6; }
+.jerry-jar__mark {
+  position: absolute;
+  top: var(--y);
+  right: 24%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 0;
+  color: var(--jerry-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+.jerry-jar__mark::after { content: ''; width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
+.jerry-jar__tip { position: absolute; left: 25%; top: 36%; width: 33%; font-size: 15px; font-weight: 700; line-height: 1.25; pointer-events: none; }
+
+/* Thanh trượt thật cho bàn phím và trình đọc màn hình; chuột và ngón tay kéo thẳng trên hình. */
+.jerry-range { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+:is(.jerry-jar, .jerry-pocket):has(.jerry-range:focus-visible) { outline: 3px solid var(--jerry-pale); outline-offset: -4px; border-radius: 6px; }
+
+/* ── Mặt ví: chỗ điều khiển của mọi bước ── */
+.jerry-panel { position: absolute; inset: 0; color: var(--jerry-ink); }
+.jerry[data-step='closed'] .jerry-panel { visibility: hidden; }
+.jerry-stitches { position: absolute; left: 0; top: calc(15px + var(--jerry-line) / 2); width: 100%; height: 8px; overflow: visible; pointer-events: none; }
+.jerry-stitches line { stroke: var(--jerry-ink); stroke-opacity: .34; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 11 10; }
+.jerry-stitches .is-done { stroke: var(--jerry-pale); stroke-opacity: 1; }
+
+.jerry-talk {
+  position: absolute;
+  left: 34px;
+  top: var(--talk-top);
+  display: flex;
+  align-items: center;
+  width: calc(var(--jerry-panel-width) - 56px);
+  height: var(--talk-height);
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  line-height: 1.35;
+}
+.jerry[data-large] .jerry-talk { font-size: 22px; }
+.jerry[data-keypad] .jerry-talk { left: 24px; width: calc(var(--jerry-panel-width) - 42px); }
+.jerry[data-short] .jerry-talk { font-size: 16px; }
+
+.jerry-keys {
+  position: absolute;
+  left: 10px;
+  top: 44px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: calc(var(--jerry-panel-width) - 14px);
+}
+.jerry .jerry-key {
+  display: grid;
+  place-items: center;
+  height: var(--key-height, 56px);
+  padding: 0;
+  border-radius: 20px;
+  font-size: 31px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1;
+  touch-action: manipulation;
+}
+.jerry .jerry-key.is-small { font-size: 23px; }
+.jerry-key:active { background: rgba(16, 40, 28, .16); }
+@media (hover: hover) { .jerry .jerry-key:hover { background: rgba(16, 40, 28, .08); } }
+
+.jerry-amount {
+  position: absolute;
+  left: 34px;
+  top: 78px;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: calc(var(--jerry-panel-width) - 64px);
+  border-bottom: 4px solid var(--jerry-ink);
+  font-size: 30px;
+  font-weight: 700;
+}
+.jerry-amount input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--fit);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1.1;
+}
+.jerry-amount input::placeholder { color: rgba(16, 40, 28, .42); opacity: 1; }
+
+.jerry-saving { position: absolute; left: 24px; top: 46px; display: grid; width: calc(var(--jerry-panel-width) - 30px); font-size: 15px; font-weight: 600; text-wrap: balance; }
+.jerry-saving output { font-size: var(--fit); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
+.jerry-saving span + span { margin-top: 8px; }
+.jerry-steppers { position: absolute; left: 4px; top: 166px; display: flex; gap: 6px; }
+.jerry[data-keypad] .jerry-steppers { top: 158px; }
+.jerry[data-short] .jerry-steppers { top: 152px; }
+.jerry :is(.jerry-steppers, .jerry-pockets__foot) .jerry-key { width: 72px; height: 54px; font-size: 34px; }
+
+/* ── Câu 4: ngăn ví ── */
+.jerry-pockets__head { position: absolute; inset: 32px 22px auto; }
+.jerry-title--pockets { font-size: min(26px, calc(var(--jerry-wallet) / 15.6)); letter-spacing: -.03em; line-height: 1.15; }
+.jerry[data-keypad] .jerry-title--pockets { font-size: min(21px, calc(var(--jerry-wallet) / 15.6)); }
+.jerry-pockets__head p { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.jerry-pockets__error { font-weight: 700; }
+.jerry-pocket {
+  position: absolute;
+  left: calc(var(--jerry-line) / 2);
+  right: calc(var(--jerry-line) / 2);
+  height: calc(var(--band) + 22px);
+  overflow: hidden;
+}
+.jerry-pocket.is-adjustable { cursor: ew-resize; touch-action: none; }
+.jerry-pocket:nth-child(1) { top: var(--pockets-top); }
+.jerry-pocket:nth-child(2) { top: calc(var(--pockets-top) + var(--band)); }
+.jerry-pocket:nth-child(3) { top: calc(var(--pockets-top) + var(--band) * 2); }
+.jerry-pocket:nth-child(4) { top: calc(var(--pockets-top) + var(--band) * 3); }
+.jerry-pocket:nth-child(5) { top: calc(var(--pockets-top) + var(--band) * 4); }
+.jerry-pocket:nth-child(6) { top: calc(var(--pockets-top) + var(--band) * 5); }
+.jerry-pocket:nth-child(7) { top: calc(var(--pockets-top) + var(--band) * 6); }
+.jerry-pocket__front {
+  position: absolute;
+  inset: 20px 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: calc(var(--band) + 2px);
+  padding: 0 14px calc(var(--peek) - 2px) 16px;
+  border-top: 4px solid var(--jerry-ink);
+  background: var(--jerry-mint);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jerry-pocket__front strong { font-weight: 800; }
+.jerry-pocket.is-picked .jerry-pocket__front { background: #7CCBA8; }
+.jerry-pocket__bill { position: absolute; left: 14px; top: 4px; width: 42%; height: 40px; border: 3px solid var(--jerry-ink); background: var(--jerry-pale); }
+.jerry-pockets__foot { position: absolute; inset: var(--foot-top) 0 auto; height: 160px; border-top: 4px solid var(--jerry-ink); }
+.jerry-pockets__foot > span { position: absolute; left: 22px; top: 12px; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.jerry-pockets__foot > div { position: absolute; left: 2px; top: 34px; display: flex; gap: 6px; }
+
+/* ── Khuy cài = nút đi tiếp ── */
+.jerry .jerry-clasp {
+  position: absolute;
+  left: var(--jerry-clasp-left);
+  top: var(--jerry-clasp-top);
+  width: var(--jerry-clasp-width);
+  height: var(--jerry-clasp-height);
+  padding: 0;
+  border-radius: 999px 14px 14px 999px;
+  color: var(--jerry-ink);
+  transition: left .45s cubic-bezier(.3, 0, .2, 1), top .45s cubic-bezier(.3, 0, .2, 1), width .45s, height .45s;
+  touch-action: manipulation;
+}
+.jerry .jerry-clasp:disabled { cursor: default; opacity: 1; }
+.jerry-clasp__art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jerry-clasp__coin, .jerry-clasp__ring { transform-origin: 338px 338px; }
+.jerry-clasp__coin { transition: transform .12s; }
+.jerry-clasp:active:not(:disabled) .jerry-clasp__coin { transform: scale(.9); }
+.jerry-clasp__face { fill: var(--jerry-gold); transition: fill .2s; }
+.jerry-clasp__rim { stroke: var(--jerry-pale); transition: stroke .2s; }
+.jerry-clasp__ring { opacity: 0; }
+.jerry:not([data-step='closed']) .jerry-clasp:disabled .jerry-clasp__face { fill: #6FA58B; }
+.jerry:not([data-step='closed']) .jerry-clasp:disabled .jerry-clasp__rim { stroke: #82B59C; }
+.jerry-clasp__label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: var(--jerry-coin-label);
+  height: 100%;
+  font-size: var(--jerry-clasp-font);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.05;
+  text-align: center;
+  white-space: pre-line;
+  transition: opacity .18s;
+}
+.jerry-clasp:disabled .jerry-clasp__label { opacity: .6; }
+.jerry[data-step='closed'] .jerry-clasp__label { opacity: 0; }
+
+/* ── Logo đang bay giữa màn hình và ô logo của app ── */
+.jerry-fly {
+  position: absolute;
+  left: var(--fly-left);
+  top: var(--fly-top);
+  width: var(--jerry-box);
+  height: var(--jerry-box);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.jerry-fly svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.jerry[data-resizing] * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .jerry *, .jerry *::after { animation: none !important; transition: none !important; }
+}
