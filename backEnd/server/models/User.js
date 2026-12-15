@@ -98,6 +98,9 @@ const userSchema = new mongoose.Schema(
             sidebarPinnedGroups: { type: [String], default: undefined },
             // Đã bấm "Ẩn" thẻ "Bắt đầu trong 3 bước" ở Trang chủ (đợt 16d).
             homeOnboardingDismissed: { type: Boolean, default: false },
+            // Còn chờ xem màn Jerry chào (3 câu chia hạn mức). Chỉ bật lúc tạo tài khoản; xem xong hoặc bấm
+            // "Để sau" thì tắt hẳn. Tài khoản có từ trước không có trường này nên không tự thấy màn đó.
+            welcomePending: { type: Boolean, default: false },
             // Thông báo: mọi loại đều mặc định tắt, người dùng tự bật trong Cài đặt > Thông báo.
             notifications: {
                 dueEmail: { type: Boolean, default: false },         // email khoản định kỳ sắp đến hạn

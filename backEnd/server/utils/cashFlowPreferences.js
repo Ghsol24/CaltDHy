@@ -42,11 +42,13 @@ function publicCashFlowPreferences(value) {
 function validPreferencesUpdate(body) {
     if (!isObject(body)) return false;
     const keys = Object.keys(body);
-    if (!keys.length || keys.some(key => !['analyticsExcludeRecurring', 'cashFlow', 'homeOnboardingDismissed', 'notifications', 'sidebarPinnedGroups'].includes(key))) return false;
+    if (!keys.length || keys.some(key => !['analyticsExcludeRecurring', 'cashFlow', 'homeOnboardingDismissed', 'notifications', 'sidebarPinnedGroups', 'welcomePending'].includes(key))) return false;
     if (owns(body, 'notifications') && !validNotificationsUpdate(body.notifications)) return false;
     if (owns(body, 'sidebarPinnedGroups') && !validSidebarPinnedGroups(body.sidebarPinnedGroups)) return false;
     if (owns(body, 'analyticsExcludeRecurring') && typeof body.analyticsExcludeRecurring !== 'boolean') return false;
     if (owns(body, 'homeOnboardingDismissed') && typeof body.homeOnboardingDismissed !== 'boolean') return false;
+    // Chỉ tắt được từ đây; bật là việc của lúc tạo tài khoản.
+    if (owns(body, 'welcomePending') && body.welcomePending !== false) return false;
     if (owns(body, 'cashFlow')) {
         if (!isObject(body.cashFlow)) return false;
         const flowKeys = Object.keys(body.cashFlow);
@@ -83,6 +85,8 @@ function preferenceUpdateFields(body, existing) {
     if (owns(body, 'homeOnboardingDismissed')) {
         fields['preferences.homeOnboardingDismissed'] = body.homeOnboardingDismissed;
     }
+    // Đã xem xong hoặc bỏ qua màn Jerry chào.
+    if (owns(body, 'welcomePending')) fields['preferences.welcomePending'] = false;
     if (owns(body, 'notifications')) {
         const update = body.notifications;
         for (const key of ['dueEmail', 'inactivityEmail', 'locale', 'promptDismissed']) {

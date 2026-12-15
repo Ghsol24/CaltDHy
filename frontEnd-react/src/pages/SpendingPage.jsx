@@ -12,6 +12,7 @@ import { getLocalMonthString } from '../utils/formatters';
 import { SpendingRouteSync } from '../components/layout/SpendingRouteSync';
 import { useLangStore } from '../stores/useLangStore';
 import { useCurrencyStore } from '../stores/useCurrencyStore';
+import { WelcomeHost } from '../features/welcome/WelcomeHost';
 
 const lazyNamed = (loader, name) => lazy(() => loader().then((module) => ({ default: module[name] })));
 const HomeView = lazyNamed(() => import('../features/home/HomeView'), 'HomeView');
@@ -100,6 +101,7 @@ export function SpendingPage() {
         <AppUtilities />
       </Suspense>
       </AppShell>
+      <WelcomeHost />
     </>
   );
 }

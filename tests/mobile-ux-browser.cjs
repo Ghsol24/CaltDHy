@@ -9,6 +9,7 @@ const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 const { createRequire } = require('node:module');
 const { chromium, expect } = require('@playwright/test');
+const { skipWelcome } = require('./skip-welcome.cjs');
 const backend = createRequire(path.resolve(__dirname, '../backEnd/server/package.json'));
 const mongoose = backend('mongoose');
 const { MongoMemoryReplSet } = backend('mongodb-memory-server');
@@ -112,6 +113,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
   await page.locator('#pwIn').fill('Browser-test-1234');
   await page.locator('#signupForm button[type=submit]').click();
   await page.waitForURL('**/spending/home');
+  await skipWelcome(page);
   const user = await backend('./models/User').findOne({ email });
   const wallet = await backend('./models/Wallet').findOne({ userId: user._id, isDefault: true });
   wallet.name = 'Tài khoản có tên dài để kiểm tra trên điện thoại';

@@ -1,5 +1,7 @@
 import React from 'react';
+import { useAuthStore } from '../../stores/useAuthStore';
 import { useSpendingStore } from '../../stores/useSpendingStore';
+import { useWelcomeStore } from '../../stores/useWelcomeStore';
 import { useTranslation } from '../../i18n/useTranslation';
 import { Icon } from '../../components/ui/AppIcons';
 import { NavIcon } from '../../components/ui/NavIcons';
@@ -15,10 +17,13 @@ export function HomeOnboardingCard({ steps, doneCount, onDismiss }) {
   const { t } = useTranslation();
   const navigateTo = useSpendingStore((state) => state.navigateTo);
   const openAddTxnModal = useSpendingStore((state) => state.openAddTxnModal);
+  const userId = useAuthStore((state) => state.user?.id);
+  const openWelcome = useWelcomeStore((state) => state.open);
 
   const open = (id) => {
     if (id === 'wallet') navigateTo('plan', 'wallets');
-    else if (id === 'budget') navigateTo('plan', 'budgets');
+    // Jerry hỏi 3 câu rồi chia sẵn hạn mức, thay vì đưa tới danh sách 9 ô trống.
+    else if (id === 'budget') openWelcome(userId, { intro: false });
     else openAddTxnModal();
   };
 

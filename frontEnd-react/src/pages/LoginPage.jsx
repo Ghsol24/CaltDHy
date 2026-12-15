@@ -114,6 +114,7 @@ export const LoginPage = () => {
     if (!oauthSignatureRef.current) {
       oauthSignatureRef.current = beginSignature(oauthKind);
       void import('./SpendingPage').catch(() => {});
+      if (oauthKind === 'signup') void import('../features/welcome/WelcomeWallet').catch(() => {});
     }
     const id = oauthSignatureRef.current;
     if (authStatus === 'authenticated') succeedSignature(id);

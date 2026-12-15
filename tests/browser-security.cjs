@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { createRequire } = require('node:module');
 const { chromium, expect } = require('@playwright/test');
+const { skipWelcome } = require('./skip-welcome.cjs');
 const backend = createRequire(require('node:path').resolve(__dirname, '../backEnd/server/package.json'));
 const mongoose = backend('mongoose');
 const { MongoMemoryReplSet } = backend('mongodb-memory-server');
@@ -70,6 +71,7 @@ function blendCssColor(color, background) {
     await page.locator('#pwIn').fill(password);
     await page.locator('#signupForm button[type=submit]').click();
     await page.waitForURL('**/spending/home');
+    await skipWelcome(page);
     await expect(page.locator('.user-chip-name')).toHaveText(name);
   }
   async function logout(page) {
@@ -266,6 +268,43 @@ function blendCssColor(color, background) {
     assert.ok(!await page.evaluate(() => document.cookie.includes('caltdhy_session')));
     const stored = await page.evaluate(() => Object.keys(localStorage));
     assert.ok(!stored.some(key => /token|wallets|txns|jars|budgets|caltdhy_user/.test(key)));
+  });
+  await check('the welcome screen saves its limits and one jar on the real server, then stays away', async () => {
+    const welcomeContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block', viewport: { width: 1280, height: 800 } });
+    const welcomePage = await welcomeContext.newPage();
+    welcomePage.on('pageerror', error => errors.push(error.message));
+    try {
+      const email = 'welcome-' + crypto.randomUUID() + '@example.test';
+      await welcomePage.goto('/signup');
+      await welcomePage.locator('#fullName').fill('Welcome Audit');
+      await welcomePage.locator('#emailIn').fill(email);
+      await welcomePage.locator('#pwIn').fill(password);
+      await welcomePage.locator('#signupForm button[type=submit]').click();
+      const jerry = welcomePage.locator('.jerry');
+      const clasp = name => jerry.getByRole('button', { name, exact: true });
+      await clasp('Bắt đầu').click();
+      await jerry.getByRole('textbox', { name: 'Thu nhập mỗi tháng' }).fill('12000000');
+      await clasp('Tiếp').click();
+      await jerry.getByRole('textbox', { name: 'Tiền nhà và hóa đơn mỗi tháng' }).fill('3000000');
+      await clasp('Tiếp').click();
+      for (let i = 0; i < 8; i += 1) await clasp('Bỏ thêm một xu vào hũ').click();
+      await clasp('Tiếp').click();
+      await clasp('Đóng ví và lưu hạn mức').click();
+      await clasp('Vào Trang chủ').click();
+      await expect(jerry).toHaveCount(0);
+
+      const user = await backend('./models/User').findOne({ email });
+      const limits = await backend('./models/Budget').find({ userId: user._id }).lean();
+      assert.equal(limits.length, 7);
+      assert.equal(limits.reduce((total, budget) => total + budget.limit, 1600000), 12000000);
+      const jars = await backend('./models/Jar').find({ userId: user._id }).lean();
+      assert.deepEqual(jars.map(jar => [jar.name, jar.target, jar.current]), [['Quỹ dự phòng', 31200000, 0]]);
+      assert.equal(await backend('./models/Transaction').countDocuments({ userId: user._id }), 0);
+      await expect.poll(async () => (await backend('./models/User').findById(user._id)).preferences.welcomePending).toBe(false);
+      await welcomePage.reload();
+      await expect(welcomePage.locator('.home-onboarding__step.is-done')).toContainText('Đặt hạn mức tháng');
+      await expect(jerry).toHaveCount(0);
+    } finally { await welcomeContext.close(); }
   });
   await check('recurring terms can be set, cleared and finish after their final payable period', async () => {
     const termContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block', viewport: { width: 1440, height: 960 } });

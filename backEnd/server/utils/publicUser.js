@@ -7,6 +7,7 @@ function publicPreferences(preferences) {
         cashFlow: publicCashFlowPreferences(preferences?.cashFlow),
         sidebarPinnedGroups: publicSidebarPinnedGroups(preferences?.sidebarPinnedGroups),
         homeOnboardingDismissed: preferences?.homeOnboardingDismissed === true,
+        welcomePending: preferences?.welcomePending === true,
         notifications: publicNotifications(preferences?.notifications)
     };
 }

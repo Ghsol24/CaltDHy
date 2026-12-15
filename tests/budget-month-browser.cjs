@@ -15,6 +15,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { createRequire } = require('node:module');
 const { chromium, expect } = require('@playwright/test');
+const { skipWelcome } = require('./skip-welcome.cjs');
 const backend = createRequire(path.resolve(__dirname, '../backEnd/server/package.json'));
 const mongoose = backend('mongoose');
 const { MongoMemoryReplSet } = backend('mongodb-memory-server');
@@ -76,6 +77,7 @@ const digits = (text) => String(text || '').replace(/\D/g, '');
   await page.locator('#pwIn').fill('Browser-test-1234');
   await page.locator('#signupForm button[type=submit]').click();
   await page.waitForURL('**/spending/home');
+  await skipWelcome(page);
 
   // Months follow the real Vietnam date, as the server does.
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })

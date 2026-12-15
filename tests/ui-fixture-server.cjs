@@ -207,6 +207,10 @@ function handleApi(req, res, db, body = '') {
   if (p === '/api/auth/csrf') return json(res, 200, { success: true, csrfToken: 'fixture-csrf' });
   if (p === '/api/auth/registration') return json(res, 200, { success: true, inviteOnly: false });
   if (p === '/api/auth/oauth/providers') return ok([]);
+  // `signedOut`: khách chưa có phiên, cho tới khi đăng ký hoặc đăng nhập (dùng để xem trọn đường vào app).
+  if (db.signedOut && p === '/api/auth/session') return json(res, 401, { success: false, message: 'Chưa đăng nhập.' });
+  if (p === '/api/auth/register' || p === '/api/auth/login') db.signedOut = false;
+  if (p === '/api/auth/register') return json(res, 201, { success: true, user: db.user, csrfToken: 'fixture-csrf' });
   if (p === '/api/auth/session' || p === '/api/auth/profile' || p === '/api/auth/login') return json(res, 200, { success: true, user: db.user, csrfToken: 'fixture-csrf' });
   if (p === '/api/auth/preferences') {
     if (req.method === 'PUT' && body) {
@@ -228,11 +232,29 @@ function handleApi(req, res, db, body = '') {
   if (p === '/api/wallets/balances' && req.method === 'GET') return ok(fixtureBalances(db));
   if (p === '/api/jars' && req.method === 'GET') return ok(db.jars);
   if (p === '/api/jars/installments' && req.method === 'GET') return ok(db.installments);
+  if (p === '/api/jars' && req.method === 'POST') {
+    const jar = { _id: `j-new-${db.jars.length + 1}`, current: 0, history: [], ...JSON.parse(body || '{}') };
+    db.jars.unshift(jar);
+    return json(res, 201, { success: true, data: jar });
+  }
+  const jarId = /^\/api\/jars\/([^/]+)$/.exec(p)?.[1];
+  if (jarId && req.method === 'PUT') return ok(Object.assign(db.jars.find((jar) => jar._id === jarId) || {}, JSON.parse(body || '{}')));
+  if (jarId && req.method === 'DELETE') {
+    db.jars = db.jars.filter((jar) => jar._id !== jarId);
+    return ok(null);
+  }
   if (p === '/api/spending' && req.method === 'GET') {
     const { data, range } = fixtureTransactions(db, url);
     return ok(data, range ? { range } : {});
   }
-  if (p === '/api/spending/budget') return ok(db.budgets);
+  if (p === '/api/spending/budget') {
+    if (req.method === 'PUT' && body) {
+      // Như server thật: nhận cả { budgets: {...} } lẫn bảng hạn mức gửi thẳng.
+      const payload = JSON.parse(body);
+      db.budgets = Object.fromEntries(Object.entries(payload.budgets || payload).filter(([, limit]) => Number(limit) > 0));
+    }
+    return ok(db.budgets);
+  }
   if (p === '/api/spending/categories') return ok([]);
   if (p === '/api/spending/expected-days') return ok([]);
   if (p === '/api/debts' || p.startsWith('/api/debts/')) return handleDebts(req, res, db, p, body);
@@ -240,12 +262,15 @@ function handleApi(req, res, db, body = '') {
   return ok(null);
 }
 
-async function startUiFixtureServer({ distDir = path.join(__dirname, '..', 'frontEnd-react', 'dist'), now, empty = false } = {}) {
+// `welcome`: tài khoản vừa tạo, còn chờ màn Jerry chào. `signedOut`: bắt đầu ở trạng thái chưa đăng nhập.
+async function startUiFixtureServer({ distDir = path.join(__dirname, '..', 'frontEnd-react', 'dist'), now, empty = false, welcome = false, signedOut = false } = {}) {
   if (!fs.existsSync(path.join(distDir, 'index.html'))) {
     throw new Error(`Missing build at ${distDir}. Run "npm run build --prefix frontEnd-react" first.`);
   }
   const fixtureNow = now ? new Date(now) : null;
-  const db = buildFixtures({ now: fixtureNow || new Date(), empty });
+  const db = buildFixtures({ now: fixtureNow || new Date(), empty: empty || welcome });
+  if (welcome) db.user.preferences = { ...db.user.preferences, welcomePending: true };
+  db.signedOut = signedOut;
   // "Hôm nay" (YYYY-MM-DD) theo cùng mốc với dữ liệu mẫu.
   const today = () => { const d = fixtureNow || new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const server = http.createServer((req, res) => {

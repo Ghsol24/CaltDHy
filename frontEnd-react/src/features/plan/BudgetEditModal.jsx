@@ -13,6 +13,7 @@ import { useTranslation } from '../../i18n/useTranslation';
 import { DEFAULT_EXPENSE_CATEGORIES, getCategoryIcon } from '../../utils/categories';
 import { AlertTriangleOutlineIcon } from '../../utils/categoryIcons';
 import { BUDGET_WARN_PERCENT, calculateAvailableToSpend, calculateMonthlyStats } from '../../utils/financeMath';
+import { getHomeOnboardingSteps } from '../../utils/homeOnboarding';
 import { formatCurrency, formatDate, formatInputNumber, formatPercent, getLocalMonthString } from '../../utils/formatters';
 import { BREAKPOINTS } from '../../hooks/useMediaQuery';
 
@@ -91,10 +92,10 @@ function PlusIcon() {
 export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
   const t = useBudgetCopy();
   const { label } = useTranslation();
-  const { budgets, expenseCategories, transactions, updateBudgetsAndCategories } = useTransactionStore();
+  const { budgets, expenseCategories, transactions, hasUserTransactions, updateBudgetsAndCategories } = useTransactionStore();
   const selectedMonth = useSpendingStore((s) => s.selectedMonth);
   const { addToast } = useToastStore();
-  const { wallets } = useWalletStore();
+  const { wallets, walletHistory } = useWalletStore();
   const { jars } = useJarStore();
 
   // Draft rows: { name, icon, input } — `input` is the formatted amount string.
@@ -244,7 +245,12 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
     [wallets, transactions, jars, activeMonthStr]
   );
   const unallocated = availableToSpend - totalLimit;
-  const isOverAvailable = unallocated < 0;
+  // Người mới đặt hạn mức trước khi nhập số dư: ví 0 đ là "chưa biết", không phải "đã vượt".
+  const noBalanceYet = useMemo(() => {
+    const { steps } = getHomeOnboardingSteps({ wallets, walletHistory, budgets, transactions, hasUserTransactions });
+    return availableToSpend === 0 && steps.every((step) => step.id === 'budget' || !step.done);
+  }, [wallets, walletHistory, budgets, transactions, hasUserTransactions, availableToSpend]);
+  const isOverAvailable = !noBalanceYet && unallocated < 0;
 
   const meter = useMemo(() => {
     const available = Math.max(availableToSpend, 0);
@@ -447,14 +453,21 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
                 {meter.mark !== null && <span className="blimit-meter__mark blimit-meter__mark--pos" style={{ '--blimit-meter__mark-left': `${meter.mark}%` }} />}
               </div>
 
-              <p className={`blimit-status ${isOverAvailable ? 'is-over' : 'is-ok'}`} role="status">
-                {isOverAvailable ? (
+              <p className={`blimit-status ${isOverAvailable ? 'is-over' : noBalanceYet ? 'is-unknown' : 'is-ok'}`} role="status">
+                {noBalanceYet ? (
+                  <Icon name="info" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
+                ) : isOverAvailable ? (
                   <Icon name="alertCircleAlt" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
                 ) : (
                   <Icon name="checkSmall" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
                 )}
                 <span>
-                  {isOverAvailable ? (
+                  {noBalanceYet ? (
+                    <>
+                      <strong>{t('budgetEditor.noBalance')}</strong>{' '}
+                      {t('budgetEditor.noBalanceHint')}
+                    </>
+                  ) : isOverAvailable ? (
                     <>
                       <strong>{t('budgetEditor.overAvailable', { amount: formatCurrency(Math.abs(unallocated)) })}</strong>{' '}
                       {t('budgetEditor.overAvailableHint')}
