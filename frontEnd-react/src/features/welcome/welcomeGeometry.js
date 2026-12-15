@@ -11,7 +11,7 @@ export const COIN_LABEL_WIDTH = 74;           // bề ngang đồng xu trên khu
 
 export const WIDE_FROM = 700;
 // Thấp hơn mức này (điện thoại nằm ngang) thì giữ nguyên bố cục và cho cuộn.
-export const MIN_HEIGHT = 560;
+export const MIN_HEIGHT = 640;
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -59,8 +59,9 @@ export function getWelcomeGeometry({ width, height: rawHeight, keypad, step, awa
   if (closed) sink = awake ? 0 : 166;
   else if (pockets) sink = 20;
   else if (saving) sink = 16;
-  else if (step === 'income') sink = clamp((214 + HEAD_HEIGHT * scale - top) / scale, 0, 34);
-  if (step === 'housing') sink += droop;
+  // Máy thấp: Jerry thụt xuống một chút để nhường chỗ cho chữ, nhưng mắt vẫn phải ló ra.
+  else if (step === 'income') sink = clamp(((short ? 232 : 214) + HEAD_HEIGHT * scale - top) / scale, 0, 34);
+  else if (step === 'housing') sink = Math.max(droop, keypad ? clamp((222 + HEAD_HEIGHT * scale - top) / scale, 0, 24) : 0);
 
   // Các ngăn ví.
   const bandTop = short ? 76 : hasBill ? 86 : 78;
@@ -99,7 +100,7 @@ export function getWelcomeGeometry({ width, height: rawHeight, keypad, step, awa
     claspScale, claspWidth, claspHeight, claspLeft, claspTop, claspStroke: closed ? 9 : (9 * scale) / claspScale,
     bandTop, pocketHeight, footTop, pocketPeek: clamp(pocketHeight - 27, 8, 17),
     billTop: billTop - top, billWidth, billHeight, billLeft: keypad ? 8 : 26,
-    billTextHeight: Math.max(120, top - HEAD_HEIGHT * scale - billTop + 14),
+    billTextHeight: Math.max(120, top - (HEAD_HEIGHT - sink) * scale - billTop + (short ? 4 : 14)),
     jarScale, jarLeft: (250.5 - WALLET.left) * scale - 50 * jarScale, jarTop: headTop - 80 * jarScale + 6,
     eye: { x: left + 146.5 * scale, y: top + (sink - 49) * scale },
   };
@@ -121,6 +122,16 @@ export function getJarLayout(jarScale) {
     };
   };
   return { coin, width: 100 * jarScale, height: 80 * jarScale, levelOf, coinAt, coinsAt: (y) => ((floor - y) / rowHeight) * 4.5 };
+}
+
+/** Các vạch phần trăm thu nhập khắc trong lòng hũ; bỏ bớt khi chúng nằm sát nhau quá. */
+export function getJarMarks({ levelOf }, jarScale, coinsPerTenPercent, jarMax) {
+  const gap = levelOf(0) - levelOf(coinsPerTenPercent);
+  const percents = gap >= 15 ? [10, 20, 30] : gap >= 8 ? [10, 30] : [30];
+  return percents
+    .map((percent) => ({ percent, count: (coinsPerTenPercent * percent) / 10 }))
+    .filter(({ count }) => count <= jarMax && levelOf(count) > 16 * jarScale)
+    .map(({ percent, count }) => ({ percent, y: levelOf(count) }));
 }
 
 /** Mép răng cưa của tờ hóa đơn. */

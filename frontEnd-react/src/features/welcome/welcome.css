@@ -245,6 +245,7 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry[data-large] .jerry-title--bill { font-size: 27px; }
 .jerry[data-short] .jerry-bill__text { gap: 5px; padding-top: 14px; }
 .jerry[data-short] .jerry-title--bill { font-size: 20px; }
+.jerry[data-short] .jerry-title--bill.is-long { font-size: 17px; }
 .jerry-bill__amount { font-size: var(--fit); font-weight: 800; letter-spacing: -.04em; line-height: 1.15; white-space: nowrap; }
 .jerry-bill__amount.is-empty { opacity: .4; }
 .jerry-bill__rest {
@@ -288,7 +289,7 @@ body:has(> .jerry) { overflow: hidden; }
   font-weight: 700;
 }
 .jerry-jar__mark::after { content: ''; width: 14px; height: 3px; border-radius: 2px; background: currentColor; }
-.jerry-jar__tip { position: absolute; left: 25%; top: 36%; width: 33%; font-size: 15px; font-weight: 700; line-height: 1.25; pointer-events: none; }
+.jerry-jar__tip { position: absolute; left: 34%; top: 36%; width: 27%; font-size: 15px; font-weight: 700; line-height: 1.25; pointer-events: none; }
 
 /* Thanh trượt thật cho bàn phím và trình đọc màn hình; chuột và ngón tay kéo thẳng trên hình. */
 .jerry-range { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
@@ -376,6 +377,7 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry-saving { position: absolute; left: 24px; top: 46px; display: grid; width: calc(var(--jerry-panel-width) - 30px); font-size: 15px; font-weight: 600; text-wrap: balance; }
 .jerry-saving output { font-size: var(--fit); font-weight: 800; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
 .jerry-saving span + span { margin-top: 8px; }
+.jerry[data-short] .jerry-saving { width: calc(var(--jerry-panel-width) - 26px); font-size: 13px; }
 .jerry-steppers { position: absolute; left: 4px; top: 166px; display: flex; gap: 6px; }
 .jerry[data-keypad] .jerry-steppers { top: 158px; }
 .jerry[data-short] .jerry-steppers { top: 152px; }
@@ -386,6 +388,7 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry-title--pockets { font-size: min(26px, calc(var(--jerry-wallet) / 15.6)); letter-spacing: -.03em; line-height: 1.15; }
 .jerry[data-keypad] .jerry-title--pockets { font-size: min(21px, calc(var(--jerry-wallet) / 15.6)); }
 .jerry-pockets__head p { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.jerry[data-short] .jerry-pockets__head p { font-size: 13px; }
 .jerry-pockets__error { font-weight: 700; }
 .jerry-pocket {
   position: absolute;

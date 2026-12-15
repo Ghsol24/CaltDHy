@@ -14,7 +14,7 @@ import {
 } from '../../utils/welcomePlan';
 import { ClaspArt, FlyingLogo, JerryHand, JerryHead, WalletBack, WalletLip } from './JerryScene';
 import { markWelcomeSeen, saveWelcomePlan } from './saveWelcomePlan';
-import { COIN_LABEL_WIDTH, WIDE_FROM, fitText, getBillPath, getJarLayout, getWelcomeGeometry } from './welcomeGeometry';
+import { COIN_LABEL_WIDTH, WIDE_FROM, fitText, getBillPath, getJarLayout, getJarMarks, getWelcomeGeometry } from './welcomeGeometry';
 import { findLogo, flyScreen, hop, motionOff, nextFrame, snapClasp, tossCoins, wait, waveHand } from './welcomeMotion';
 
 // closed (ví đóng) → hello → income → housing → saving → pockets → done
@@ -356,7 +356,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
               </svg>
               {step === 'housing' && (
                 <div className="jerry-bill__text">
-                  {heading(t('welcome.housingTitle'), 'jerry-title--bill')}
+                  {heading(t('welcome.housingTitle'), `jerry-title--bill${t('welcome.housingTitle').length > 46 ? ' is-long' : ''}`)}
                   {keypad && (
                     <output className={`jerry-bill__amount${housing ? '' : ' is-empty'}`} aria-live="polite"
                       style={{ '--fit': px(fitText(housingText, geometry.short ? 36 : 44, geometry.billWidth - 60)) }}>{housingText}</output>
@@ -379,12 +379,9 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
                 <input type="range" className="jerry-range" min="0" max={plan.jarMax} step="1" value={plan.jar}
                   aria-label={t('welcome.savingLabel')} aria-valuetext={savingText} onChange={(event) => changeJar(Number(event.target.value))} />
                 <svg viewBox="0 18 100 80" aria-hidden="true" focusable="false"><path className="jerry-jar__glass" d="M22 36C22 34 24 32 26 32H74C76 32 78 34 78 36V82C78 90 72 96 64 96H36C28 96 22 90 22 82V36Z" /></svg>
-                {[10, 20, 30].map((percent) => {
-                  const count = (plan.income * percent) / 100 / plan.coin;
-                  const y = jar.levelOf(count);
-                  if (count > plan.jarMax || y < 16 * geometry.jarScale) return null;
-                  return <span key={percent} className="jerry-jar__mark" aria-hidden="true" style={{ '--y': px(y) }}>{percent}%</span>;
-                })}
+                {getJarMarks(jar, geometry.jarScale, plan.income / 10 / plan.coin, plan.jarMax).map(({ percent, y }) => (
+                  <span key={percent} className="jerry-jar__mark" aria-hidden="true" style={{ '--y': px(y) }}>{percent}%</span>
+                ))}
                 {Array.from({ length: plan.jar }, (_, index) => {
                   const { x, y } = jar.coinAt(index);
                   return <span key={index} className="jerry-coin jerry-coin--jar" aria-hidden="true" style={{ '--x': px(x), '--y': px(y) }} />;

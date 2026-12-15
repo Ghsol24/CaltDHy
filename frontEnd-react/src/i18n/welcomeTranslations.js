@@ -79,7 +79,7 @@ registerTranslations({
     'welcome.jarLess': 'Take one coin out of the jar',
     'welcome.jarMore': 'Put one more coin in the jar',
     'welcome.pocketsTitle': 'Sort the rest into pockets',
-    'welcome.pocketsHint': 'Drag sideways. Each coin is {amount}',
+    'welcome.pocketsHint': 'Drag sideways. 1 coin is {amount}',
     'welcome.pocketsLeft': '{amount} not in a pocket yet',
     'welcome.pocketLess': 'Take one coin out of {name}',
     'welcome.pocketMore': 'Add one coin to {name}',
