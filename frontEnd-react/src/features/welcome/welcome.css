@@ -27,6 +27,8 @@
   -webkit-tap-highlight-color: transparent;
 }
 .jerry:focus { outline: none; }
+/* Khóa cuộn trang bằng CSS: màn đăng nhập phía dưới cũng khóa và tự trả lại, ghi đè qua lại bằng JS dễ kẹt. */
+body:has(> .jerry) { overflow: hidden; }
 /* Lúc thu về hay nở ra từ logo, phần ngoài ô xanh phải thấy được app phía sau. */
 .jerry[data-flying] { overflow: hidden; background: transparent; }
 
@@ -367,6 +369,8 @@
   letter-spacing: -.04em;
   line-height: 1.1;
 }
+/* Con trỏ nhấp nháy và đường kẻ đậm đã cho biết đang gõ ở đâu, không cần thêm khung. */
+.jerry-amount input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
 .jerry-amount input::placeholder { color: rgba(16, 40, 28, .42); opacity: 1; }
 
 .jerry-saving { position: absolute; left: 24px; top: 46px; display: grid; width: calc(var(--jerry-panel-width) - 30px); font-size: 15px; font-weight: 600; text-wrap: balance; }

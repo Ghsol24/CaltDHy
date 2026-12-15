@@ -143,12 +143,9 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
       timer = window.setTimeout(() => rootRef.current?.removeAttribute('data-resizing'), 160);
     };
     window.addEventListener('resize', measure);
-    const priorOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('resize', measure);
       window.clearTimeout(timer);
-      document.body.style.overflow = priorOverflow;
     };
   }, []);
 

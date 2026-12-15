@@ -1,6 +1,7 @@
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useJarStore } from '../../stores/useJarStore';
 import { useTransactionStore } from '../../stores/useTransactionStore';
+import { getCategoryIcon } from '../../utils/categories';
 import { getLocalMonthString } from '../../utils/formatters';
 import { HOUSING_CATEGORY, POCKETS } from '../../utils/welcomePlan';
 
@@ -21,11 +22,15 @@ export function markWelcomeSeen() {
  */
 export async function saveWelcomePlan({ limits, fund, fundName, fundId, retrying }) {
   const month = getLocalMonthString();
-  const { budgets, budgetMonth, updateBudgetsAndCategories } = useTransactionStore.getState();
+  const { budgets, budgetMonth, expenseCategories, updateBudgetsAndCategories } = useTransactionStore.getState();
   // Server xóa mọi danh mục không có trong gói gửi lên, nên giữ lại hạn mức ngoài các ngăn của Jerry.
   const others = budgetMonth === month
     ? Object.entries(budgets || {}).filter(([name, limit]) => !OWN_CATEGORIES.has(name) && Number(limit) > 0) : [];
-  await updateBudgetsAndCategories({ ...Object.fromEntries(others), ...limits }, null, month);
+  // Người dùng cũ có thể đã xóa bớt danh mục mặc định: thêm lại danh mục vừa được đặt hạn mức.
+  const missing = Object.keys(limits).filter((name) => !expenseCategories.some((category) => category.name === name));
+  const categories = missing.length
+    ? [...expenseCategories, ...missing.map((name) => ({ name, icon: getCategoryIcon(name) }))] : null;
+  await updateBudgetsAndCategories({ ...Object.fromEntries(others), ...limits }, categories, month);
 
   let id = fundId;
   if (!id && fund && retrying) {

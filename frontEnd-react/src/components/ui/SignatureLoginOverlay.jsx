@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
 import { useTranslation } from '../../i18n/useTranslation';
+import { useAuthStore } from '../../stores/useAuthStore';
 import { useSignatureLoginStore } from '../../stores/useSignatureLoginStore';
+import { useWelcomeStore } from '../../stores/useWelcomeStore';
 import { AmbientCoins, CoinRainScene } from './signatureCoinRain';
 import { flyToMark, hideInWallet, landOnMark, lockWallet, startCoinRain } from './signatureCoinMotion';
 import './signature-loader.css';
@@ -14,6 +16,8 @@ const SNAP_MS = 250;
 const FLIGHT_MS = 640;
 // Đăng nhập nhanh vẫn kịp thấy chuột hứng và bỏ đồng xu đầu tiên vào ví.
 const MIN_SHOW_MS = 1000;
+// Màn Jerry chào tải quá lâu thì vào app trước; tải xong nó vẫn tự mở.
+const WELCOME_WAIT_MS = 6000;
 
 function progressAt(elapsed) {
   if (elapsed < CONNECT_MS) return 33 * elapsed / CONNECT_MS;
@@ -48,6 +52,7 @@ function SignatureLoginAttempt({ attemptId, state, startedAt, kind }) {
   const overlayRef = useRef(null);
   const rainRef = useRef(null);
   const lockRef = useRef(null);
+  const welcomeRef = useRef(false);
 
   useEffect(() => {
     overlayRef.current?.focus();
@@ -115,9 +120,18 @@ function SignatureLoginAttempt({ attemptId, state, startedAt, kind }) {
     const done = () => {
       completed = true;
       snapPhaseRef.current = 'done';
-      // Chuột thụt vào và khoá ví trong lúc trang Home đang được dựng phía sau.
       const rain = rainRef.current;
-      if (rain && !skipMotion) lockRef.current = rain.freeze().then(() => lockWallet(rain.layer));
+      const user = useAuthStore.getState().user;
+      if (user?.preferences?.welcomePending === true && characterRef.current) {
+        // Tài khoản mới: ví chưa bay về logo mà ở lại cho Jerry chào. Màn chào nở ra từ đúng chỗ chiếc ví.
+        welcomeRef.current = true;
+        const box = characterRef.current.getBoundingClientRect();
+        rain?.freeze();
+        useWelcomeStore.getState().open(user.id, { origin: { left: box.left, top: box.top, size: box.width } });
+      } else if (rain && !skipMotion) {
+        // Chuột thụt vào và khoá ví trong lúc trang Home đang được dựng phía sau.
+        lockRef.current = rain.freeze().then(() => lockWallet(rain.layer));
+      }
       navigate('/spending/home', { replace: true });
     };
     const step = (now) => {
@@ -145,8 +159,27 @@ function SignatureLoginAttempt({ attemptId, state, startedAt, kind }) {
     };
   }, [state, startedAt, navigate]);
 
+  // Nhường chỗ cho màn Jerry chào: che kín rồi thì lớp này biến mất.
   useEffect(() => {
-    if (state !== 'success' || !location.pathname.startsWith('/spending')) return undefined;
+    if (!welcomeRef.current || state !== 'success' || !location.pathname.startsWith('/spending')) return undefined;
+    let closeTimer = null;
+    const leave = () => close(attemptId);
+    const check = ({ covered, userId }) => { if (covered || !userId) leave(); };
+    const unsubscribe = useWelcomeStore.subscribe(check);
+    const slowTimer = window.setTimeout(() => {
+      setExiting(true);
+      closeTimer = window.setTimeout(leave, 180);
+    }, WELCOME_WAIT_MS);
+    check(useWelcomeStore.getState());
+    return () => {
+      unsubscribe();
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(closeTimer);
+    };
+  }, [state, location.pathname, attemptId, close]);
+
+  useEffect(() => {
+    if (welcomeRef.current || state !== 'success' || !location.pathname.startsWith('/spending')) return undefined;
     let observer = null;
     let fallbackTimer = null;
     let closeTimer = null;

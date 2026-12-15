@@ -130,6 +130,7 @@ export const SignupPage = () => {
     // Same welcome as signing in: coin rain, then the wallet flies into the app logo.
     const id = beginSignature('signup');
     void import('./SpendingPage').catch(() => {});
+    void import('../features/welcome/WelcomeWallet').catch(() => {});
     // A slow server (cold start) must not keep the full-screen welcome up forever.
     // The request itself is not aborted: the account may already exist server-side.
     const slow = window.setTimeout(() => failSignature(id), 25000);
