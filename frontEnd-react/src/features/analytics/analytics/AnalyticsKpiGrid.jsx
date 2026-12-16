@@ -62,7 +62,7 @@ export function AnalyticsKpiGrid({ monthData, previousData, previousMonth }) {
         </div>
         <div className="kpi-card-meta">
           <span className={`kpi-status-pill ${monthData.net > 0 ? 'pill-positive' : (monthData.net < 0 ? 'pill-danger' : 'pill-neutral')}`}>
-            {monthData.net > 0 ? 'Thặng dư dòng tiền' : (monthData.net < 0 ? 'Thâm hụt dòng tiền' : 'Cân bằng thu chi')}
+            {t(monthData.net > 0 ? 'analytics.kpi.surplus' : (monthData.net < 0 ? 'analytics.kpi.deficit' : 'analytics.kpi.balanced'))}
           </span>
         </div>
       </div>
