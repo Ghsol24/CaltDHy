@@ -66,3 +66,20 @@ test('a tooltip left open by a touch closes when other rows are shown, and only 
   assert.deepEqual(cleared, [['bars', []], ['tooltip', []]]);
   assert.doesNotThrow(() => cashFlowChartContext(() => null).beforeUpdate(chart));
 });
+
+test('amounts are written on the bars all together or not at all, and zero days stay blank', () => {
+  const { chart } = fixture();
+  const written = [];
+  Object.assign(chart.ctx, { strokeText() {}, fillText: (label) => written.push(label) });
+  chart.data = { labels: ['8', '9', '10'], datasets: [{ data: [978000, 0, 162500] }] };
+  chart.getDatasetMeta = () => ({ data: [0, 1, 2].map((index) => ({ getProps: () => ({ x: 60 + 100 * index, y: 50 }) })) });
+  let width = 40;
+  chart.ctx.measureText = () => ({ width });
+  const plugin = cashFlowChartContext(() => ({ ...context, barLabel: (value) => `${value / 1000}k` }));
+  plugin.afterDatasetsDraw(chart);
+  assert.deepEqual(written, ['978k', '162.5k']);
+  written.length = 0;
+  width = 130;
+  plugin.afterDatasetsDraw(chart);
+  assert.deepEqual(written, [], 'too narrow for the labels');
+});

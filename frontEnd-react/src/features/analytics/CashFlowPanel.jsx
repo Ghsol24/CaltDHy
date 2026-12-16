@@ -4,6 +4,7 @@ import { CheckOutlineIcon, ClockOutlineIcon, CloseOutlineIcon, StarOutlineIcon }
 import { NavIcon } from '../../components/ui/NavIcons';
 import { CashFlowPopover } from './CashFlowPopover';
 import { AnalyticsMonthPicker } from './analytics/AnalyticsMonthPicker';
+import { useHorizontalSwipe } from '../../hooks/useHorizontalSwipe';
 import { shiftMonth } from '../../utils/budgetPeriod';
 import { formatCurrency, formatDate, getLocalDateString } from '../../utils/formatters';
 import './cash-flow.css';
@@ -39,13 +40,15 @@ export function CashFlowPanel({
   onPeriodModeChange, onSeriesChange, onExcludeRecurringChange,
   onOpenDay, onViewHistory, onPinDefault, onClearDefault, pinnedDefault,
   savingPreferences = false, drilldownOrigin, onBackToPeriod, currentMonth, preferenceMode = periodMode,
-  monthLabel, onMonthChange, showUnusualLegend = false,
+  monthLabel, onMonthChange, showUnusualLegend = false, weekSwipe = null,
 }) {
   const id = useId();
   const [popover, setPopover] = useState(null);
   const [inspectedDate, setInspectedDate] = useState('');
   const [showAllDays, setShowAllDays] = useState(false);
   const triggersRef = useRef({});
+  // `weekSwipe` { canPrev, canNext, onStep }: điện thoại xem từng tuần, vuốt ngang biểu đồ để đổi tuần.
+  const swipe = useHorizontalSwipe({ enabled: Boolean(weekSwipe), ...weekSwipe });
   const isIncomeOnly = series === 'income';
   const visibleDays = topDays.slice(0, showAllDays ? 5 : 3);
   const ongoing = activeMonth === currentMonth;
@@ -231,10 +234,13 @@ export function CashFlowPanel({
         {hasData && legendItems.length > 1 && <ul className="cashflow-legend" data-testid="cashflow-legend" aria-label={text('legend')}>
           {legendItems.map((item) => <li key={item}><span className={`cashflow-legend__swatch cashflow-legend__swatch--${item}`} aria-hidden="true" />{text(`legend.${item}`)}</li>)}
         </ul>}
-        <div className={`cashflow-chart${!hasData ? ' cashflow-chart--empty' : ''}`} data-testid="cashflow-chart-region">
-          {hasData ? chart : <p>{emptyMessage || t('analytics.noChartData')}</p>}
+        {/* Cử chỉ gắn vào khung chứ không vào biểu đồ: tuần trống thay biểu đồ bằng dòng chữ mà vẫn phải vuốt được. */}
+        <div className={`cashflow-chart-frame${weekSwipe ? ' is-swipeable' : ''}`} {...(weekSwipe && swipe.handlers)}>
+          <div ref={swipe.trackRef} className={`cashflow-chart${!hasData ? ' cashflow-chart--empty' : ''}`} data-testid="cashflow-chart-region">
+            {hasData ? chart : <p>{emptyMessage || t('analytics.noChartData')}</p>}
+          </div>
         </div>
-        <p className="cashflow-chart-hint">{periodMode === 'daily' ? t('analytics.chartHint') : text('monthlyHint')}</p>
+        <p className="cashflow-chart-hint">{periodMode !== 'daily' ? text('monthlyHint') : weekSwipe ? text('swipeHint') : t('analytics.chartHint')}</p>
         <button type="button" className="cashflow-text-button cashflow-history-link" onClick={onViewHistory}>
           {t('analytics.viewHistory')}<SmallIcon><path d="m9 6 6 6-6 6" /></SmallIcon>
         </button>

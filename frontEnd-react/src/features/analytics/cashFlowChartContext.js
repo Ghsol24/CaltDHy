@@ -7,6 +7,34 @@ function drawableChart(chart) {
     && area.width > 0 && area.height > 0;
 }
 
+// Amount above each bar, on every bar or on none: a week where only some amounts fit would
+// read as if the others were zero.
+function drawBarLabels(chart, barLabel, colors) {
+  const { ctx, scales: { x } } = chart;
+  const values = chart.data.datasets[0]?.data || [];
+  const bars = chart.getDatasetMeta(0)?.data || [];
+  const labels = values.map((value) => (value > 0 ? barLabel(value) : ''));
+  const spacing = Math.abs(x.getPixelForValue(1) - x.getPixelForValue(0));
+  ctx.save();
+  ctx.font = '600 12px Inter, sans-serif';
+  ctx.fillStyle = colors.text;
+  // A rim in the card colour keeps grid lines from striking through the amount.
+  ctx.strokeStyle = colors.tooltipBg;
+  ctx.lineWidth = 4;
+  ctx.lineJoin = 'round';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  if (labels.every((label) => ctx.measureText(label).width <= spacing)) {
+    labels.forEach((label, index) => {
+      const bar = bars[index]?.getProps(['x', 'y']);
+      if (!label || !bar) return;
+      ctx.strokeText(label, bar.x, bar.y - 4);
+      ctx.fillText(label, bar.x, bar.y - 4);
+    });
+  }
+  ctx.restore();
+}
+
 // Context belongs to the rendered chart so it follows resizing and theme changes.
 export function cashFlowChartContext(readContext) {
   let shownRows = null;
@@ -67,7 +95,8 @@ export function cashFlowChartContext(readContext) {
     afterDatasetsDraw(chart) {
       const context = readContext();
       if (!context || !drawableChart(chart)) return;
-      const { mode, months, today, colors, ongoingLabel } = context;
+      const { mode, months, today, colors, ongoingLabel, barLabel } = context;
+      if (mode === 'daily' && barLabel) drawBarLabels(chart, barLabel, colors);
       if (mode === 'daily' || !months?.length) return;
       const index = months.findIndex((month) => month.prefix === today.slice(0, 7));
       if (index < 0) return;
