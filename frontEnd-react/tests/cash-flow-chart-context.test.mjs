@@ -48,3 +48,21 @@ test('valid charts still shade only future dates and label the current month', (
   current = null;
   assert.doesNotThrow(() => plugin.beforeDatasetsDraw(chart));
 });
+
+test('a tooltip left open by a touch closes when other rows are shown, and only then', () => {
+  let rowsKey = 'daily|expense|2026-12-15';
+  const plugin = cashFlowChartContext(() => ({ ...context, rowsKey }));
+  const cleared = [];
+  const chart = {
+    setActiveElements: (active) => cleared.push(['bars', active]),
+    tooltip: { setActiveElements: (active) => cleared.push(['tooltip', active]) },
+  };
+  plugin.beforeUpdate(chart);
+  cleared.length = 0;
+  plugin.beforeUpdate(chart);
+  assert.deepEqual(cleared, [], 'redrawing the same rows keeps the tooltip');
+  rowsKey = 'daily|expense|2026-12-08';
+  plugin.beforeUpdate(chart);
+  assert.deepEqual(cleared, [['bars', []], ['tooltip', []]]);
+  assert.doesNotThrow(() => cashFlowChartContext(() => null).beforeUpdate(chart));
+});

@@ -60,6 +60,8 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
     mode: trendMode, days: visibleDailyDays, months: monthlyTrend, today,
     colors: chartThemeTokens, futureLabel: t('analytics.cashflow.futureDays'),
     ongoingLabel: t('analytics.cashflow.ongoing'),
+    // Which rows the bars stand for; a change closes the tooltip left open by a touch.
+    rowsKey: [trendMode, trendSeries, ...chartRows.map((row) => row.date || row.prefix)].join('|'),
   };
   // react-chartjs-2 registers plugins only when creating a chart, so keep the
   // plugin stable and read the latest period, theme and labels for every draw.

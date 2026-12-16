@@ -9,8 +9,19 @@ function drawableChart(chart) {
 
 // Context belongs to the rendered chart so it follows resizing and theme changes.
 export function cashFlowChartContext(readContext) {
+  let shownRows = null;
   return {
     id: 'cashFlowContext',
+    // After a touch leaves the plot area Chart.js keeps the tooltip open but forgets the
+    // pointer, so new rows (another week, month, range or series) would keep the old date
+    // and amount. Close it whenever the rows on show change.
+    beforeUpdate(chart) {
+      const rowsKey = readContext()?.rowsKey;
+      if (!rowsKey || rowsKey === shownRows) return;
+      shownRows = rowsKey;
+      chart.setActiveElements([]);
+      chart.tooltip?.setActiveElements([], { x: 0, y: 0 });
+    },
     afterUpdate(chart) {
       if (!chart?.canvas?.dataset || !chart.scales?.y) return;
       // Report the actual rendered scale for regression checks and inspection.
