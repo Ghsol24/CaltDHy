@@ -51,8 +51,9 @@ export const blink = (eyes) => play(eyes, [
  * Xu trong hũ và trong ngăn ví: mỗi xu đang rơi là một lớp hình riêng, nên chỉ `max` xu rơi cùng lúc,
  * xu còn lại hiện ngay tại chỗ. Thêm một loạt lúc đang yên thì `max` xu sau cùng rơi; đang kéo thì lượt
  * rơi rải đều, để suốt lúc kéo luôn thấy xu tuôn vào thay vì rơi hết ở đầu.
+ * Mức 6: kéo nhanh thấy khoảng 9 trên 17 xu rơi (mức 4 chỉ 6 xu), thời gian xử lý đo được ngang nhau.
  */
-export function createDropLimiter(max = 4, ms = 420) {
+export function createDropLimiter(max = 6, ms = 420) {
   const dropping = new Set();
   let landings = [];
   return {
