@@ -15,7 +15,9 @@ import {
 import { ClaspArt, FlyingLogo, JerryHand, JerryHead, WalletBack, WalletLip } from './JerryScene';
 import { markWelcomeSeen, saveWelcomePlan } from './saveWelcomePlan';
 import { COIN_LABEL_WIDTH, WIDE_FROM, fitText, getBillPath, getJarLayout, getJarMarks, getWelcomeGeometry } from './welcomeGeometry';
-import { findLogo, flyScreen, hop, motionOff, nextFrame, snapClasp, tossCoins, wait, waveHand } from './welcomeMotion';
+import {
+  BLINK_EVERY_MS, blink, createDropLimiter, findLogo, flyScreen, hop, motionOff, nextFrame, snapClasp, tossCoins, wait, waveHand,
+} from './welcomeMotion';
 
 // closed (ví đóng) → hello → income → housing → saving → pockets → done
 const QUESTIONS = ['income', 'housing', 'saving', 'pockets'];
@@ -25,10 +27,13 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0', 'delete']
 const DROOP = { sad: 5, down: 12 };
 const CHEER = { glad: 1, joy: 2 };
 const LOOK_BACK_MS = 2600;
+const GAZE_MS = 160; // nhịp trượt của mắt, khớp `.jerry-gaze` trong welcome.css
 
 const px = (value) => `${Math.round(value * 100) / 100}px`;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const sum = (list) => list.reduce((total, value) => total + value, 0);
+// Tên của những xu vừa thêm, để biết xu nào được rơi (createDropLimiter).
+const newCoins = (place, from, to) => Array.from({ length: Math.max(0, to - from) }, (_, index) => `${place}:${from + index}`);
 const tileOf = (node) => {
   const box = node?.getBoundingClientRect();
   return box ? { left: box.left, top: box.top, size: box.width } : null;
@@ -54,6 +59,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
   const [jarCoins, setJarCoins] = useState(0);
   const [sorted, setSorted] = useState(null);
   const [picked, setPicked] = useState(0);
+  const [drops] = useState(createDropLimiter);
   const patch = useCallback((next) => setView((current) => ({ ...current, ...next })), []);
 
   const rootRef = useRef(null);
@@ -62,6 +68,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
   const bodyRef = useRef(null);
   const coinsRef = useRef(null);
   const headRef = useRef(null);
+  const eyesRef = useRef(null);
   const gazeRef = useRef(null);
   const noseRef = useRef(null);
   const handRef = useRef(null);
@@ -74,7 +81,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
   const aliveRef = useRef(false);
   const busyRef = useRef(true);
   const fundRef = useRef({ id: null, retrying: false });
-  const lookRef = useRef({ timer: 0, following: false });
+  const lookRef = useRef({ timer: 0, following: false, since: 0 });
 
   const { step, awake, flying } = view;
   const daysInMonth = useMemo(() => {
@@ -102,9 +109,11 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
   const blocked = step === 'closed' || (step === 'income' && !plan.enoughIncome) || (step === 'housing' && plan.nothingLeft);
 
   // ── Mắt Jerry: nhìn theo con trỏ hoặc ngón tay, một lúc sau thì nhìn lại chỗ cần nhìn. ──
+  // Làm tròn nửa đơn vị: nhích quá nhỏ để thấy thì khỏi vẽ lại cả cái đầu.
   const lookAt = useCallback((x, y) => {
-    if (gazeRef.current) gazeRef.current.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
-    if (noseRef.current) noseRef.current.style.transform = `translate(${(x * 0.4).toFixed(1)}px, ${(y * 0.4).toFixed(1)}px)`;
+    const half = (value) => Math.round(value * 2) / 2;
+    if (gazeRef.current) gazeRef.current.style.transform = `translate(${half(x)}px, ${half(y)}px)`;
+    if (noseRef.current) noseRef.current.style.transform = `translate(${half(x * 0.4)}px, ${half(y * 0.4)}px)`;
   }, []);
   const restGaze = useCallback(() => {
     const { step: at, mood: feeling, look, hasIncome } = latest.current;
@@ -117,7 +126,11 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
   }, [lookAt]);
   const releaseGaze = useCallback((after) => {
     window.clearTimeout(lookRef.current.timer);
-    lookRef.current.timer = window.setTimeout(() => { lookRef.current.following = false; restGaze(); }, after);
+    lookRef.current.timer = window.setTimeout(() => {
+      lookRef.current.following = false;
+      rootRef.current?.removeAttribute('data-following');
+      restGaze();
+    }, after);
   }, [restGaze]);
   const followPointer = (event) => {
     if (motionOff() || !stageRef.current) return;
@@ -126,12 +139,19 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
     const dx = (event.clientX - frame.left - g.eye.x) / g.scale;
     const dy = (event.clientY - frame.top - g.eye.y) / g.scale;
     const pull = (feeling === 'sad' || feeling === 'down' ? 0.65 : 1) / (Math.hypot(dx, dy) + 60);
-    lookRef.current.following = true;
+    const now = performance.now();
+    if (!lookRef.current.following) lookRef.current = { ...lookRef.current, following: true, since: now };
+    // Mắt trượt tới chỗ ngón tay trước, rồi bám sát: trượt lại từ đầu ở mỗi lần nhích là vẽ lại đầu liên tục.
+    else if (now - lookRef.current.since > GAZE_MS) rootRef.current?.setAttribute('data-following', '');
     lookAt(dx * pull * 14, dy * pull * 11);
     releaseGaze(event.pointerType === 'touch' ? 900 : LOOK_BACK_MS);
   };
   useEffect(() => { if (!lookRef.current.following) restGaze(); });
   useEffect(() => () => window.clearTimeout(lookRef.current.timer), []);
+  useEffect(() => {
+    const timer = window.setInterval(() => blink(eyesRef.current), BLINK_EVERY_MS);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // ── Kích thước màn hình. Đổi cỡ cửa sổ thì nhảy thẳng tới chỗ mới, không trượt. ──
   useEffect(() => {
@@ -183,6 +203,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
   // ── Đi lại giữa các bước ──
   const go = (next) => {
     if (next === 'saving') setJarCoins(plan.jar);
+    drops.clear();
     patch({ step: next, hand: next === 'housing' ? 'hold' : 'hide', error: '' });
   };
 
@@ -286,6 +307,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
     const before = CHEER[mood] || 0;
     const after = CHEER[getJerryMood('saving', getWelcomePlan({ income, housing, jarCoins: coins, daysInMonth }))] || 0;
     if (after > before) hop(headRef.current);
+    drops.add(newCoins('jar', plan.jar, coins));
     setJarCoins(coins);
   };
   const jarFromPointer = (event) => changeJar(jar.coinsAt(event.clientY - event.currentTarget.getBoundingClientRect().top));
@@ -295,6 +317,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
   const changePocket = (index, value) => {
     const count = clamp(Math.round(value), 0, pockets[index] + freeCoins);
     setPicked(index);
+    drops.add(newCoins(index, pockets[index], count));
     if (count !== pockets[index]) setSorted({ key: planKey, coins: pockets.map((old, at) => (at === index ? count : old)) });
   };
   const grab = (event, drag) => {
@@ -370,7 +393,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
             </div>
 
             <JerryHand partRef={handRef} fingers={view.hand === 'hold' ? 'closed' : 'open'} />
-            <JerryHead headRef={headRef} gazeRef={gazeRef} noseRef={noseRef} />
+            <JerryHead headRef={headRef} eyesRef={eyesRef} gazeRef={gazeRef} noseRef={noseRef} />
 
             {step === 'saving' && (
               <div className="jerry-jar" style={{ '--jar-left': px(geometry.jarLeft), '--jar-top': px(geometry.jarTop), '--jar-width': px(jar.width), '--jar-height': px(jar.height), '--coin': px(jar.coin) }}
@@ -385,7 +408,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
                 ))}
                 {Array.from({ length: plan.jar }, (_, index) => {
                   const { x, y } = jar.coinAt(index);
-                  return <span key={index} className="jerry-coin jerry-coin--jar" aria-hidden="true" style={{ '--x': px(x), '--y': px(y) }} />;
+                  return <span key={index} className={`jerry-coin jerry-coin--jar${drops.has(`jar:${index}`) ? ' is-dropping' : ''}`} aria-hidden="true" style={{ '--x': px(x), '--y': px(y) }} />;
                 })}
                 <svg className="jerry-jar__front" viewBox="0 18 100 80" aria-hidden="true" focusable="false">
                   <path d="M22 36C22 34 24 32 26 32H74C76 32 78 34 78 36V82C78 90 72 96 64 96H36C28 96 22 90 22 82V36Z" />
@@ -474,7 +497,7 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
                         onPointerMove={(event) => { const drag = dragRef.current; if (drag?.index === index) changePocket(index, drag.from + (event.clientX - drag.startX) / pocketGap); }}
                         onPointerUp={release} onPointerCancel={release}>
                         {Array.from({ length: pockets[index] }, (_, at) => (
-                          <span key={at} className="jerry-coin jerry-coin--pocket" aria-hidden="true" style={{ '--x': px(12 + at * pocketGap) }} />
+                          <span key={at} className={`jerry-coin jerry-coin--pocket${drops.has(`${index}:${at}`) ? ' is-dropping' : ''}`} aria-hidden="true" style={{ '--x': px(12 + at * pocketGap) }} />
                         ))}
                         <div className="jerry-pocket__front"><span>{label(pocket.category)}</span><strong>{money(amounts[index])}</strong></div>
                         <input type="range" className="jerry-range" min="0" max={pockets[index] + freeCoins} step="1" value={pockets[index]}

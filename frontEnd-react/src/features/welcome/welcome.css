@@ -81,9 +81,11 @@ body:has(> .jerry) { overflow: hidden; }
 }
 
 .jerry-head__lift { transform: translateY(var(--jerry-sink)); transition: transform .45s cubic-bezier(.3, 1.35, .5, 1); }
-.jerry-head__turn { transform-origin: 250px 242px; }
+/* Cổ của Jerry: (250, 242) trong khung 512×512 của logo. */
+.jerry-head { transform-origin: 48.83% 47.27%; }
 .jerry-gaze { transition: transform .16s ease-out; }
-.jerry-eyes { transform-origin: 250px 189px; transition: opacity .16s; animation: jerry-blink 5s infinite; }
+.jerry[data-following] .jerry-gaze { transition: none; }
+.jerry-eyes { transform-origin: 250px 189px; transition: opacity .16s; }
 .jerry-eye { transform-origin: var(--eye-x) 189px; transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); }
 .jerry-eye__glint { opacity: 0; transition: opacity .2s; }
 .jerry-lid, .jerry-brows, .jerry-joy { opacity: 0; transition: transform .45s ease-out, opacity .2s; }
@@ -102,11 +104,6 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry[data-mood='down'] .jerry-brows { transform: translateY(3px); }
 .jerry[data-mood='down'] .jerry-lid--left { transform: translate(211.5px, 189px) rotate(-20deg); }
 .jerry[data-mood='down'] .jerry-lid--right { transform: translate(289.5px, 189px) rotate(20deg); }
-
-@keyframes jerry-blink {
-  0%, 96%, 100% { transform: scaleY(1); }
-  98% { transform: scaleY(.1); }
-}
 
 /* Tay giấu trong ví; vẫy chào thì vươn ra, cầm hóa đơn thì ló sau vai. */
 .jerry-hand { transform: translate(calc(var(--jerry-box) * -.371), calc(var(--jerry-box) * .227)); transition: transform .4s cubic-bezier(.3, 1.2, .5, 1); }
@@ -133,8 +130,11 @@ body:has(> .jerry) { overflow: hidden; }
   box-shadow: inset 0 0 0 5px var(--jerry-gold), inset 0 0 0 8px var(--jerry-pale);
   opacity: 0;
 }
-.jerry-coin--jar { left: var(--x); top: var(--y); animation: jerry-coin-drop .42s cubic-bezier(.4, 0, .6, 1) both; }
-.jerry-coin--pocket { --coin: 32px; left: var(--x); top: calc(20px - var(--peek)); animation: jerry-coin-peek .28s ease-out both; }
+.jerry-coin--jar { left: var(--x); top: var(--y); }
+.jerry-coin--pocket { --coin: 32px; left: var(--x); top: calc(20px - var(--peek)); }
+/* Chỉ vài xu chuyển động cùng lúc, xem createDropLimiter trong welcomeMotion.js. */
+.jerry-coin--jar.is-dropping { animation: jerry-coin-drop .42s cubic-bezier(.4, 0, .6, 1) both; }
+.jerry-coin--pocket.is-dropping { animation: jerry-coin-peek .28s ease-out both; }
 @keyframes jerry-coin-drop {
   from { transform: translateY(-190px); opacity: 0; }
   25% { opacity: 1; }
