@@ -48,3 +48,38 @@ test('valid charts still shade only future dates and label the current month', (
   current = null;
   assert.doesNotThrow(() => plugin.beforeDatasetsDraw(chart));
 });
+
+test('a tooltip left open by a touch closes when other rows are shown, and only then', () => {
+  let rowsKey = 'daily|expense|2026-12-15';
+  const plugin = cashFlowChartContext(() => ({ ...context, rowsKey }));
+  const cleared = [];
+  const chart = {
+    setActiveElements: (active) => cleared.push(['bars', active]),
+    tooltip: { setActiveElements: (active) => cleared.push(['tooltip', active]) },
+  };
+  plugin.beforeUpdate(chart);
+  cleared.length = 0;
+  plugin.beforeUpdate(chart);
+  assert.deepEqual(cleared, [], 'redrawing the same rows keeps the tooltip');
+  rowsKey = 'daily|expense|2026-12-08';
+  plugin.beforeUpdate(chart);
+  assert.deepEqual(cleared, [['bars', []], ['tooltip', []]]);
+  assert.doesNotThrow(() => cashFlowChartContext(() => null).beforeUpdate(chart));
+});
+
+test('amounts are written on the bars all together or not at all, and zero days stay blank', () => {
+  const { chart } = fixture();
+  const written = [];
+  Object.assign(chart.ctx, { strokeText() {}, fillText: (label) => written.push(label) });
+  chart.data = { labels: ['8', '9', '10'], datasets: [{ data: [978000, 0, 162500] }] };
+  chart.getDatasetMeta = () => ({ data: [0, 1, 2].map((index) => ({ getProps: () => ({ x: 60 + 100 * index, y: 50 }) })) });
+  let width = 40;
+  chart.ctx.measureText = () => ({ width });
+  const plugin = cashFlowChartContext(() => ({ ...context, barLabel: (value) => `${value / 1000}k` }));
+  plugin.afterDatasetsDraw(chart);
+  assert.deepEqual(written, ['978k', '162.5k']);
+  written.length = 0;
+  width = 130;
+  plugin.afterDatasetsDraw(chart);
+  assert.deepEqual(written, [], 'too narrow for the labels');
+});

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MIN_HEIGHT, fitText, getBillPath, getJarLayout, getJarMarks, getWelcomeGeometry } from '../src/features/welcome/welcomeGeometry.js';
+import { createDropLimiter } from '../src/features/welcome/welcomeMotion.js';
 import { JAR_CAPACITY } from '../src/utils/welcomePlan.js';
 
 const PHONES = [[320, 640], [360, 640], [375, 667], [360, 740], [390, 844], [430, 932], [820, 1180], [844, 390]].map(([width, height]) => ({ width, height, keypad: true }));
@@ -60,4 +61,28 @@ test('text shrinks to its room, and the bill has a torn edge', () => {
   assert.ok(fitText('9.999.999.999 ₫', 54, 300) < 37);
   assert.equal(fitText('một dòng rất dài không thể vừa', 15, 60, 11), 11);
   assert.match(getBillPath(300, 400), /^M0 400V10(L[\d.]+ 0L[\d.]+ 10)+V400Z$/);
+});
+
+test('however fast the jar fills, only a few coins are in the air, and they keep coming', () => {
+  const drops = createDropLimiter(4, 420);
+  const coins = (from, to) => Array.from({ length: to - from }, (_, index) => `jar:${from + index}`);
+  const falling = (from, to) => coins(from, to).filter(drops.has);
+  drops.add(coins(0, 10), 0);
+  assert.deepEqual(falling(0, 10), coins(6, 10), 'a batch drops its newest coins');
+  drops.add(coins(10, 13), 200);
+  assert.deepEqual(falling(10, 13), [], 'four are still falling');
+  // Kéo liên tục: cứ 16 ms thêm một xu.
+  drops.clear();
+  const started = [];
+  for (let index = 0; index < 60; index += 1) {
+    drops.add(coins(index, index + 1), index * 16);
+    if (drops.has(`jar:${index}`)) started.push(index * 16);
+  }
+  for (const time of started) assert.ok(started.filter((other) => other <= time && other > time - 420).length <= 4);
+  assert.ok(started.at(-1) > 800, 'coins still fall at the end of the drag');
+  // Một xu lấy ra rồi bỏ lại không nhớ lần rơi trước.
+  drops.add(coins(0, 5), 5000);
+  assert.deepEqual(falling(0, 5), coins(1, 5));
+  drops.clear();
+  assert.deepEqual(falling(0, 60), []);
 });

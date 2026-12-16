@@ -14,7 +14,10 @@ function darken(color) {
   return `#${part(16)}${part(8)}${part(0)}`;
 }
 
-export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactChart, lang, monthlyTrend, openDay, prefersReducedMotion, setDrilldown, setMobileWeek, setSelectedMonth, t, theme, trendMode, trendSeries, unusualDays = [], visibleDailyDays }) {
+// "163k" on a bar: to the nearest thousand đồng, so it stays shorter than the bar spacing.
+const shortAmount = (value) => formatCompactCurrency(value >= 1000 ? Math.round(value / 1000) * 1000 : value);
+
+export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactChart, lang, monthlyTrend, openDay, prefersReducedMotion, setDrilldown, setMobileWeek, setSelectedMonth, t, theme, trendMode, trendSeries, unusualDays = [], visibleDailyDays, weekSwiped = false }) {
   const chartThemeTokens = useMemo(() => {
     const styles = getComputedStyle(document.documentElement);
     const read = (name) => styles.getPropertyValue(name).trim();
@@ -55,11 +58,17 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
   }), [chartRows, trendSeries, trendMode, chartThemeTokens, t, isUnusualBar]);
 
   const today = getLocalDateString();
+  // Phones show one week at a time: dragging changes the week, so there is no tooltip to
+  // drag through; each amount is written on its bar instead and a tap opens the day.
+  const showsWeeks = isCompactChart && trendMode === 'daily';
   const chartContextRef = useRef(null);
   chartContextRef.current = {
     mode: trendMode, days: visibleDailyDays, months: monthlyTrend, today,
     colors: chartThemeTokens, futureLabel: t('analytics.cashflow.futureDays'),
     ongoingLabel: t('analytics.cashflow.ongoing'),
+    barLabel: showsWeeks && trendSeries !== 'both' ? shortAmount : null,
+    // Which rows the bars stand for; a change closes the tooltip left open by a touch.
+    rowsKey: [trendMode, trendSeries, ...chartRows.map((row) => row.date || row.prefix)].join('|'),
   };
   // react-chartjs-2 registers plugins only when creating a chart, so keep the
   // plugin stable and read the latest period, theme and labels for every draw.
@@ -67,7 +76,8 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
   const barOptions = useMemo(() => ({
     responsive: true,
     maintainAspectRatio: false,
-    layout: { padding: { top: trendMode === 'daily' ? 0 : 26 } },
+    layout: { padding: { top: showsWeeks ? 20 : trendMode === 'daily' ? 0 : 26 } },
+    ...(showsWeeks && { events: ['click'] }),
     onClick: (_event, elements) => {
       if (!elements.length) return;
       const { index, datasetIndex } = elements[0];
@@ -87,12 +97,13 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
     onHover: (_event, elements, chart) => {
       chart.canvas.style.cursor = elements.length ? 'pointer' : 'default';
     },
-    animation: prefersReducedMotion ? false : { duration: 550, easing: 'easeOutQuart' },
+    animation: prefersReducedMotion || weekSwiped ? false : { duration: 550, easing: 'easeOutQuart' },
     resizeDelay: 150,
     interaction: isCompactChart ? { mode: 'nearest', intersect: false, axis: 'x' } : undefined,
     plugins: {
       legend: { display: false },
       tooltip: {
+        enabled: !showsWeeks,
         backgroundColor: chartThemeTokens.tooltipBg,
         titleColor: chartThemeTokens.text,
         bodyColor: chartThemeTokens.text,
@@ -121,7 +132,7 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
         color: chartThemeTokens.tick, font: { family: 'Inter, sans-serif', size: 12 },
         minRotation: 0, maxRotation: 0,
         maxTicksLimit: isCompactChart ? 7 : 11,
-        autoSkip: !(isCompactChart && trendMode === 'daily'),
+        autoSkip: !showsWeeks,
       } },
       y: { min: 0, grid: { color: chartThemeTokens.grid }, ticks: {
         color: chartThemeTokens.tick, font: { family: 'Inter, sans-serif', size: 12 },
@@ -129,6 +140,6 @@ export function useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactCh
       } },
     },
   }), [setDrilldown, setMobileWeek, drilldownRevision, trendMode, visibleDailyDays, monthlyTrend, chartRows, barChartData, activeMonth,
-    chartThemeTokens, prefersReducedMotion, isCompactChart, openDay, setSelectedMonth, today, t, lang, isUnusualBar]);
+    chartThemeTokens, prefersReducedMotion, weekSwiped, isCompactChart, showsWeeks, openDay, setSelectedMonth, today, t, lang, isUnusualBar]);
   return { barChartData, barOptions, chartContext, today };
 }

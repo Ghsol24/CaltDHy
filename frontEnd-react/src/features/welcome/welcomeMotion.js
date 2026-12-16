@@ -1,5 +1,12 @@
 // Chuyển động của màn Jerry chào. Cùng quy tắc với signatureCoinMotion.js: chỉ đổi transform/opacity
 // (thêm clip-path lúc màn hình thu về logo), và mọi promise đều có hạn giờ để không bao giờ kẹt màn.
+//
+// Giữ nhẹ cho Android tầm trung (đo ngày 16/12/2026, đừng phá):
+// - Đầu và thân ví chỉ chạy một nhịp một lúc (`playAlone`). Nhịp chồng nhau thì Chrome thôi giao cho
+//   luồng đồ hoạ và vẽ lại từng khung hình.
+// - Chuyển động đặt trên cả lớp svg, không đặt trên nhóm g bên trong: nhóm đó xoay là vẽ lại cả hình.
+// - Mắt đang bám ngón tay thì tắt nhịp trượt (`data-following`), vì lý do tương tự.
+// - Thân ví dịch chuyển chứ không co giãn: đổi tỷ lệ thì mọi lớp bên trong phải vẽ lại.
 
 export const motionOff = () => document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const wait = (ms) => new Promise((resolve) => { window.setTimeout(resolve, ms); });
@@ -19,14 +26,52 @@ function play(element, frames, options) {
   ]);
 }
 
+const moving = new WeakSet();
+function playAlone(element, frames, options) {
+  if (!element || moving.has(element)) return Promise.resolve();
+  moving.add(element);
+  return play(element, frames, options).finally(() => moving.delete(element));
+}
+
 export const waveHand = (hand) => play(hand, [
   { transform: 'rotate(0deg)' }, { transform: 'rotate(-13deg)' }, { transform: 'rotate(5deg)' },
   { transform: 'rotate(-13deg)' }, { transform: 'rotate(0deg)' },
 ], { duration: 720, easing: 'ease-in-out' });
 
-export const hop = (head) => play(head, [
-  { transform: 'none' }, { transform: 'translateY(-9px)' }, { transform: 'none' },
+export const hop = (head) => playAlone(head, [
+  { transform: 'none' }, { transform: 'translateY(-1.76%)' }, { transform: 'none' },
 ], { duration: 320, easing: 'ease-out' });
+
+export const BLINK_EVERY_MS = 5000;
+export const blink = (eyes) => play(eyes, [
+  { transform: 'scaleY(1)' }, { transform: 'scaleY(.1)' }, { transform: 'scaleY(1)' },
+], 200);
+
+/**
+ * Xu trong hũ và trong ngăn ví: mỗi xu đang rơi là một lớp hình riêng, nên chỉ `max` xu rơi cùng lúc,
+ * xu còn lại hiện ngay tại chỗ. Thêm một loạt lúc đang yên thì `max` xu sau cùng rơi; đang kéo thì lượt
+ * rơi rải đều, để suốt lúc kéo luôn thấy xu tuôn vào thay vì rơi hết ở đầu.
+ * Mức 6: kéo nhanh thấy khoảng 9 trên 17 xu rơi (mức 4 chỉ 6 xu), thời gian xử lý đo được ngang nhau.
+ */
+export function createDropLimiter(max = 6, ms = 420) {
+  const dropping = new Set();
+  let landings = [];
+  return {
+    add(keys, now = performance.now()) {
+      landings = landings.filter((time) => time > now);
+      const lastStart = landings.length ? landings[landings.length - 1] - ms : -Infinity;
+      const turns = !landings.length ? max : landings.length < max && now - lastStart >= ms / max ? 1 : 0;
+      const first = keys.length - Math.min(keys.length, turns);
+      keys.forEach((key, index) => {
+        if (index < first) { dropping.delete(key); return; }
+        dropping.add(key);
+        landings.push(now + ms);
+      });
+    },
+    has: (key) => dropping.has(key),
+    clear() { dropping.clear(); landings = []; },
+  };
+}
 
 // Khuy cài "tách" một cái, loé vòng sáng.
 export function snapClasp(coin, ring) {
@@ -52,10 +97,10 @@ export function tossCoins({ coins, turnRef, count, into, walletWidth, top, head,
     play(coins[turnRef.current], frames, { duration: into ? 520 : 460, delay: i * 90, easing: 'linear' });
   }
   if (!into) return;
-  play(head, [{ transform: 'none' }, { transform: `rotate(${Math.random() < 0.5 ? -4 : 4}deg)` }, { transform: 'none' }],
+  playAlone(head, [{ transform: 'none' }, { transform: `rotate(${Math.random() < 0.5 ? -4 : 4}deg)` }, { transform: 'none' }],
     { duration: 620, easing: 'ease-in-out' });
-  window.setTimeout(() => play(body, [
-    { transform: 'none' }, { transform: 'scale(1.015, .982)' }, { transform: 'scale(.995, 1.006)' }, { transform: 'none' },
+  window.setTimeout(() => playAlone(body, [
+    { transform: 'none' }, { transform: 'translateY(3px)' }, { transform: 'translateY(-1px)' }, { transform: 'none' },
   ], 200), 500);
 }
 

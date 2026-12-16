@@ -42,6 +42,9 @@
 .cashflow-main .trend-week-nav { margin-bottom: 16px; }
 .cashflow-chart { position: relative; height: 304px; min-width: 0; }
 .cashflow-chart canvas { max-width: 100%; }
+.cashflow-chart-frame { min-width: 0; }
+/* Kéo ngang là đổi tuần (useHorizontalSwipe), kéo dọc vẫn cuộn trang. */
+.cashflow-chart-frame.is-swipeable { overflow: hidden; touch-action: pan-y; }
 .cashflow-chart--empty { display: grid; place-items: center; background: var(--color-surface-muted); border: 1px dashed var(--border); border-radius: var(--radius-md); }
 .cashflow-chart--empty p { margin: 0; padding: 24px; color: var(--text-muted); font-size: var(--font-sm); text-align: center; }
 .cashflow-chart-hint { margin: 14px 0 6px; color: var(--text-muted); font-size: var(--font-xs); line-height: 1.6; }

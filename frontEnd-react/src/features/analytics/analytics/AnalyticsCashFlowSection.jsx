@@ -9,6 +9,9 @@ import { useTranslation } from '../../../i18n/useTranslation';
 
 export function AnalyticsCashFlowSection({ activeMonth, backToCashFlowPeriod, barChartData, barChartRef, barOptions, cashFlowActive, changeCashFlowMonth, changeCashFlowPeriod, monthLabel, chartContext, currentMonthNum, dailyTrend, drilldown, excludeRecurring, hasTrendData, highestSpendingDays, isCompactChart, openDay, periodLabel, pinnedDefault, saveCashFlowChoice, saveCashFlowDefault, savingCashFlowPreferences, savingExpectedDay, selectedWeekIndex, setMobileWeek, today, toggleExpectedDay, trendMode, trendSeries, trendSummary, unusualDays, viewCashFlowHistory, visibleDailyDays, weekCount, weekEnd, weekStart }) {
   const { intlLocale, lang, t } = useTranslation();
+  const showsWeeks = isCompactChart && trendMode === 'daily';
+  // `swiped`: đã có trượt ngang nên các cột hiện ngay, không mọc lên thêm lần nữa.
+  const stepWeek = (step, swiped = false) => setMobileWeek({ month: activeMonth, index: selectedWeekIndex + step, swiped });
   return (cashFlowActive && <CashFlowPanel
     t={t} lang={lang} intlLocale={intlLocale}
     periodMode={trendMode} series={trendSeries} excludeRecurring={excludeRecurring}
@@ -34,11 +37,14 @@ export function AnalyticsCashFlowSection({ activeMonth, backToCashFlowPeriod, ba
       data-testid="cashflow-chart" data-series={trendSeries} data-mode={trendMode}
       role="img" aria-label={t(trendSeries === 'expense' ? 'analytics.cashFlowExpenseChartAria'
         : trendSeries === 'income' ? 'analytics.cashFlowIncomeChartAria' : 'analytics.cashFlowChartAria')} />}
-    weekNavigation={isCompactChart && trendMode === 'daily' &&
+    weekSwipe={showsWeeks ? {
+      canPrev: selectedWeekIndex > 0, canNext: selectedWeekIndex < weekCount - 1, onStep: (step) => stepWeek(step, true),
+    } : null}
+    weekNavigation={showsWeeks &&
       <div className="trend-week-nav" role="group" aria-label={t('analytics.weekNavigation')}>
         <button type="button" className="trend-week-nav__button" disabled={selectedWeekIndex === 0}
           aria-label={t('analytics.previousWeek')}
-          onClick={() => setMobileWeek({ month: activeMonth, index: selectedWeekIndex - 1 })}>
+          onClick={() => stepWeek(-1)}>
           <Icon name="chevronLeft" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </button>
         <span className="trend-week-nav__range" aria-live="polite">
@@ -46,7 +52,7 @@ export function AnalyticsCashFlowSection({ activeMonth, backToCashFlowPeriod, ba
         </span>
         <button type="button" className="trend-week-nav__button" disabled={selectedWeekIndex >= weekCount - 1}
           aria-label={t('analytics.nextWeek')}
-          onClick={() => setMobileWeek({ month: activeMonth, index: selectedWeekIndex + 1 })}>
+          onClick={() => stepWeek(1)}>
           <Icon name="chevronRight" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </button>
       </div>}

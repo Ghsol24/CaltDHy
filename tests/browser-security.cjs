@@ -1132,7 +1132,13 @@ function blendCssColor(color, background) {
     await primaryNav.getByRole('button', { name: 'Phân tích' }).click();
     await mobilePage.waitForURL('**/spending/analytics/overview');
     await expect(mobilePage.locator('#analytics-overview')).toBeVisible();
-    await expect(mobilePage.locator('#analytics-spending, #analytics-cashflow, #analytics-reports')).toHaveCount(0);
+    // Điện thoại cuộn nối tiếp: 4 ô số → Chi tiêu → Dòng tiền, còn Báo cáo và Lịch sử là hai hàng bấm ở cuối.
+    await expect(mobilePage.locator('#analytics-spending')).toBeVisible();
+    await expect(mobilePage.locator('#analytics-cashflow')).toBeVisible();
+    await expect(mobilePage.locator('#analytics-reports')).toHaveCount(0);
+    await mobilePage.locator('.analytics-more').getByRole('button', { name: 'Báo cáo', exact: true }).click();
+    await mobilePage.waitForURL('**/spending/analytics/reports');
+    await expect(mobilePage.locator('#analytics-reports')).toBeVisible();
     await openMobilePage('Chi tiêu');
     await mobilePage.waitForURL('**/spending/analytics/spending');
     await expect(mobilePage.locator('#analytics-spending')).toBeVisible();

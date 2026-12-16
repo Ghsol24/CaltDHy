@@ -35,6 +35,7 @@ import { FinancialReportSection } from './analytics/FinancialReportSection';
 import { AnalyticsCashFlowSection } from './analytics/AnalyticsCashFlowSection';
 import { AnalyticsCategorySection } from './analytics/AnalyticsCategorySection';
 import { AnalyticsKpiGrid } from './analytics/AnalyticsKpiGrid';
+import { AnalyticsMoreLinks } from './analytics/AnalyticsMoreLinks';
 import { AnalyticsHeader } from './analytics/AnalyticsHeader';
 import { useFinancialReport } from './analytics/useFinancialReport';
 import { useAnalyticsCharts } from './analytics/useAnalyticsCharts';
@@ -98,9 +99,12 @@ export function AnalyticsView() {
   const navigate = useNavigate();
 
   // Each menu item is its own screen. On a computer "Tóm tắt thu chi" stays the long
-  // page with every block (the user's choice); on a phone it is the four figures only.
+  // page with every block (the user's choice). A phone scrolls the same way but stops at
+  // the cash-flow block: reports would make it half as long again, so they are a link below.
   const showsAllSections = !isMobile && analyticsSubTab === 'overview';
-  const showsSection = (tab) => showsAllSections || analyticsSubTab === tab;
+  const showsPhoneOverview = isMobile && analyticsSubTab === 'overview';
+  const showsSection = (tab) => showsAllSections || analyticsSubTab === tab
+    || (showsPhoneOverview && tab !== 'reports');
   // While reading the long page, the sidebar also marks the block in view. It is a
   // separate value: "Tóm tắt thu chi" stays the current page and the URL never moves.
   useSectionScrollSpy({
@@ -226,7 +230,7 @@ export function AnalyticsView() {
   const { backToCashFlowPeriod, changeCashFlowMonth, changeCashFlowPeriod, dailyTrend, hasTrendData, highestSpendingDays, manageTransactionSource, monthlyTrend, openDay, periodLabel, saveCashFlowChoice, saveCashFlowDefault, selectedWeekIndex, trendSummary, unusualDays, viewCashFlowHistory, viewCategoryHistory, viewDayHistory, visibleDailyDays, weekCount, weekEnd, weekStart } = useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefault, drilldown, drilldownRevision, excludeRecurring, expectedDays, intlLocale, isCompactChart, lang, mobileWeek, monthLabel, navigate, navigateTo, pinDefault, setCashFlowView, setDrilldown, setMobileWeek, setSelectedDay, setSelectedMonth, t, transactions, trendMode, trendSeries });
 
   // Resolve semantic tokens for canvas, which cannot interpret CSS variables.
-  const { barChartData, barOptions, chartContext, today } = useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactChart, lang, monthlyTrend, openDay, prefersReducedMotion, setDrilldown, setMobileWeek, setSelectedMonth, t, theme, trendMode, trendSeries, unusualDays, visibleDailyDays });
+  const { barChartData, barOptions, chartContext, today } = useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactChart, lang, monthlyTrend, openDay, prefersReducedMotion, setDrilldown, setMobileWeek, setSelectedMonth, t, theme, trendMode, trendSeries, unusualDays, visibleDailyDays, weekSwiped: Boolean(mobileWeek.swiped) });
 
   // ── Financial Report Statistics & Comparison ──
   const { handleExportCSV, handlePrint, reportData } = useFinancialReport({ activeMonth, addToast, budgets, curQuarterMonths, label, lang, monthLabel, prevMonthStr, prevQuarterLabel, prevQuarterMonths, quarterLabel, reportPeriodType, t, transactions });
@@ -249,6 +253,8 @@ export function AnalyticsView() {
 
       {/* Cash-flow controls and layout adapt to the available content width. */}
       {<AnalyticsCashFlowSection activeMonth={activeMonth} monthLabel={monthLabel} changeCashFlowMonth={changeCashFlowMonth} backToCashFlowPeriod={backToCashFlowPeriod} barChartData={barChartData} barChartRef={barChartRef} barOptions={barOptions} cashFlowActive={cashFlowActive} changeCashFlowPeriod={changeCashFlowPeriod} chartContext={chartContext} currentMonthNum={currentMonthNum} dailyTrend={dailyTrend} drilldown={drilldown} excludeRecurring={excludeRecurring} hasTrendData={hasTrendData} highestSpendingDays={highestSpendingDays} isCompactChart={isCompactChart} openDay={openDay} periodLabel={periodLabel} pinnedDefault={pinnedDefault} saveCashFlowChoice={saveCashFlowChoice} saveCashFlowDefault={saveCashFlowDefault} savingCashFlowPreferences={savingCashFlowPreferences} savingExpectedDay={savingExpectedDay} selectedWeekIndex={selectedWeekIndex} setMobileWeek={setMobileWeek} today={today} toggleExpectedDay={toggleExpectedDay} trendMode={trendMode} trendSeries={trendSeries} trendSummary={trendSummary} unusualDays={unusualDays} viewCashFlowHistory={viewCashFlowHistory} visibleDailyDays={visibleDailyDays} weekCount={weekCount} weekEnd={weekEnd} weekStart={weekStart} />}
+
+      {showsPhoneOverview && <AnalyticsMoreLinks />}
 
       {/* ── 5. Detailed Financial Report Section (Báo cáo tài chính chuyên sâu) ── */}
       {<FinancialReportSection activeMonth={activeMonth} curQuarterMonths={curQuarterMonths} handleExportCSV={handleExportCSV} handlePrint={handlePrint} visible={showsSection('reports')} reportData={reportData} reportPeriodType={reportPeriodType} setReportPeriodType={setReportPeriodType} viewCategoryHistory={viewCategoryHistory} />}

@@ -17,9 +17,9 @@ const FINGERS = {
   closed: 'M462 206L474 178M462 206L489 189M462 206L494 210',
 };
 
-function Layer({ className = '', children }) {
+function Layer({ className = '', layerRef, children }) {
   return (
-    <svg className={`jerry-layer ${className}`} viewBox="0 0 512 512" fill="none" aria-hidden="true" focusable="false">
+    <svg ref={layerRef} className={`jerry-layer ${className}`} viewBox="0 0 512 512" fill="none" aria-hidden="true" focusable="false">
       {children}
     </svg>
   );
@@ -60,33 +60,34 @@ export const JerryHand = React.memo(function JerryHand({ fingers = 'open', partR
 
 const EYES = [211.5, 289.5];
 
-/** Đầu Jerry. Nét mặt đổi bằng class `is-sad|down|glad|joy` ở khung ngoài (welcome.css). */
-export const JerryHead = React.memo(function JerryHead({ headRef, gazeRef, noseRef }) {
+/**
+ * Đầu Jerry. Nét mặt đổi bằng class `is-sad|down|glad|joy` ở khung ngoài (welcome.css).
+ * `headRef` là cả lớp hình: nghiêng và nhảy ở đó thì không phải vẽ lại (xem welcomeMotion.js).
+ */
+export const JerryHead = React.memo(function JerryHead({ headRef, eyesRef, gazeRef, noseRef }) {
   return (
-    <Layer className="jerry-head">
+    <Layer className="jerry-head" layerRef={headRef}>
       <g className="jerry-head__lift">
-        <g ref={headRef} className="jerry-head__turn">
-          <path d={`M151.5 264V242${FACE.slice(10)}V264Z`} fill={CREAM} stroke={INK} strokeWidth="9" strokeLinejoin="round" />
-          <g ref={gazeRef} className="jerry-gaze">
-            <g className="jerry-eyes">
-              {EYES.map((x) => (
-                <g key={x} className="jerry-eye" style={{ '--eye-x': `${x}px` }}>
-                  <circle cx={x} cy="189" r="9.4" fill={INK} />
-                  <circle className="jerry-eye__glint" cx={x + 3.5} cy="185.3" r="3" fill="#fff" />
-                </g>
-              ))}
-            </g>
-            {EYES.map((x, index) => (
-              <g key={x} className={`jerry-lid jerry-lid--${index ? 'right' : 'left'}`}>
-                <path d="M-16 0V-22H16V0Z" fill={CREAM} />
-                <path d="M-13 0H13" stroke={INK} strokeWidth="5.5" strokeLinecap="round" />
+        <path d={`M151.5 264V242${FACE.slice(10)}V264Z`} fill={CREAM} stroke={INK} strokeWidth="9" strokeLinejoin="round" />
+        <g ref={gazeRef} className="jerry-gaze">
+          <g ref={eyesRef} className="jerry-eyes">
+            {EYES.map((x) => (
+              <g key={x} className="jerry-eye" style={{ '--eye-x': `${x}px` }}>
+                <circle cx={x} cy="189" r="9.4" fill={INK} />
+                <circle className="jerry-eye__glint" cx={x + 3.5} cy="185.3" r="3" fill="#fff" />
               </g>
             ))}
-            <path className="jerry-brows" d="M195 169Q207 165 218 155M306 169Q294 165 283 155" stroke={INK} strokeWidth="6.5" strokeLinecap="round" />
-            <path className="jerry-joy" d="M200 193Q211.5 178 223 193M278 193Q289.5 178 301 193" stroke={INK} strokeWidth="7.5" strokeLinecap="round" />
           </g>
-          <g ref={noseRef} className="jerry-gaze"><path d={NOSE} fill={INK} /></g>
+          {EYES.map((x, index) => (
+            <g key={x} className={`jerry-lid jerry-lid--${index ? 'right' : 'left'}`}>
+              <path d="M-16 0V-22H16V0Z" fill={CREAM} />
+              <path d="M-13 0H13" stroke={INK} strokeWidth="5.5" strokeLinecap="round" />
+            </g>
+          ))}
+          <path className="jerry-brows" d="M195 169Q207 165 218 155M306 169Q294 165 283 155" stroke={INK} strokeWidth="6.5" strokeLinecap="round" />
+          <path className="jerry-joy" d="M200 193Q211.5 178 223 193M278 193Q289.5 178 301 193" stroke={INK} strokeWidth="7.5" strokeLinecap="round" />
         </g>
+        <g ref={noseRef} className="jerry-gaze"><path d={NOSE} fill={INK} /></g>
       </g>
     </Layer>
   );
