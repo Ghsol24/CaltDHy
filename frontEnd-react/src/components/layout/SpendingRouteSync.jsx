@@ -93,6 +93,19 @@ export function SpendingRouteSync() {
     };
   }, [location.pathname, location.search, navigate, syncFromRoute, t, lang]);
 
+  // Back tới trước khi React kịp vẽ trang vừa mở: pathname đi rồi về trong cùng một lượt vẽ nên effect
+  // trên không chạy lại, và store vẫn giữ trang mới. Chỉ khi đó mới đồng bộ ở đây.
+  useEffect(() => {
+    const onPopState = () => {
+      if (window.location.pathname !== location.pathname) return;
+      const current = parseSpendingPath(location.pathname);
+      if (!current || canonicalPathOf(current) !== location.pathname) return;
+      if (buildSpendingPath(useSpendingStore.getState()) !== location.pathname) syncFromRoute(current.view, current.subTab);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [location.pathname, syncFromRoute]);
+
   // Mỗi màn (pathname) bắt đầu ở đầu trang, focus ở tiêu đề. Chỉ đổi query string — mở/đóng ngăn
   // Lịch sử hũ (?drawer=history), xóa bộ lọc Lịch sử giao dịch — thì giữ nguyên vị trí cuộn và
   // focus: trước đây cũng bị kéo về đầu trang, và focus rời nút vừa đóng ngăn.
