@@ -349,6 +349,9 @@ async function check(name, work) {
   await check('homepage deletion of a previous-month entry explains historical impact and records deletion', async () => {
     await page.goto('/spending/home');
     const row = page.locator('.txn-item').filter({ hasText: 'Xóa tháng 9' });
+    // Hàng nằm dưới mép màn hình: cuộn tới giữa trước, để lần cuộn lúc bấm không làm chuột rời hàng
+    // (nút Xóa chỉ hiện khi rê chuột vào hàng).
+    await row.evaluate((element) => element.scrollIntoView({ block: 'center' }));
     await row.hover();
     await row.locator('.txn-item__action--delete').click();
     await expect(confirmation.locator('.confirm-dialog-message')).toContainText('Tháng 9, 2026');
