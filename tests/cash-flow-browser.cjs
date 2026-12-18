@@ -475,7 +475,9 @@ async function check(name, work) {
     await enter();
     await selectSeries('expense'); await selectMode('daily', '2026-10');
     await panel.getByRole('button', { name: 'Khoảng ngày sau' }).click();
-    await expect(panel.locator('.cashflow-chart--empty')).toHaveText('Ngày chưa tới');
+    // Tuần chưa tới: Jerry ló mặt, dòng "Ngày chưa tới" và gợi ý vuốt về tuần này.
+    await expect(panel.locator('.cashflow-chart--empty .cashflow-future__title')).toHaveText('Ngày chưa tới');
+    await expect(panel.locator('.cashflow-chart--empty .cashflow-future__hint')).toHaveText('Vuốt sang phải để quay lại tuần này.');
     await panel.getByRole('button', { name: 'Khoảng ngày trước' }).click();
     await expect(chart).toBeVisible();
     await selectMode('daily', '2026-09');
