@@ -193,3 +193,10 @@
   .cashflow-month-trigger { min-height: 44px; }
   .cashflow-legend { justify-content: flex-start; }
 }
+
+/* Cả tuần chưa tới (điện thoại): Jerry ló mặt trên đường chân trời, rồi chữ và gợi ý vuốt. */
+.cashflow-chart--empty .cashflow-future { display: grid; justify-items: center; gap: 6px; padding: 24px 20px; text-align: center; }
+.cashflow-future__peek { display: block; width: 72px; height: 44px; overflow: hidden; border-bottom: 2px solid var(--color-border); }
+.cashflow-future__jerry { display: block; width: 72px; height: 51px; }
+.cashflow-chart--empty .cashflow-future p { padding: 0; }
+.cashflow-chart--empty .cashflow-future__title { margin-top: 10px; color: var(--color-text); font-weight: 600; }

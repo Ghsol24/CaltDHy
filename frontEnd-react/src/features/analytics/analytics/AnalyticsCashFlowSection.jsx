@@ -20,6 +20,7 @@ export function AnalyticsCashFlowSection({ activeMonth, backToCashFlowPeriod, ba
     showUnusualLegend={trendMode === 'daily' && trendSeries !== 'income'
       && visibleDailyDays.some((day) => unusualDays.some((unusual) => unusual.date === day.date))}
     summary={trendSummary} topDays={highestSpendingDays} hasData={hasTrendData}
+    emptyFuture={trendMode === 'daily' && visibleDailyDays[0]?.date > today}
     emptyMessage={trendMode === 'daily' && visibleDailyDays[0]?.date > today
       ? t('analytics.cashflow.futureDays')
       : isCompactChart && trendMode === 'daily' && dailyTrend.hasAnyData

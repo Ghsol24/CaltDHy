@@ -1,3 +1,5 @@
+import { drawJerryOutline } from '../../components/ui/jerry/jerryArt.js';
+
 // Chart.js can draw while a responsive canvas is detached or its scales are
 // being rebuilt. Decorations must wait for a complete, measurable chart.
 function drawableChart(chart) {
@@ -88,7 +90,12 @@ export function cashFlowChartContext(readContext) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       if (width > ctx.measureText(futureLabel).width + 16) {
-        ctx.fillText(futureLabel, left + width / 2, area.top + area.height / 2);
+        const labelY = area.top + area.height / 2;
+        ctx.fillText(futureLabel, left + width / 2, labelY);
+        // Jerry nét chìm phía trên chữ, chỉ khi chữ có chỗ và trên chữ còn đủ cao cho đầu.
+        if (labelY - area.top > 52) {
+          drawJerryOutline(ctx, { centerX: left + width / 2, baseY: labelY - 14, width: 38, color: colors.tick });
+        }
       }
       ctx.restore();
     },

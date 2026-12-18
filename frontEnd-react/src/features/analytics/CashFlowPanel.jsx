@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CalendarPanel } from '../../components/ui/CustomDatePicker';
 import { CheckOutlineIcon, ClockOutlineIcon, CloseOutlineIcon, StarOutlineIcon } from '../../components/ui/AppIcons';
 import { NavIcon } from '../../components/ui/NavIcons';
+import { JerryFace } from '../../components/ui/jerry/JerryMark';
 import { CashFlowPopover } from './CashFlowPopover';
 import { AnalyticsMonthPicker } from './analytics/AnalyticsMonthPicker';
 import { useHorizontalSwipe } from '../../hooks/useHorizontalSwipe';
@@ -40,7 +41,7 @@ export function CashFlowPanel({
   onPeriodModeChange, onSeriesChange, onExcludeRecurringChange,
   onOpenDay, onViewHistory, onPinDefault, onClearDefault, pinnedDefault,
   savingPreferences = false, drilldownOrigin, onBackToPeriod, currentMonth, preferenceMode = periodMode,
-  monthLabel, onMonthChange, showUnusualLegend = false, weekSwipe = null,
+  monthLabel, onMonthChange, showUnusualLegend = false, weekSwipe = null, emptyFuture = false,
 }) {
   const id = useId();
   const [popover, setPopover] = useState(null);
@@ -237,7 +238,14 @@ export function CashFlowPanel({
         {/* Cử chỉ gắn vào khung chứ không vào biểu đồ: tuần trống thay biểu đồ bằng dòng chữ mà vẫn phải vuốt được. */}
         <div className={`cashflow-chart-frame${weekSwipe ? ' is-swipeable' : ''}`} {...(weekSwipe && swipe.handlers)}>
           <div ref={swipe.trackRef} className={`cashflow-chart${!hasData ? ' cashflow-chart--empty' : ''}`} data-testid="cashflow-chart-region">
-            {hasData ? chart : <p>{emptyMessage || t('analytics.noChartData')}</p>}
+            {hasData ? chart : emptyFuture ? (
+              // Cả tuần chưa tới: Jerry ló mặt trên một đường chân trời mảnh.
+              <div className="cashflow-future">
+                <span className="cashflow-future__peek" aria-hidden="true"><JerryFace className="cashflow-future__jerry" /></span>
+                <p className="cashflow-future__title">{emptyMessage}</p>
+                {weekSwipe && <p className="cashflow-future__hint">{text('futureWeekHint')}</p>}
+              </div>
+            ) : <p>{emptyMessage || t('analytics.noChartData')}</p>}
           </div>
         </div>
         <p className="cashflow-chart-hint">{periodMode !== 'daily' ? text('monthlyHint') : weekSwipe ? text('swipeHint') : t('analytics.chartHint')}</p>
