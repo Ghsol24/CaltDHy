@@ -1942,3 +1942,39 @@
   .jar-premium-card { padding: 16px; gap: 10px; }
   .jar-due-row--unset { display: none; }
 }
+
+/* Jerry nét chìm ở góc trên-phải của thẻ tổng: tràn ra ngoài mép để không cắt qua chữ số. */
+.jars-summary-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.jars-summary-card > :not(.jars-summary-jerry) {
+  position: relative;
+  z-index: 1;
+}
+
+.jars-summary-jerry {
+  position: absolute;
+  top: -10px;
+  right: -14px;
+  width: 132px;
+  height: auto;
+  color: var(--color-text-muted);
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.jars-summary-jerry--done {
+  color: var(--color-success);
+  opacity: 0.5;
+}
+
+@media (max-width: 768px) {
+  /* Đầu nằm trong góc trống phải nhãn "Tổng mục tiêu", đường cằm ở trên dòng số tiền. */
+  .jars-summary-jerry {
+    top: -10px;
+    right: -6px;
+    width: 80px;
+  }
+}

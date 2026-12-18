@@ -68,6 +68,8 @@
 .home-dashboard-grid > .home-sidebar-panel { grid-area: side; min-width: 0; }
 .home-dashboard-grid > .home-col-main { grid-area: main; }
 .home-dashboard-grid > .home-quick-links { grid-area: links; }
+/* Hai cột: cột phải lùi xuống bằng chỗ Jerry ló trên thẻ "Có thể chi" để mép trên hai thẻ thẳng hàng. */
+.home-dashboard-grid > .home-sidebar-panel { padding-top: 48px; }
 
 @media (max-width: 1024px) {
   .home-dashboard-grid {
@@ -76,6 +78,8 @@
     grid-template-areas: "hero" "side" "main" "links";
     gap: 24px;
   }
+
+  .home-dashboard-grid > .home-sidebar-panel { padding-top: 0; }
 }
 
 /* ── Left Column: Hero Card (Vibrant Jewel Emerald FinTech Card) ── */
@@ -104,16 +108,48 @@
   box-shadow: 0 14px 34px -4px rgba(0, 0, 0, 0.35), 0 6px 14px -2px rgba(0, 0, 0, 0.18);
 }
 
-.hero-card-pattern {
+/* Jerry nấp sau mép trên của thẻ (đầu nằm dưới thẻ, hai tay nằm trên mép).
+   Hình tĩnh: không có chuyển động nào chạy liên tục. */
+.home-hero-wrap {
+  position: relative;
+  padding-top: 48px;
+}
+
+.home-hero-wrap > .home-hero-balance-card {
+  z-index: 1;
+}
+
+.home-hero-jerry {
   position: absolute;
-  right: -30px;
-  top: -30px;
-  width: 240px;
-  height: 240px;
-  border-radius: 50%;
-  background: radial-gradient(circle at center, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0) 70%);
+  top: 2px;
+  right: 52px;
+  width: 84px;
+  height: 59px;
   pointer-events: none;
 }
+
+.home-hero-jerry__face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+}
+
+.home-hero-jerry__paw {
+  position: absolute;
+  top: 41px;
+  width: 17px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 2.5px solid #10281C;
+  border-radius: 9px;
+  background: #F5F1E3;
+  z-index: 2;
+}
+
+.home-hero-jerry__paw--left { left: 2px; }
+.home-hero-jerry__paw--right { right: 2px; }
 
 .hero-card-eyebrow {
   display: inline-flex;
