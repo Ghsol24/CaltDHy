@@ -1,7 +1,8 @@
 .jar-transfer-form { display: grid; gap: 12px; min-width: 0; color: var(--color-text); }
 .jar-transfer-field { min-width: 0; }
 .jar-transfer-amount-box { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 12px 15px; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--color-surface); }
-.jar-transfer-amount-box:focus-within { border-color: var(--color-link); box-shadow: var(--focus-ring); }
+.jar-transfer-amount-box:focus-within,
+.jar-transfer-amount-box:has(> input[data-keypad="open"]) { border-color: var(--color-link); box-shadow: var(--focus-ring); }
 .jar-transfer-amount-box > input { min-width: 0; width: 100%; padding: 0; border: 0; background: transparent; color: var(--color-text); font: 650 24px/1.25 var(--font-money); font-variant-numeric: tabular-nums; outline: none; }
 .jar-transfer-amount-box > span { flex: 0 0 auto; color: var(--color-text-secondary); font-size: var(--font-xs); font-weight: 600; }
 .jar-transfer-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }

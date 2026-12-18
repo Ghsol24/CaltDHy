@@ -214,10 +214,12 @@ export function TransactionModal() {
             ? formatInputNumber(addTxnInitialState.amount)
             : ''
         );
+        // `sortedCategories` đi theo `type` hiện tại của form (form vẫn mounted giữa các lần mở),
+        // nên chỉ dùng khi type đang là chi tiêu; ngược lại sẽ lấy nhầm danh mục thu nhập.
         const initialCats =
           targetType === 'income'
             ? activeIncomeCats
-            : (sortedCategories.length > 0 ? sortedCategories : activeExpenseCats);
+            : (type === 'expense' && sortedCategories.length > 0 ? sortedCategories : activeExpenseCats);
         // Phone: the category used last; desktop: the first quick chip (used most), not the first in the list.
         const preferredCat = defaultCategoryName(transactions, targetType, initialCats, isPhone);
         const defaultCat = addTxnInitialState?.category || preferredCat || initialCats[0]?.name || '';
@@ -238,7 +240,19 @@ export function TransactionModal() {
         }
       }
     }
-  }, [isOpen, editingTransaction, categories, wallets, sortedCategories, addTxnInitialState, activeIncomeCats, activeExpenseCats, isPhone, transactions]);
+  }, [isOpen, editingTransaction, categories, wallets, sortedCategories, addTxnInitialState, activeIncomeCats, activeExpenseCats, isPhone, transactions, type]);
+
+  // Lưới an toàn: danh mục đang chọn phải thuộc loại (chi tiêu/thu nhập) hiện tại, nếu không thì đặt lại.
+  useEffect(() => {
+    if (!isOpen || isEditing || !category) return;
+    const list = type === 'expense'
+      ? (sortedCategories.length > 0 ? sortedCategories : activeExpenseCats)
+      : activeIncomeCats;
+    if (list.length === 0) return;
+    const lower = category.toLowerCase();
+    if (list.some((c) => c.name.toLowerCase() === lower)) return;
+    setCategory(defaultCategoryName(transactions, type, list, isPhone) || list[0]?.name || '');
+  }, [isOpen, isEditing, category, type, sortedCategories, activeExpenseCats, activeIncomeCats, isPhone, transactions]);
 
   // Preselect category if empty when categories load
   useEffect(() => {

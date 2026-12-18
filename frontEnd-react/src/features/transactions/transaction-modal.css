@@ -26,7 +26,8 @@
   padding-left: 40px;
 }
 
-.txn-amount-box--income:not(.has-error) .txn-amount-input:focus {
+.txn-amount-box--income:not(.has-error) .txn-amount-input:focus,
+.txn-amount-box--income:not(.has-error) .txn-amount-input[data-keypad="open"] {
   border-color: var(--color-success);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 20%, transparent);
 }

@@ -73,7 +73,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.txn-amount-input:focus {
+.txn-amount-input:focus,
+.txn-amount-input[data-keypad="open"] {
   outline: none;
   border-color: var(--field-focus-border);
   box-shadow: var(--field-focus-ring);
