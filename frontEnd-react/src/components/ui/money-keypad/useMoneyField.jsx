@@ -9,6 +9,28 @@ import { useMoneyKeypadEnabled } from './moneyKeypadPref';
 import { releaseMoneyField, setActiveMoneyField, useActiveMoneyField } from './moneyKeypadStore';
 
 const EMPTY = [];
+
+/**
+ * Chrome Android khôi phục focus vào ô khi quay lại ứng dụng và bật bàn phím đầy đủ, bỏ qua
+ * inputmode="none" (chồng lên bàn phím số riêng). Nên khi trang sắp ẩn, bỏ focus khỏi ô tiền dùng
+ * bàn phím riêng; bàn phím số vẫn mở vì ô đang soạn nằm trong moneyKeypadStore, không phải focus DOM.
+ */
+let leaveGuardInstalled = false;
+function installLeaveGuard() {
+  if (leaveGuardInstalled || typeof document === 'undefined') return;
+  leaveGuardInstalled = true;
+  const release = () => {
+    const el = document.activeElement;
+    if (el?.matches?.('[data-money-field][inputmode="none"]')) el.blur();
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') release();
+  });
+  window.addEventListener('blur', (event) => {
+    if (event.target === window) release();
+  });
+  window.addEventListener('pagehide', release);
+}
 const digitsOf = (value) => String(value ?? '').replace(/\D/g, '');
 
 /** Slot gần nhất phía trên ô: con trực tiếp `.money-keypad-slot` của một tổ tiên (MoneyKeypadSlot). */
@@ -50,6 +72,7 @@ export function useMoneyField({
   autoOpen = false,
 }) {
   const id = useId();
+  installLeaveGuard();
   const { lang } = useTranslation();
   const copy = getMoneyKeypadCopy(lang);
   const keypadOn = useMoneyKeypadEnabled();
