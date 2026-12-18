@@ -2,6 +2,7 @@ import React from 'react';
 import { formatCurrency, formatPercent } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
 import '../jars-shell.css';
+import { JerryOutline } from '../../../components/ui/jerry/JerryMark';
 
 /**
  * Thẻ tóm tắt tổng của trang Hũ tiết kiệm hợp nhất: 3 ô chỉ số gọn + 1 thanh tiến độ tổng.
@@ -11,6 +12,9 @@ export function JarsOverviewSection({ datedJarsCount, jarsCount, thisMonthNet, t
   return (
     <section id="jars-section-goals" className="jars-overview" aria-label={t('nav.jars')}>
       <div className="jars-hero-overview-card jars-summary-card">
+        {/* Jerry nét chìm tràn ra góc trên-phải; đủ mục tiêu thì cười. */}
+        <JerryOutline coins mood={totalPercent >= 100 ? 'joy' : 'calm'}
+          className={`jars-summary-jerry${totalPercent >= 100 ? ' jars-summary-jerry--done' : ''}`} />
         <div className="jars-hero-metrics-grid">
           <div className="jars-metric-card">
             <span className="jars-metric-label">Đã tích lũy</span>
