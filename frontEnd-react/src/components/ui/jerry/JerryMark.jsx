@@ -1,15 +1,20 @@
 import React from 'react';
 import {
-  COINS, EYES, HEAD_BOX, HEAD_FILLED, HEAD_OUTLINE, HORIZON, JERRY_CREAM, JERRY_INK, JOY_EYES, NOSE, WORRY_BROWS,
+  COINS, EYES, HEAD_BOX, HEAD_FILLED, HEAD_OUTLINE, HORIZON, JERRY_CREAM, JERRY_INK, JOY_EYES, NOSE, SMILE, SURPRISED_BROWS,
 } from './jerryArt';
 
 const HEAD_VIEWBOX = `${HEAD_BOX.x} ${HEAD_BOX.y} ${HEAD_BOX.width} ${HEAD_BOX.height}`;
 
 /**
- * Đầu Jerry bản màu (kem, nét mực) như trong logo. `mood`: joy | calm | worried.
- * Chỉ để trang trí: số tiền bên cạnh đã nói điều Jerry "nghĩ".
+ * Đầu Jerry bản màu (kem, nét mực) như trong logo. `mood`: calm | happy | joy | surprised.
+ * calm là mặt trơn của biểu đồ Dòng tiền; happy và joy có miệng cười; surprised có mày nhướn.
+ * Chỉ để trang trí: lời Jerry nói (nếu có) nằm ở chữ bên cạnh.
  */
 export const JerryFace = React.memo(function JerryFace({ mood = 'calm', className }) {
+  const surprised = mood === 'surprised';
+  // Mắt calm giữ nguyên như cũ; happy và surprised to hơn một chút, đốm sáng theo cỡ mắt.
+  const eye = surprised ? { cy: 190, r: 13 } : mood === 'happy' ? { cy: 187, r: 11 } : { cy: 189, r: 10 };
+  const glintR = mood === 'calm' ? 3.4 : eye.r * 0.34;
   return (
     <svg className={className} viewBox={HEAD_VIEWBOX} fill="none" aria-hidden="true" focusable="false">
       <path d={HEAD_FILLED} fill={JERRY_CREAM} stroke={JERRY_INK} strokeWidth="10" strokeLinejoin="round" />
@@ -17,11 +22,13 @@ export const JerryFace = React.memo(function JerryFace({ mood = 'calm', classNam
         <path d={JOY_EYES} stroke={JERRY_INK} strokeWidth="10" strokeLinecap="round" />
       ) : EYES.map((x) => (
         <g key={x}>
-          <circle cx={x} cy={mood === 'worried' ? 193 : 189} r={mood === 'worried' ? 8.5 : 10} fill={JERRY_INK} />
-          {mood !== 'worried' && <circle cx={x + 3.5} cy="185" r="3.4" fill="#FFFFFF" />}
+          <circle cx={x} cy={eye.cy} r={eye.r} fill={JERRY_INK} />
+          <circle cx={x + 3.5} cy={eye.cy - 4} r={glintR} fill="#FFFFFF" />
         </g>
       ))}
-      {mood === 'worried' && <path d={WORRY_BROWS} stroke={JERRY_INK} strokeWidth="8" strokeLinecap="round" />}
+      {surprised && <path d={SURPRISED_BROWS} stroke={JERRY_INK} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />}
+      {(mood === 'happy' || mood === 'joy') && <path d={SMILE} stroke={JERRY_INK} strokeWidth="6.5" strokeLinecap="round" />}
+      {surprised && <ellipse cx="250.5" cy="238" rx="6.5" ry="8" fill={JERRY_INK} />}
       <path d={NOSE} fill={JERRY_INK} />
     </svg>
   );

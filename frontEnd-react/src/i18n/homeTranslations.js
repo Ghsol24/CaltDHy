@@ -20,6 +20,12 @@ registerTranslations({
     'home.onboarding.budgetHint': 'Trả lời 3 câu, Jerry chia sẵn cho bạn.',
     'home.onboarding.transactionTitle': 'Ghi giao dịch đầu tiên',
     'home.onboarding.transactionHint': 'Một khoản chi hoặc thu gần nhất là đủ.',
+    'home.jerry.hello': 'Chào Jerry',
+    // Cố ý để tiếng Anh trong bản tiếng Việt (chủ ý thiết kế), đừng dịch lại.
+    'home.jerry.morning': 'Have a nice day.',
+    'home.jerry.midday': 'Giữa ngày rồi, cứ thong thả.',
+    'home.jerry.evening': 'Hết một ngày rồi.',
+    'home.jerry.late': 'Còn thức hả? Ngủ sớm nha.',
   },
   en: {
     'home.greetingStart': 'Welcome — start managing your {month} finances',
@@ -37,6 +43,11 @@ registerTranslations({
     'home.onboarding.budgetHint': 'Answer 3 questions and Jerry sorts it for you.',
     'home.onboarding.transactionTitle': 'Record your first transaction',
     'home.onboarding.transactionHint': 'Your latest expense or income is enough.',
+    'home.jerry.hello': 'Say hi to Jerry',
+    'home.jerry.morning': 'Have a nice day.',
+    'home.jerry.midday': 'Halfway through the day.',
+    'home.jerry.evening': 'Another day done.',
+    'home.jerry.late': 'Up late?',
   },
   'zh-CN': {
     'home.greetingStart': '欢迎，开始管理{month}财务吧',
@@ -54,5 +65,10 @@ registerTranslations({
     'home.onboarding.budgetHint': '回答 3 个问题，Jerry 帮你分好。',
     'home.onboarding.transactionTitle': '记录第一笔交易',
     'home.onboarding.transactionHint': '最近的一笔支出或收入就够了。',
+    'home.jerry.hello': '和 Jerry 打招呼',
+    'home.jerry.morning': '早上好，愿今天一切顺利。',
+    'home.jerry.midday': '一天过半了，慢慢来。',
+    'home.jerry.evening': '一天又过去了。',
+    'home.jerry.late': '还没睡？早点休息吧。',
   },
 });

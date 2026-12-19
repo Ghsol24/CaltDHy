@@ -5,8 +5,7 @@ import { useJarStore } from '../../stores/useJarStore';
 import { calculateAvailableToSpend } from '../../utils/financeMath';
 import { formatCurrency, getLocalMonthString } from '../../utils/formatters';
 import { useTranslation } from '../../i18n/useTranslation';
-import { JerryFace } from '../../components/ui/jerry/JerryMark';
-import { availableMood } from './availableMood';
+import { HomeJerry } from './HomeJerry';
 
 export const AvailableToSpendCard = React.memo(function AvailableToSpendCard() {
   const { t } = useTranslation();
@@ -31,16 +30,10 @@ export const AvailableToSpendCard = React.memo(function AvailableToSpendCard() {
     });
   }, [wallets, transactions, jars, currentMonthPrefix]);
 
-  const mood = availableMood({ available: availableToSpend, spent: monthlyExpense });
-
   return (
     <div className="home-hero-wrap">
-      {/* Jerry nấp sau mép trên của thẻ, hai tay bám vào mép; mắt theo số tiền còn chi được. */}
-      <div className="home-hero-jerry" data-mood={mood} aria-hidden="true">
-        <JerryFace mood={mood} className="home-hero-jerry__face" />
-        <span className="home-hero-jerry__paw home-hero-jerry__paw--left" />
-        <span className="home-hero-jerry__paw home-hero-jerry__paw--right" />
-      </div>
+      {/* Jerry nấp sau mép trên của thẻ, hai tay bám vào mép. */}
+      <HomeJerry />
       <div className="home-hero-balance-card" role="region" aria-label={t('home.availableOverview')}>
         {/* Top Header Eyebrow */}
         <div className="hero-card-eyebrow">

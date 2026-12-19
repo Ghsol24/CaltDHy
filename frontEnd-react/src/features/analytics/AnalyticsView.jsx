@@ -261,6 +261,7 @@ export function AnalyticsView() {
       {selectedDay && <DailyTransactionsDrawer key={`${selectedDay.date}:${selectedDay.type}:${selectedDay.excludeRecurring}`}
         date={selectedDay.date} initialType={selectedDay.type} transactions={transactions}
         excludeRecurring={selectedDay.excludeRecurring} expected={expectedDays.includes(selectedDay.date)}
+        unusual={unusualDays.some((day) => day.date === selectedDay.date)}
         savingExpected={savingExpectedDay === selectedDay.date} onToggleExpected={toggleExpectedDay}
         onClose={() => setSelectedDay(null)}
         onEdit={(transaction) => { setSelectedDay(null); openEditTransaction(transaction); }}
