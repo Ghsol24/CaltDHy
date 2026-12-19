@@ -173,6 +173,27 @@
 
 .day-drawer-summary small { color: var(--color-link); }
 
+/* Jerry ló từ mép dưới bên phải; cằm (y=264 trên khung 266) sát mép dưới khung. */
+.day-drawer-summary.has-jerry {
+  position: relative;
+  padding-right: 100px;
+  overflow: hidden;
+}
+
+.day-drawer-jerry-line {
+  margin: 4px 0 0;
+  color: var(--color-text);
+  font-size: var(--font-sm);
+}
+
+.day-drawer-jerry {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  width: 78px;
+  height: 55px;
+}
+
 .day-drawer-categories {
   display: flex;
   gap: 6px;

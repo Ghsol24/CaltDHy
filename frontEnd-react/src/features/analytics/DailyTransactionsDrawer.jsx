@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
+import { JerryFace } from '../../components/ui/jerry/JerryMark';
 import { useTranslation } from '../../i18n/useTranslation';
 import { formatCurrency, formatDate } from '../../utils/formatters';
 import { summarizeTransactions, transactionsForDay } from '../../utils/transactionInsights';
@@ -9,7 +10,7 @@ import { TransactionRows } from '../transactions/TransactionRows';
 
 import { Icon } from '../../components/ui/AppIcons';
 export function DailyTransactionsDrawer({ date, initialType, transactions, excludeRecurring,
-  expected, savingExpected, onToggleExpected, onClose, onEdit, onManage, onViewHistory }) {
+  expected, unusual, savingExpected, onToggleExpected, onClose, onEdit, onManage, onViewHistory }) {
   const { t, label, lang } = useTranslation();
   const [type, setType] = useState(initialType);
 
@@ -27,6 +28,9 @@ export function DailyTransactionsDrawer({ date, initialType, transactions, exclu
     return [...totals.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
   }, [rows, type]);
 
+  // Jerry chỉ ló ra ở ngày chi cao: ngạc nhiên, và cười nhẹ khi ngày đã được đánh dấu là dự tính.
+  const showJerry = type === 'expense' && summary.count > 0 && Boolean(unusual || expected);
+
   return <Dialog isOpen onClose={onClose} as="section" labelledBy="day-drawer-title"
     overlayClassName="day-drawer-backdrop" className="day-drawer">
       <div className="day-drawer-header">
@@ -42,10 +46,14 @@ export function DailyTransactionsDrawer({ date, initialType, transactions, exclu
         {['expense', 'income'].map((value) => <button key={value} type="button" aria-pressed={type === value}
           className={type === value ? 'is-active' : ''} onClick={() => setType(value)}>{t(`type.${value}`)}</button>)}
       </div>
-      <div className="day-drawer-summary">
+      <div className={`day-drawer-summary${showJerry ? ' has-jerry' : ''}`}>
         <span>{t(`type.${type}`)} · {t('history.results', { count: summary.count })}</span>
         <strong>{formatCurrency(total)}</strong>
         {excludeRecurring && <small>{t('analytics.recurringExcluded')}</small>}
+        {showJerry && <>
+          <p className="day-drawer-jerry-line" role="status">{t(expected ? 'analytics.expectedJerry' : 'analytics.unusualJerry')}</p>
+          <JerryFace mood={expected ? 'happy' : 'surprised'} className="day-drawer-jerry" />
+        </>}
       </div>
       {categories.length > 0 && <div className="day-drawer-categories">
         {categories.map(([name, amount]) => <span key={name}>{label(name)} · {formatCurrency(amount)}</span>)}
