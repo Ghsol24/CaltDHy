@@ -1,4 +1,4 @@
-import React, { lazy, Suspense } from 'react';
+import React from 'react';
 import '../../i18n/homeTranslations';
 // CSS riêng của Trang chủ (đợt 17E), đặt trước các thẻ con.
 import './home.css';
@@ -13,11 +13,13 @@ import { ReminderInviteCard } from './ReminderInviteCard';
 import { useTranslation } from '../../i18n/useTranslation';
 import { AlertTriangleOutlineIcon } from '../../components/ui/AppIcons';
 import { PageHeader } from '../../components/ui/PageHeader';
-
-const ForecastCard = lazy(() => import('../forecast/ForecastCard').then((module) => ({ default: module.ForecastCard })));
+import { useIsMobile } from '../../hooks/useMediaQuery';
+import { ForecastSlip } from '../forecast/ForecastSlip';
 
 export function HomeView() {
   const { t } = useTranslation();
+  // Màn hình có thanh điều hướng dưới: tab Hũ và tờ giấy dự báo đã thay hai lối tắt cuối trang.
+  const isPhone = useIsMobile();
   const selectedMonth = useSpendingStore((s) => s.selectedMonth);
   const setSelectedMonth = useSpendingStore((s) => s.setSelectedMonth);
   const transactions = useTransactionStore((s) => s.transactions);
@@ -89,18 +91,20 @@ export function HomeView() {
       />
 
       {/* Desktop: two columns (grid areas in home.css). DOM order is the phone order:
-          balance, alerts and this month's plan, then forecast and recent activity, then shortcuts. */}
+          balance with the forecast slip, this month's plan (with two shortcuts on wide screens), then recent activity. */}
       <div className="home-dashboard-grid">
         <div className="home-area-hero">
           <AvailableToSpendCard />
+          <ForecastSlip />
         </div>
-        <AttentionPanel />
+        <div className="home-col-side">
+          <AttentionPanel />
+          {!isPhone && <HomeQuickLinks />}
+        </div>
         <div className="home-col-main">
-          <Suspense fallback={null}><ForecastCard /></Suspense>
           <ReminderInviteCard />
-          <RecentTransactions />
+          <RecentTransactions limit={isPhone ? 3 : 5} />
         </div>
-        <HomeQuickLinks />
       </div>
     </div>
   );

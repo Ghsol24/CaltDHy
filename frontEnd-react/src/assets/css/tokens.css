@@ -319,8 +319,6 @@
   /* Trang chủ */
   --home-callout-bg: #FEF9E7;
   --home-callout-border: #FDE68A;
-  --home-callout-danger-bg: #FEF2F2;
-  --home-callout-danger-border: #FECACA;
   --home-callout-info-bg: #EFF6FF;
   --home-callout-info-border: #BFDBFE;
   --home-callout-success-bg: #ECFDF5;
@@ -644,8 +642,6 @@ html.dark-theme {
   /* Trang chủ */
   --home-callout-bg: rgba(245, 158, 11, 0.10);
   --home-callout-border: rgba(245, 158, 11, 0.28);
-  --home-callout-danger-bg: rgba(239, 68, 68, 0.12);
-  --home-callout-danger-border: rgba(239, 68, 68, 0.32);
   --home-callout-info-bg: rgba(59, 130, 246, 0.10);
   --home-callout-info-border: rgba(59, 130, 246, 0.28);
   --home-callout-success-bg: rgba(16, 185, 129, 0.10);
@@ -940,8 +936,6 @@ html.light-theme {
   /* Trang chủ */
   --home-callout-bg: var(--color-brand-50);
   --home-callout-border: rgba(79, 70, 229, 0.18);
-  --home-callout-danger-bg: rgba(220, 38, 38, 0.06);
-  --home-callout-danger-border: rgba(220, 38, 38, 0.20);
   --home-callout-info-bg: rgba(79, 70, 229, 0.06);
   --home-callout-info-border: rgba(79, 70, 229, 0.20);
   --home-callout-success-bg: rgba(22, 163, 74, 0.06);
@@ -1172,8 +1166,6 @@ html.cream-theme {
   --home-callout-info-border: #C7D7F0;
   --home-callout-success-bg: #EEF7EE;
   --home-callout-success-border: #C3E6CB;
-  --home-callout-danger-bg: #FEE2E2;
-  --home-callout-danger-border: #F87171;
   --home-hero-bg: linear-gradient(135deg, #602107 0%, #9C3B0E 50%, #C0531E 100%);
   --home-hero-shadow: 0 10px 28px -4px rgba(192, 83, 30, 0.28), 0 4px 10px -2px rgba(192, 83, 30, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.35);
   --month-nav-hover-bg: rgba(192,83,30,.08);
@@ -1463,8 +1455,6 @@ html.green-theme {
   --home-callout-info-border: var(--color-info-border);
   --home-callout-success-bg: var(--color-success-bg);
   --home-callout-success-border: var(--color-success-border);
-  --home-callout-danger-bg: var(--color-danger-bg);
-  --home-callout-danger-border: var(--color-danger-border);
   --home-hero-bg: linear-gradient(135deg, #064E3B 0%, #047857 50%, #059669 100%);
   --home-hero-shadow: 0 10px 28px -4px rgba(5, 150, 105, 0.28), 0 4px 10px -2px rgba(5, 150, 105, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.35);
   --month-nav-hover-bg: rgba(5,150,105,.08);

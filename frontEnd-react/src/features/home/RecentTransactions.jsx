@@ -11,7 +11,7 @@ import { isLockedTransaction, useDeleteTransaction } from '../transactions/useDe
 import { useTranslation } from '../../i18n/useTranslation';
 
 import { Icon } from '../../components/ui/AppIcons';
-export const RecentTransactions = React.memo(function RecentTransactions() {
+export const RecentTransactions = React.memo(function RecentTransactions({ limit = 5 }) {
   const { t, label } = useTranslation();
   const transactions = useTransactionStore((s) => s.transactions);
   const openEditTransaction = useTransactionStore((s) => s.openEditTransaction);
@@ -37,8 +37,8 @@ export const RecentTransactions = React.memo(function RecentTransactions() {
   const recentList = React.useMemo(() => {
     return [...transactions]
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-      .slice(0, 5);
-  }, [transactions]);
+      .slice(0, limit);
+  }, [transactions, limit]);
 
   // Same confirm → delete → undo flow as the edit dialog.
   const handleDelete = (e, txn) => {
