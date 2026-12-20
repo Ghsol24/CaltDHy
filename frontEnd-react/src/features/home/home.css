@@ -116,8 +116,11 @@
   padding-top: 48px;
 }
 
+/* will-change: Safari vẽ svg đang nhún ở lớp riêng nổi lên trên thẻ, dù z-index thấp hơn;
+   cho thẻ một lớp riêng sẵn thì đầu Jerry nằm đúng phía sau. */
 .home-hero-wrap > .home-hero-balance-card {
   z-index: 1;
+  will-change: transform;
 }
 
 .home-hero-jerry {
