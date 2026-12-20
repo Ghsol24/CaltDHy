@@ -1,6 +1,7 @@
 import React from 'react';
 import { Icon, JarOutlineIcon } from '../../../components/ui/AppIcons';
 import { formatCurrency, formatPercent } from '../../../utils/formatters';
+import { JarEstimate } from './JarEstimate';
 
 export function JarsListView({ handleCreateNew, handleDeposit, handleEdit, handleOpenDetail, handleWithdraw, isLoading, jars, viewMode, visibleJars }) {
   return (!isLoading && jars.length > 0 && viewMode === 'list' && (
@@ -43,6 +44,7 @@ export function JarsListView({ handleCreateNew, handleDeposit, handleEdit, handl
                 <span className="jar-list-sub">
                   {`Còn thiếu: ${formatCurrency(remaining)}`}
                 </span>
+                <JarEstimate jar={jar} />
               </div>
             </div>
   

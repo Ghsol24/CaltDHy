@@ -1696,6 +1696,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.jar-estimate {
+  font-size: var(--font-xs);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.jar-estimate.is-late { color: var(--color-warning); }
+
 .jar-due-row {
   display: flex;
   flex-direction: column;

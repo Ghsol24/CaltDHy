@@ -2,6 +2,7 @@ import React from 'react';
 import { formatCurrency, formatDate } from '../../../utils/formatters';
 import { Icon } from '../../../components/ui/AppIcons';
 import '../jars-shell.css';
+import { JarEstimate } from './JarEstimate';
 import { DeferredJarGlassGraphic } from './DeferredJarGlassGraphic';
 
 export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, handleDelete, handleDeposit, handleEdit, handleOpenDetail, handleWithdraw, isLoading, jarStatuses, jars, menuTriggerRef, setActiveMenuJarId, viewMode, visibleJars }) {
@@ -148,6 +149,7 @@ export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, 
               <span className="jar-progress-caption">
                 {isCompleted ? `${percent}%` : `${percent}% · còn thiếu ${formatCurrency(remaining)}`}
               </span>
+              <JarEstimate jar={jar} />
             </div>
 
             {/* Hạn mục tiêu. Chưa đặt hạn thì điện thoại ẩn hàng này (đặt hạn trong ⋮ → Chỉnh sửa). */}
