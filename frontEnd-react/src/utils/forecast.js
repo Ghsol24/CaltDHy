@@ -47,6 +47,55 @@ export function forecastMonthEnd({ transactions = [], wallets = [], jars = [], i
   };
 }
 
+/** Trước ngày này, vài khoản chi đầu tháng chưa đủ để suy ra mức chi hằng ngày. */
+export const PACE_FROM_DAY = 5;
+
+/**
+ * Đường tiền từ hôm nay tới cuối tháng, dựng từ kết quả forecastMonthEnd. `points` là các đỉnh của đường
+ * ({ day: số ngày tính từ hôm nay, balance }); khoản định kỳ làm đường nhảy một bậc ở đúng ngày của nó.
+ * mode: last (ngày cuối tháng) | empty (chưa đủ dữ liệu) | out (đã hết tiền) | short (hụt trước cuối tháng)
+ *   | scheduled (chỉ mới trừ khoản định kỳ) | ok.
+ * `lastGoodDate`: ngày cuối cùng còn đủ tiền. `safePace`: mức chi mỗi ngày cao nhất để không ngày nào bị âm.
+ */
+export function monthRunway(forecast, now = new Date()) {
+  const { balanceNow, projectedSpend, remainingDays, upcoming } = forecast;
+  const early = now.getDate() < PACE_FROM_DAY;
+  const paced = !early && projectedSpend > 0;
+  const dateAt = (day) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + day));
+  const base = { early, paced, balanceNow, endDate: dateAt(remainingDays), points: [], safePace: null, lastGoodDate: null };
+  if (remainingDays === 0) return { ...base, mode: 'last', endBalance: balanceNow };
+  if (!paced && upcoming.length === 0) return { ...base, mode: 'empty', endBalance: balanceNow };
+
+  const scheduledByDay = new Map();
+  for (const item of upcoming) {
+    const day = Number(item.date.slice(8, 10)) - now.getDate();
+    scheduledByDay.set(day, (scheduledByDay.get(day) || 0) + (item.type === 'income' ? item.amount : -item.amount));
+  }
+  const spend = paced ? projectedSpend : 0;
+  const points = [{ day: 0, balance: balanceNow }];
+  let scheduled = 0;
+  let safePace = Infinity;
+  let shortDay = null;
+  for (let day = 1; day <= remainingDays; day += 1) {
+    const beforeItems = balanceNow - (spend * day) / remainingDays + scheduled;
+    const change = scheduledByDay.get(day);
+    if (change !== undefined || day === remainingDays) points.push({ day, balance: beforeItems });
+    if (change !== undefined) {
+      scheduled += change;
+      points.push({ day, balance: beforeItems + change });
+    }
+    if (shortDay === null && beforeItems + (change || 0) < 0) shortDay = day;
+    safePace = Math.min(safePace, (balanceNow + scheduled) / day);
+  }
+  const mode = balanceNow <= 0 ? 'out' : shortDay !== null ? 'short' : paced ? 'ok' : 'scheduled';
+  return {
+    ...base, mode, points,
+    endBalance: points[points.length - 1].balance,
+    safePace: Math.max(0, safePace),
+    lastGoodDate: shortDay === null ? null : dateAt(shortDay - 1)
+  };
+}
+
 /**
  * When a savings jar should reach its target at the pace of the last 90 days of net deposits.
  * Returns { done } | { date, monthly } | { stalled } so the caller never shows an invented date.

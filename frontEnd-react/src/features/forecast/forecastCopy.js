@@ -1,31 +1,55 @@
-// Text for the month-end forecast card. Loaded with that lazy screen only.
+// Chữ trên tờ giấy dự báo ở Trang chủ. Chỉ tải cùng màn đó.
 const COPY = {
   vi: {
-    title: 'Dự báo cuối tháng', projected: 'Số dư dự kiến cuối tháng', projectedHint: (pace, days) => `Theo tốc độ chi ${pace}/ngày trong ${days} ngày còn lại, cộng các khoản định kỳ sắp đến hạn.`,
-    lastDay: 'Hôm nay là ngày cuối tháng, đây là số dư hiện tại.', negative: 'Với tốc độ này bạn có thể thiếu tiền trước cuối tháng.',
-    savingsRate: 'Tỷ lệ tiết kiệm tháng này', savingsNoIncome: 'Chưa có thu nhập tháng này', savingsHint: (income, expense) => `Thu ${income}, chi ${expense}`,
-    upcoming: 'Sắp đến hạn trong tháng', upcomingNone: 'Không còn khoản định kỳ nào', upcomingMany: (count, date) => `${count} khoản, gần nhất ${date}`, overspent: 'Chi vượt thu', goalsShow: 'Xem ước tính ngày hũ đạt mục tiêu',
-    noData: 'Ghi vài khoản chi trong tháng để có dự báo.',
-    goalEta: (date, monthly) => `Dự kiến ${date} (khoảng ${monthly}/tháng)`, goalLate: 'Trễ hơn hạn đã đặt', goalStalled: 'Chưa đủ dữ liệu nạp gần đây để ước tính',
-    goalDone: 'Đã đạt mục tiêu', expectedNote: 'Những ngày bạn đã đánh dấu “chi lớn có dự tính” không tính vào tốc độ chi.'
+    kicker: 'Từ giờ tới cuối tháng', kickerScheduled: 'Sau khoản định kỳ tháng này', kickerLast: 'Hôm nay là ngày cuối tháng',
+    enoughUntil: (date) => `Đủ tiền tới khoảng ${date}`, left: (amount) => `Còn khoảng ${amount}`, leftExact: (amount) => `Còn ${amount}`,
+    leftLast: (amount) => `Còn lại ${amount}`, out: 'Tiền có thể chi đã hết', empty: 'Chưa đủ dữ liệu để ước tính',
+    today: 'Hôm nay', recentPace: 'Gần đây chi', safePace: (date) => `Vừa đủ tới ${date}`, perDay: (amount) => `${amount}/ngày`,
+    okNote: (amount) => `Theo mức chi gần đây, ${amount}/ngày, đã trừ khoản định kỳ.`,
+    okNoteNoItems: (amount) => `Theo mức chi gần đây, ${amount}/ngày.`,
+    earlyNote: (day) => `Từ ngày ${day}, đường này sẽ tính thêm mức chi hằng ngày của bạn.`,
+    emptyNote: 'Ghi vài khoản chi để thấy tiền còn đủ tới ngày nào.',
+    scheduledOver: 'Khoản định kỳ sắp tới nhiều hơn số tiền đang có.',
+    outNote: 'Khi có thu nhập mới, đường này sẽ tính lại.',
+    lastNote: (income, expense) => `Tháng này thu ${income}, chi ${expense}.`,
+    oneItem: (name, date, amount) => `${date} · ${name} · ${amount}`,
+    manyItems: (count, date) => `${count} khoản định kỳ, gần nhất ${date}`,
+    overdue: (count) => `${count} khoản định kỳ đã tới hạn, chưa xác nhận`,
+    chart: (now, date, end) => `Đường tiền: hôm nay ${now}, tới ${date} còn ${end}`
   },
   en: {
-    title: 'Month-end forecast', projected: 'Projected month-end balance', projectedHint: (pace, days) => `At ${pace}/day for the ${days} days left, plus recurring items still due.`,
-    lastDay: 'Today is the last day of the month; this is your current balance.', negative: 'At this pace you may run short before the month ends.',
-    savingsRate: 'Savings rate this month', savingsNoIncome: 'No income recorded this month', savingsHint: (income, expense) => `In ${income}, out ${expense}`,
-    upcoming: 'Still due this month', upcomingNone: 'No recurring items left', upcomingMany: (count, date) => `${count} items, next on ${date}`, overspent: 'Spent more than earned', goalsShow: 'See when your jars should reach their goals',
-    noData: 'Record a few expenses this month to see a forecast.',
-    goalEta: (date, monthly) => `Around ${date} (about ${monthly}/month)`, goalLate: 'Later than your target date', goalStalled: 'Not enough recent deposits to estimate',
-    goalDone: 'Goal reached', expectedNote: 'Days you marked as expected high-spend days are left out of the pace.'
+    kicker: 'From now to month end', kickerScheduled: 'After this month’s recurring items', kickerLast: 'Today is the last day of the month',
+    enoughUntil: (date) => `Enough until about ${date}`, left: (amount) => `About ${amount} left`, leftExact: (amount) => `${amount} left`,
+    leftLast: (amount) => `${amount} left`, out: 'Nothing left to spend', empty: 'Not enough data to estimate yet',
+    today: 'Today', recentPace: 'Recent spending', safePace: (date) => `To last until ${date}`, perDay: (amount) => `${amount}/day`,
+    okNote: (amount) => `At your recent pace of ${amount}/day, after recurring items.`,
+    okNoteNoItems: (amount) => `At your recent pace of ${amount}/day.`,
+    earlyNote: (day) => `From day ${day}, this line will also include your daily spending.`,
+    emptyNote: 'Record a few expenses to see how long your money lasts.',
+    scheduledOver: 'Upcoming recurring items are more than what you have.',
+    outNote: 'This line is worked out again when new income comes in.',
+    lastNote: (income, expense) => `This month: ${income} in, ${expense} out.`,
+    oneItem: (name, date, amount) => `${date} · ${name} · ${amount}`,
+    manyItems: (count, date) => `${count} recurring items, next on ${date}`,
+    overdue: (count) => `${count} recurring item${count === 1 ? '' : 's'} due and not confirmed`,
+    chart: (now, date, end) => `Money line: ${now} today, ${end} by ${date}`
   },
   'zh-CN': {
-    title: '月末预测', projected: '预计月末余额', projectedHint: (pace, days) => `按每天 ${pace} 的支出速度计算剩余 ${days} 天，并计入即将到期的周期项目。`,
-    lastDay: '今天是本月最后一天，这是当前余额。', negative: '按此速度，月底前可能出现资金不足。',
-    savingsRate: '本月储蓄率', savingsNoIncome: '本月尚无收入', savingsHint: (income, expense) => `收入 ${income}，支出 ${expense}`,
-    upcoming: '本月即将到期', upcomingNone: '没有待处理的周期项目', upcomingMany: (count, date) => `${count} 项，最近一项 ${date}`, overspent: '支出超过收入', goalsShow: '查看储蓄罐预计达成时间',
-    noData: '本月记录几笔支出后即可查看预测。',
-    goalEta: (date, monthly) => `预计 ${date}（约每月 ${monthly}）`, goalLate: '晚于设定的期限', goalStalled: '近期存入数据不足，无法估算',
-    goalDone: '已达成目标', expectedNote: '您标记为“预期大额支出”的日期不计入支出速度。'
+    kicker: '从现在到月底', kickerScheduled: '扣除本月周期项目后', kickerLast: '今天是本月最后一天',
+    enoughUntil: (date) => `大约够用到${date}`, left: (amount) => `约剩 ${amount}`, leftExact: (amount) => `剩余 ${amount}`,
+    leftLast: (amount) => `剩余 ${amount}`, out: '可用金额已用完', empty: '数据不足，暂无法估算',
+    today: '今天', recentPace: '近期支出', safePace: (date) => `刚好够到${date}`, perDay: (amount) => `${amount}/天`,
+    okNote: (amount) => `按近期每天 ${amount} 的支出计算，已扣除周期项目。`,
+    okNoteNoItems: (amount) => `按近期每天 ${amount} 的支出计算。`,
+    earlyNote: (day) => `从 ${day} 日起，这条线会计入您的日常支出。`,
+    emptyNote: '记录几笔支出，就能看到钱够用到哪天。',
+    scheduledOver: '即将到期的周期项目超过了现有金额。',
+    outNote: '有新收入后，这条线会重新计算。',
+    lastNote: (income, expense) => `本月收入 ${income}，支出 ${expense}。`,
+    oneItem: (name, date, amount) => `${date} · ${name} · ${amount}`,
+    manyItems: (count, date) => `${count} 个周期项目，最近一项 ${date}`,
+    overdue: (count) => `${count} 个周期项目已到期，尚未确认`,
+    chart: (now, date, end) => `资金走势：今天 ${now}，到${date}剩 ${end}`
   }
 };
 export const getForecastCopy = (lang) => COPY[lang] || (String(lang).startsWith('zh') ? COPY['zh-CN'] : COPY.vi);

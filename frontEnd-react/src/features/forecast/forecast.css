@@ -1,34 +1,64 @@
-.forecast-card {
-  display: grid; gap: 14px; padding: 18px; border: 1px solid var(--color-border); border-radius: var(--radius-lg, 16px);
-  background: var(--color-surface); color: var(--color-text);
+/* Tờ giấy dự báo rút ra từ dưới thẻ ví. Cùng màu kem và nét mực với Jerry ở mọi giao diện, kể cả giao diện tối,
+   nên dùng màu cố định (JERRY_INK, JERRY_CREAM trong components/ui/jerry/jerryArt.js). */
+.forecast-slip {
+  position: relative;
+  container-type: inline-size;
+  margin: -44px 10px 0;
+  padding: 60px 14px 16px;
+  border: 2.5px solid #10281C;
+  border-radius: 4px 4px 14px 14px;
+  background: #F5F1E3;
+  color: #10281C;
 }
-.forecast-card h2 { margin: 0; font-size: var(--font-lg); font-weight: 700; }
-.forecast-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 12px; }
-.forecast-stat { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 12px 14px; border-radius: var(--radius-md); background: var(--color-surface-muted); }
-.forecast-stat > span { color: var(--color-text-secondary); font-size: var(--font-xs); font-weight: 600; }
-.forecast-stat strong { font-size: var(--font-xl); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.forecast-stat.is-main strong { font-size: var(--font-2xl); }
-.forecast-stat small { color: var(--color-text-secondary); font-size: var(--font-xs); line-height: 1.45; }
-.forecast-stat.is-negative strong, .forecast-stat strong.is-negative { color: var(--color-danger); }
-.forecast-stat.is-negative small { color: var(--color-danger); }
-.forecast-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--font-sm); }
-.forecast-list li { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
-.forecast-list time { flex: 0 0 auto; color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
-.forecast-list li > span { flex: 1; min-width: 0; color: var(--color-text-secondary); overflow-wrap: anywhere; }
-.forecast-list li > span.forecast-goal-name { flex: 0 1 38%; color: var(--color-text); font-weight: 600; }
-.forecast-list li > span.is-late { color: var(--color-warning); }
-.forecast-list strong { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
-.forecast-goals { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--color-border); }
-.forecast-goals > summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px;
-  list-style: none; cursor: pointer; color: var(--color-link); font-size: var(--font-sm); font-weight: 600;
+.forecast-slip__body { display: grid; gap: 10px; transition: opacity var(--dur-fast) ease; }
+.forecast-slip.is-pending .forecast-slip__body { opacity: 0; }
+/* Tài khoản mới đã có thẻ "Bắt đầu trong 3 bước" nói cùng ý. */
+.home-dashboard-grid:has(.home-onboarding) .forecast-slip.is-empty { display: none; }
+
+.forecast-slip p, .forecast-slip dl, .forecast-slip dd { margin: 0; }
+.forecast-slip__heading > p { color: #4B5F53; font-size: var(--font-sm); font-weight: 600; }
+.forecast-slip__heading > h2 {
+  margin: 2px 0 0; color: inherit; font-size: var(--font-4xl); font-weight: 800; line-height: 1.2;
+  letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
-.forecast-goals > summary::-webkit-details-marker { display: none; }
-.forecast-goals > summary:hover { text-decoration: underline; }
-.forecast-goals-chevron { font-size: var(--font-lg); line-height: 1; transition: transform var(--dur-quick) ease; }
-.forecast-goals[open] .forecast-goals-chevron { transform: rotate(90deg); }
-.forecast-note { margin: 0; color: var(--color-text-secondary); font-size: var(--font-xs); }
-@media (max-width: 720px) {
-  .forecast-grid { grid-template-columns: 1fr 1fr; }
-  .forecast-stat.is-main { grid-column: 1 / -1; }
+/* Máy hẹp: cỡ chữ nhỏ hơn một bậc để câu chính nằm gọn một dòng. */
+@container (max-width: 300px) { .forecast-slip__heading > h2 { font-size: var(--font-2xl); } }
+.forecast-slip.is-empty .forecast-slip__heading > h2 { font-size: var(--font-2xl); }
+.forecast-slip__chart { display: block; width: 100%; max-width: 380px; overflow: visible; }
+.forecast-slip__chart text { fill: currentColor; font: 500 var(--font-xs) var(--font-sans, system-ui, sans-serif); }
+.forecast-slip__chart text.is-strong { font-weight: 700; }
+.forecast-slip__chart text.is-below { fill: #C42B2B; }
+.forecast-slip__line { fill: none; stroke: #10281C; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.forecast-slip__line.is-below { stroke: #C42B2B; stroke-dasharray: 1 6; }
+.forecast-slip__items, .forecast-slip__note { font-size: var(--font-sm); line-height: 1.45; overflow-wrap: anywhere; }
+.forecast-slip__items { margin-top: 6px !important; color: #4B5F53; }
+
+.forecast-slip__foot { display: grid; gap: 8px; }
+.forecast-slip__pace {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  padding-top: 12px; border-top: 2px dashed rgba(16, 40, 28, 0.35);
+}
+.forecast-slip__pace dt { color: #4B5F53; font-size: var(--font-xs); }
+.forecast-slip__pace dd { font-size: var(--font-md); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.forecast-slip__pace dd.is-safe { color: #05603F; }
+.forecast-slip__arrow { font-weight: 700; }
+.forecast-slip__overdue {
+  justify-self: start; min-height: 44px; margin-bottom: -10px; padding: 0; border: 0; background: none;
+  color: #05603F; font: inherit; font-size: var(--font-sm); font-weight: 700; text-align: left; cursor: pointer;
+}
+.forecast-slip__overdue:hover { text-decoration: underline; }
+.forecast-slip__overdue:focus-visible { outline: 2px solid #10281C; outline-offset: 2px; border-radius: 4px; }
+
+/* Cột rộng (máy tính): chữ bên trái, hình bên phải. */
+@container (min-width: 540px) {
+  .forecast-slip__body {
+    grid-template-columns: minmax(0, 1fr) 326px; grid-template-rows: auto 1fr;
+    grid-template-areas: "heading figure" "foot figure"; gap: 12px 24px; padding: 4px 10px;
+  }
+  .forecast-slip__heading { grid-area: heading; }
+  .forecast-slip__heading > h2 { font-size: var(--font-2xl); }
+  .forecast-slip__figure { grid-area: figure; }
+  .forecast-slip__foot { grid-area: foot; align-content: start; }
+  .forecast-slip__pace { display: grid; justify-content: stretch; }
+  .forecast-slip__arrow { display: none; }
 }

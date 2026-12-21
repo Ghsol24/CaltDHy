@@ -47,39 +47,34 @@
 
 
 /* ── 2-Column Grid (Full-Width Responsive) ──
-   DOM order is the phone order (balance → alerts/plan → forecast/recent → shortcuts).
-   On desktop the alerts column spans the first two rows, so the left column starts right
-   under the balance card and the shortcuts sit right under the alerts column; the last
-   (flexible) row absorbs the long left column. */
+   DOM order is the phone order (balance + forecast slip → plan → recent activity).
+   On desktop the plan column spans both rows, so recent activity starts right under the slip. */
 .home-dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(360px, 0.85fr);
-  grid-template-rows: auto auto auto 1fr;
+  grid-template-rows: auto 1fr;
   grid-template-areas:
     "hero side"
-    "main side"
-    "main links"
-    "main .";
+    "main side";
   gap: 24px 28px;
   align-items: start;
 }
 
 .home-area-hero { grid-area: hero; min-width: 0; }
-.home-dashboard-grid > .home-sidebar-panel { grid-area: side; min-width: 0; }
+.home-col-side { grid-area: side; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
 .home-dashboard-grid > .home-col-main { grid-area: main; }
-.home-dashboard-grid > .home-quick-links { grid-area: links; }
 /* Hai cột: cột phải lùi xuống bằng chỗ Jerry ló trên thẻ "Có thể chi" để mép trên hai thẻ thẳng hàng. */
-.home-dashboard-grid > .home-sidebar-panel { padding-top: 48px; }
+.home-col-side { padding-top: 48px; }
 
 @media (max-width: 1024px) {
   .home-dashboard-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
-    grid-template-areas: "hero" "side" "main" "links";
+    grid-template-areas: "hero" "side" "main";
     gap: 24px;
   }
 
-  .home-dashboard-grid > .home-sidebar-panel { padding-top: 0; }
+  .home-col-side { padding-top: 0; }
 }
 
 /* ── Left Column: Hero Card (Vibrant Jewel Emerald FinTech Card) ── */
@@ -113,11 +108,15 @@
    .home-hero-jerry không được có z-index/transform/opacity, để đầu vẫn nằm sau thẻ còn hai tay nằm trước. */
 .home-hero-wrap {
   position: relative;
+  z-index: 1; /* thẻ ví nằm trên tờ giấy dự báo (forecast.css) */
   padding-top: 48px;
 }
 
+/* will-change: Safari vẽ svg đang nhún ở lớp riêng nổi lên trên thẻ, dù z-index thấp hơn;
+   cho thẻ một lớp riêng sẵn thì đầu Jerry nằm đúng phía sau. */
 .home-hero-wrap > .home-hero-balance-card {
   z-index: 1;
+  will-change: transform;
 }
 
 .home-hero-jerry {
@@ -483,6 +482,47 @@
   background: var(--color-brand-100, rgba(0, 204, 119, 0.1));
 }
 
+/* Dòng dưới thanh ngân sách: còn lại, hoặc vượt bao nhiêu kèm nút điều chỉnh. */
+.home-plan-item-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--font-xs);
+  color: var(--color-text-secondary, var(--text-secondary));
+  font-variant-numeric: tabular-nums;
+}
+
+.home-plan-item-note.is-over {
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+/* Vùng bấm cao 44px nhưng không đẩy giãn dòng. */
+.home-plan-adjust {
+  flex: 0 0 auto;
+  min-height: 44px;
+  margin: -13px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-link);
+  font: inherit;
+  font-size: var(--font-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.home-plan-adjust:hover {
+  text-decoration: underline;
+}
+
+.home-plan-more {
+  margin: 0;
+  font-size: var(--font-sm);
+  color: var(--color-text-secondary, var(--text-secondary));
+}
+
 /* Card 2: Warning / Callout Card */
 .home-callout-warning-card {
   background: var(--home-callout-bg);
@@ -503,11 +543,6 @@
 .home-callout-warning-card.is-success {
   background: var(--home-callout-success-bg);
   border-color: var(--home-callout-success-border);
-}
-
-.home-callout-warning-card.is-danger {
-  background: var(--home-callout-danger-bg);
-  border-color: var(--home-callout-danger-border);
 }
 
 

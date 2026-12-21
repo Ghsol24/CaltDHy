@@ -11,7 +11,7 @@ import { useHomeOnboarding } from './useHomeOnboarding';
 
 export const AttentionPanel = React.memo(function AttentionPanel() {
   const navigateTo = useSpendingStore((s) => s.navigateTo);
-  const { label } = useTranslation();
+  const { t, label } = useTranslation();
   const transactions = useTransactionStore((s) => s.transactions);
   const budgets = useTransactionStore((s) => s.budgets);
   const jars = useJarStore((s) => s.jars);
@@ -28,11 +28,9 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
     totalLimit,
     totalBudgetSpent,
     topCategories,
+    moreOverCount,
     topJar,
-    dangerCategory,
-    warningCategory,
-    daysLeft,
-    overCount,
+    needsAttention,
     jarsCount
   } = React.useMemo(() => {
     const stats = calculateMonthlyStats(transactions, currentMonthPrefix);
@@ -65,20 +63,13 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
     );
     const totLimit = catList.reduce((acc, c) => acc + c.limit, 0);
     const totSpent = catList.reduce((acc, c) => acc + c.spent, 0);
-    const topCats = catList.slice(0, 2);
+    // Danh mục vượt hạn mức lên trước, rồi tới danh mục sắp chạm, cuối cùng mới theo số đã chi:
+    // cảnh báo nằm ngay ở dòng ngân sách, không có thẻ riêng lặp lại.
+    const rank = (item) => (item.percent >= 100 ? 0 : item.percent >= BUDGET_WARN_PERCENT ? 1 : 2);
+    const overCount = catList.filter((item) => rank(item) === 0).length;
+    const topCats = [...catList].sort((a, b) => rank(a) - rank(b) || b.spent - a.spent)
+      .slice(0, Math.min(3, Math.max(2, overCount)));
     const tj = jars && jars.length > 0 ? jars[0] : null;
-
-    const dangerCat = [...catList]
-      .sort((a, b) => b.percent - a.percent)
-      .find((c) => c.percent >= 100);
-
-    const warningCat = [...catList]
-      .sort((a, b) => b.percent - a.percent)
-      .find((c) => c.percent >= BUDGET_WARN_PERCENT && c.percent < 100);
-
-    const now = new Date();
-    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const dLeft = Math.max(1, daysInMonth - now.getDate());
 
     return {
       monthlyStats: stats,
@@ -88,11 +79,9 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
       totalLimit: totLimit,
       totalBudgetSpent: totSpent,
       topCategories: topCats,
+      moreOverCount: Math.max(0, overCount - topCats.length),
       topJar: tj,
-      dangerCategory: dangerCat,
-      warningCategory: warningCat,
-      daysLeft: dLeft,
-      overCount: catList.filter((c) => c.percent >= 100).length,
+      needsAttention: catList.some((item) => rank(item) < 2),
       jarsCount: (jars || []).length
     };
   }, [transactions, budgets, jars, currentMonthPrefix]);
@@ -152,25 +141,6 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
       ctaAction: handleGoToBudgets,
       cardClass: 'is-info'
     };
-  } else if (dangerCategory) {
-    const others = overCount - 1;
-    calloutConfig = {
-      title: `${label(dangerCategory.category)} vượt hạn mức`,
-      body: `Đã chi ${formatCurrency(dangerCategory.spent)} / ${formatCurrency(dangerCategory.limit)} (vượt ${formatCurrency(dangerCategory.spent - dangerCategory.limit)}).${
-        others > 0 ? ` Còn ${others} danh mục khác cũng vượt.` : ''
-      }`,
-      ctaText: 'Điều chỉnh ngân sách',
-      ctaAction: handleGoToBudgets,
-      cardClass: 'is-danger'
-    };
-  } else if (warningCategory) {
-    calloutConfig = {
-      title: `${label(warningCategory.category)} gần chạm ngân sách`,
-      body: `Bạn chỉ còn ${formatCurrency(Math.max(0, warningCategory.remaining))} cho ${daysLeft} ngày tới. Cần lưu ý khi phát sinh chi tiêu mới.`,
-      ctaText: 'Xem ngân sách',
-      ctaAction: handleGoToBudgets,
-      cardClass: 'is-warning'
-    };
   } else if (netCashFlow > 0 && monthlyStats.income > monthlyStats.expense * 1.5 && jarsCount > 0) {
     calloutConfig = {
       title: `Tháng này dư ${formatCurrency(netCashFlow)}`,
@@ -190,10 +160,10 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
     };
   }
 
-  // Thẻ 3 bước đang hiện thì nó đã nói "đặt hạn mức / ghi giao dịch": bỏ lời nhắc trùng ý ở đây,
-  // chỉ giữ cảnh báo thật (vượt / sắp chạm hạn mức, dư tiền…).
+  // Thẻ 3 bước đang hiện thì nó đã nói "đặt hạn mức / ghi giao dịch": bỏ lời nhắc trùng ý ở đây.
   const showOnboarding = onboarding.visible;
-  const hideCallout = showOnboarding && calloutConfig.isSetupNudge;
+  // Có danh mục vượt / sắp chạm hạn mức thì dòng ngân sách bên dưới đã nói rồi, không thêm thẻ nào.
+  const hideCallout = needsAttention || (showOnboarding && calloutConfig.isSetupNudge);
 
   const callout = hideCallout ? null : (
     <div className={`home-callout-warning-card ${calloutConfig.cardClass}`}>
@@ -220,7 +190,6 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
 
   return (
     <aside className="home-sidebar-panel" aria-label="Bảng kế hoạch và cảnh báo">
-      {/* Alert first: on phones this sits right under the balance card. */}
       {showOnboarding && (
         <HomeOnboardingCard
           steps={onboarding.steps}
@@ -257,10 +226,23 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
                         style={{ '--home-plan-progress-fill-width': `${Math.min(100, Math.max(4, item.percent))}%` }}
                       />
                     </div>
+                    <div className={`home-plan-item-note${item.remaining < 0 ? ' is-over' : ''}`}>
+                      <span>
+                        {item.remaining < 0 ? t('home.budgetOver', { amount: formatCurrency(-item.remaining) })
+                          : item.remaining === 0 ? t('home.budgetReached') : t('home.budgetLeft', { amount: formatCurrency(item.remaining) })}
+                      </span>
+                      {isDanger && (
+                        <button type="button" className="home-plan-adjust" onClick={handleGoToBudgets}
+                          aria-label={t('home.budgetAdjustLabel', { category: label(item.category) })}>
+                          {t('home.budgetAdjust')} <span aria-hidden="true">→</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
+            {moreOverCount > 0 && <p className="home-plan-more">{t('home.budgetMoreOver', { count: moreOverCount })}</p>}
           </div>
         )}
 

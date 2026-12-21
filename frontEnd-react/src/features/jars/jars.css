@@ -1696,6 +1696,19 @@
   font-variant-numeric: tabular-nums;
 }
 
+.jar-estimate {
+  font-size: var(--font-xs);
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.jar-estimate.is-late { color: var(--color-warning); }
+/* Điện thoại: thẻ hũ đầu tiên phải thấy nút Nạp tiền mà không cuộn; ngày dự kiến xem trong chi tiết hũ. */
+@media (max-width: 599px) {
+  .jar-premium-card .jar-estimate { display: none; }
+}
+
 .jar-due-row {
   display: flex;
   flex-direction: column;
