@@ -4,6 +4,7 @@ import './jar-dialogs.css';
 import { JarDialog } from './JarDialog';
 import { formatCurrency, formatDate, formatPercent } from '../../utils/formatters';
 import { JarGlassGraphic } from './JarGlassGraphic';
+import { JarEstimate } from './jars/JarEstimate';
 import { TargetOutlineIcon, CheckOutlineIcon } from '../../components/ui/AppIcons';
 
 export function JarDetailModal({
@@ -148,6 +149,7 @@ export function JarDetailModal({
                 )}
               </span>
             </div>
+            <JarEstimate jar={jar} />
           </div>
 
           {/* Savings Roadmap Hint (If target date exists & not completed) */}

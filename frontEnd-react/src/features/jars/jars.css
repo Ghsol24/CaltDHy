@@ -1704,6 +1704,10 @@
 }
 
 .jar-estimate.is-late { color: var(--color-warning); }
+/* Điện thoại: thẻ hũ đầu tiên phải thấy nút Nạp tiền mà không cuộn; ngày dự kiến xem trong chi tiết hũ. */
+@media (max-width: 599px) {
+  .jar-premium-card .jar-estimate { display: none; }
+}
 
 .jar-due-row {
   display: flex;
