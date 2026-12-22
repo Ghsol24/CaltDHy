@@ -143,6 +143,17 @@ async function passwordMatches(userId, supplied) {
     const user = await User.findById(userId).select('+password ' + TWO_FACTOR_FIELDS);
     return user && user.password && await bcrypt.compare(supplied, user.password) ? user : null;
 }
+// Hash của một chuỗi ngẫu nhiên không ai biết, cùng cost với mật khẩu thật.
+const DECOY_PASSWORD = crypto.randomBytes(32).toString('hex');
+const DECOY_HASH = bcrypt.hash(DECOY_PASSWORD, passwordHashCost());
+/**
+ * So mật khẩu lúc đăng nhập. Email không tồn tại hoặc tài khoản không có mật khẩu vẫn chạy đủ một phép so, để
+ * thời gian trả lời không cho biết email nào có tài khoản.
+ */
+async function loginPasswordMatches(user, supplied) {
+    const matches = await bcrypt.compare(supplied, user?.password || await DECOY_HASH);
+    return Boolean(user?.password) && matches;
+}
 const WRONG_PASSWORD = 'Mật khẩu hiện tại không đúng.';
 // Tài khoản tạo bằng Google/Facebook chưa có mật khẩu: các thao tác cần "mật khẩu hiện tại" phải
 // báo rõ lý do thay vì báo sai mật khẩu. Người dùng tạo mật khẩu qua email đặt lại mật khẩu.
@@ -228,7 +239,7 @@ router.post('/login', async (req, res) => {
         if (!await AuthThrottle.take('login', normalizeEmail(email))) return tooManyLogins(res);
         const user = await User.findOne({ email: normalizeEmail(email) }).select('+password +authVersion ' + OAUTH_FIELDS + ' ' + TWO_FACTOR_FIELDS);
         // Tài khoản chỉ có Google/Facebook không có mật khẩu: trả cùng một lỗi, không lộ cách đăng nhập của email đó.
-        if (!user || !user.password || !await bcrypt.compare(password, user.password)) {
+        if (!await loginPasswordMatches(user, password)) {
             return res.status(401).json({ success: false, message: 'Email hoặc mật khẩu không đúng.' });
         }
         await AuthThrottle.clear('login', user.email);

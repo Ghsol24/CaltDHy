@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const request = require('supertest');
+const bcrypt = require('bcryptjs');
 const nodemailer = require('nodemailer');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 process.env.NODE_ENV = 'test';
@@ -685,6 +686,24 @@ describe('Account security regressions', { concurrency: false }, () => {
                 token: lastToken(mails, c.email, '/reset-password'), newPassword: password + '-new' })).status, 200);
         });
         assert.equal((await guess(c.email, password + '-new')).status, 200);
+    });
+
+    it('P3-11: a sign-in that cannot succeed still pays for one password check of the same cost', async () => {
+        const c = await account(), passwordless = await account(), original = bcrypt.compare;
+        await User.updateOne({ _id: passwordless.userId }, { $unset: { password: '' } });
+        const cost = async email => {
+            const checked = [];
+            bcrypt.compare = (value, stored) => { checked.push(bcrypt.getRounds(stored)); return original.call(bcrypt, value, stored); };
+            try {
+                const response = await (await anonymous()).send('post', 'login', { email, password: 'wrong-password-1234' });
+                assert.deepEqual([response.status, response.body.message], [401, 'Email hoặc mật khẩu không đúng.']);
+            } finally { bcrypt.compare = original; }
+            return checked;
+        };
+        const expected = await cost(c.email);
+        assert.equal(expected.length, 1);
+        assert.deepEqual(await cost(crypto.randomUUID() + '@example.test'), expected);
+        assert.deepEqual(await cost(passwordless.email), expected);
     });
 
     it('P2-16: at most one email a minute and five a day per address, with the same answer every time', () => withMailbox(async mails => {
