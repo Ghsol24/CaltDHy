@@ -2,7 +2,7 @@
 /**
  * Danh sách DUY NHẤT các loại dữ liệu của app. Sao lưu, khôi phục và đặt lại dữ liệu
  * (routes/spending/backup.js) đọc từ đây, nên thêm một model mới thì khai báo một dòng ở đây là đủ để nó
- * đi qua cả ba. tests/user-data.test.js báo lỗi khi một model chưa được khai báo, hoặc khi danh sách dọn
+ * đi qua cả ba, và để việc xóa tài khoản (deleteUserData) dọn sạch nó. tests/user-data.test.js báo lỗi khi một model chưa được khai báo, hoặc khi danh sách dọn
  * dẹp của scripts/cleanup-users.js không khớp.
  *
  * @typedef {import('mongoose').Model<any>} AnyModel
@@ -40,8 +40,7 @@ const FINANCIAL_DATA = Object.freeze([
 ]);
 
 /**
- * Dữ liệu hệ thống gắn với một người dùng: không sao lưu, không đặt lại, nhưng phải dọn khi xóa tài khoản
- * thử nghiệm. `owner` là trường chứa ID người dùng; riêng MoneyLock dùng thẳng `_id`.
+ * Dữ liệu hệ thống gắn với một người dùng: không sao lưu, không đặt lại, nhưng phải dọn khi xóa tài khoản. `owner` là trường chứa ID người dùng; riêng MoneyLock dùng thẳng `_id`.
  * @type {ReadonlyArray<{ model: AnyModel, owner: string }>}
  */
 const ACCOUNT_DATA = Object.freeze([
@@ -61,4 +60,14 @@ const SHARED_DATA = Object.freeze([
     { model: asModel(require('../models/AuthThrottle')), reason: 'Bộ đếm chống dò theo email đã băm, kể cả email không có tài khoản; tự xóa sau tối đa một ngày.' }
 ]);
 
-module.exports = { FINANCIAL_DATA, ACCOUNT_DATA, SHARED_DATA };
+/**
+ * Xóa mọi bản ghi của một người dùng, trừ chính tài khoản (User). Phải gọi bên trong một transaction: lỗi giữa
+ * chừng thì không mất gì. Chạy lần lượt vì các lệnh dùng chung một phiên của MongoDB.
+ * @param {string} userId
+ */
+async function deleteUserData(userId) {
+    for (const { model } of FINANCIAL_DATA) await model.deleteMany({ userId });
+    for (const { model, owner } of ACCOUNT_DATA) await model.deleteMany({ [owner]: userId });
+}
+
+module.exports = { FINANCIAL_DATA, ACCOUNT_DATA, SHARED_DATA, deleteUserData };

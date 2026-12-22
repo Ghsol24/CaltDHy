@@ -19,6 +19,8 @@ const { validPushEndpoint, vapidConfig } = require('../utils/webPush');
 const { applyReminderChoice } = require('../utils/reminders');
 const totp = require('../utils/totp');
 const { passwordHashCost } = require('../utils/passwordHash');
+const { runWithMoneyLock } = require('../utils/financialRequest');
+const { deleteUserData } = require('../utils/userData');
 const router = express.Router();
 
 const validPassword = value => typeof value === 'string' && value.length >= 12 &&
@@ -627,6 +629,39 @@ router.put('/profile', protect, async (req, res) => {
     } catch (error) {
         if (error.status === 401) return res.status(401).json({ success: false, message: 'Phiên đăng nhập đã thay đổi.' });
         return failure(res, 'profile_update_failed', error);
+    }
+});
+// =============================================
+// Xóa tài khoản: xóa ngay, không có thời gian chờ
+// =============================================
+router.delete('/account', protect, async (req, res) => {
+    try {
+        const { currentPassword, code, confirm } = req.body || {};
+        if (!req.user.hasPassword) return passwordNotSet(res);
+        if (confirm !== 'DELETE') return res.status(400).json({ success: false, message: 'Cần nhập chữ DELETE để xác nhận xóa tài khoản.' });
+        const user = await passwordMatches(req.user.id, currentPassword);
+        if (!user) return res.status(400).json({ success: false, message: WRONG_PASSWORD });
+        if (user.twoFactor?.enabled) {
+            if (!code) return res.status(400).json({ success: false, code: 'TOTP_REQUIRED',
+                message: 'Nhập mã 6 số từ ứng dụng xác thực để tiếp tục.' });
+            const second = await checkSecondFactor(user, code);
+            if (second === 'limited') return tooManyCodes(res);
+            if (second !== 'ok') return res.status(400).json({ success: false, code: 'TOTP_INVALID',
+                message: 'Mã xác thực không đúng hoặc đã hết hạn.' });
+        }
+        // Cầm khóa tiền của tài khoản để không lệnh ghi nào chen vào giữa lúc xóa.
+        const { authVersion } = req.authSession;
+        await runWithMoneyLock(req.user.id, async () => {
+            await deleteUserData(req.user.id);
+            // Mật khẩu vừa đổi ở nơi khác thì lần xác nhận trên không còn giá trị: hủy cả transaction.
+            const removed = await User.deleteOne({ _id: req.user.id, authVersion: authVersion || { $in: [0, null] } });
+            if (!removed.deletedCount) { const error = new Error('Session changed.'); error.status = 401; throw error; }
+        });
+        clearSession(res);
+        return res.json({ success: true, message: 'Đã xóa tài khoản và toàn bộ dữ liệu.' });
+    } catch (error) {
+        if (error?.status === 401) return res.status(401).json({ success: false, message: 'Phiên đăng nhập đã thay đổi.' });
+        return failure(res, 'account_delete_failed', error);
     }
 });
 module.exports = router;

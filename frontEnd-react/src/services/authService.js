@@ -66,6 +66,9 @@ export const authService = {
     });
   },
 
+  /** @param {{ currentPassword: string, code?: string, confirm: string }} data */
+  deleteAccount: async (data) => apiFetch('/api/auth/account', { method: 'DELETE', body: JSON.stringify(data) }),
+
   getPushConfig: async () => apiFetch('/api/auth/push-config'),
   addPushSubscription: async (endpoint) => apiFetch('/api/auth/push-subscriptions', {
     method: 'POST', body: JSON.stringify({ endpoint })

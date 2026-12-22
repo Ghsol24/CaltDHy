@@ -233,7 +233,8 @@ describe('Google / Facebook sign-in', { concurrency: false }, () => {
             ['put', 'profile', { email: newEmail(), currentPassword: 'anything' }],
             ['put', 'profile', { newPassword: password }],
             ['post', '2fa/setup', { currentPassword: 'anything' }],
-            ['post', '2fa/disable', { currentPassword: 'anything' }]]) {
+            ['post', '2fa/disable', { currentPassword: 'anything' }],
+            ['delete', 'account', { currentPassword: 'anything', confirm: 'DELETE' }]]) {
             const response = await c.send(method, path, body);
             assert.deepEqual([response.status, response.body.code], [400, 'PASSWORD_NOT_SET'], path);
         }

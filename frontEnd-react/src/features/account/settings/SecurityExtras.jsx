@@ -5,7 +5,9 @@ import { useAuthStore } from '../../../stores/useAuthStore';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { formatRelativeDateTime } from '../../../utils/formatters';
 import { getUserErrorMessage } from '../../../utils/userErrors';
+import { AlertTriangleOutlineIcon, CheckOutlineIcon } from '../../../components/ui/AppIcons';
 import { Button } from '../../../components/ui/Button';
+import { Dialog } from '../../../components/ui/Dialog';
 import { getSecurityCopy } from './securityCopy';
 import { SettingsGroup, SettingsRow, SettingsRowPanel } from './SettingsRow';
 import './security-extras.css';
@@ -268,4 +270,89 @@ export function PendingEmailNotice() {
       <Button size="sm" onClick={cancel} loading={busy === 'cancel'} disabled={Boolean(busy)}>{copy.pendingEmailCancel}</Button>
     </div>
   </div>;
+}
+
+/**
+ * Settings > Data & backup > Danger zone > Delete account. Same shell as ResetDataDialog. Once the server has
+ * deleted the account the dialog says so and stays until dismissed; `onDeleted` then leaves the app.
+ */
+export function DeleteAccountDialog({ onClose, onCreatePassword, onDeleted, onDownloadBackup }) {
+  const { lang } = useTranslation();
+  const copy = getSecurityCopy(lang);
+  const hasPassword = useAuthStore((state) => state.user?.hasPassword !== false);
+  const twoFactorEnabled = useAuthStore((state) => state.user?.twoFactorEnabled === true);
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [typed, setTyped] = useState('');
+  const [backup, setBackup] = useState(''); // 'busy' | 'done'
+  const [busy, setBusy] = useState(false);
+  const [isDone, setIsDone] = useState(false);
+  const [error, setError] = useState('');
+
+  const downloadBackup = async () => {
+    setBackup('busy'); setError('');
+    const problemText = await onDownloadBackup();
+    setBackup(problemText ? '' : 'done');
+    if (problemText) setError(problemText);
+  };
+  const submit = async (event) => {
+    event.preventDefault();
+    if (typed.trim() !== 'DELETE' || busy) return;
+    setBusy(true); setError('');
+    try {
+      await accountService.deleteAccount({ currentPassword: password, confirm: 'DELETE', ...(twoFactorEnabled ? { code: code.trim() } : {}) });
+      setIsDone(true);
+    } catch (cause) { setError(problem(cause, copy)); }
+    setBusy(false);
+  };
+  const ready = typed.trim() === 'DELETE' && Boolean(password) && (!twoFactorEnabled || Boolean(code.trim()));
+
+  return (
+    <Dialog isOpen onClose={isDone ? onDeleted : onClose} busy={busy} closeOnBackdrop={false} portal={false}
+      overlayClassName="account-reset-dialog-overlay" className="account-reset-dialog"
+      label={isDone ? copy.deleteDone : copy.deleteTitle} autoFocus="container" panelProps={{ role: 'alertdialog', tabIndex: -1 }}>
+      {isDone
+        ? <h3 className="account-reset-title" style={{ color: 'var(--color-text)' }}><CheckOutlineIcon size={18} />{copy.deleteDone}</h3>
+        : <h3 className="account-reset-title"><AlertTriangleOutlineIcon size={18} />{copy.deleteTitle}</h3>}
+      {isDone && <>
+        <p className="account-reset-dialog__p--box" role="status">{copy.deleteDoneBody}</p>
+        <div className="account-reset-actions"><Button variant="primary" size="lg" onClick={onDeleted}>{copy.deleteDoneAction}</Button></div>
+      </>}
+      {!isDone && !hasPassword && <>
+        <p className="account-reset-dialog__p--box">{copy.deleteNoPassword}</p>
+        <div className="account-reset-actions">
+          <Button size="lg" onClick={onClose}>{copy.cancel}</Button>
+          <Button variant="primary" size="lg" onClick={onCreatePassword}>{copy.deleteCreatePassword}</Button>
+        </div>
+      </>}
+      {!isDone && hasPassword && <form onSubmit={submit} style={{ display: 'contents' }}>
+        <p className="account-reset-dialog__p--box">{copy.deleteIntro}</p>
+        <ul className="account-reset-list">{copy.deleteItems.map((item) => <li key={item}>{item}</li>)}</ul>
+        <p className="account-danger-note">{copy.deleteNote}</p>
+        <Button onClick={downloadBackup} loading={backup === 'busy'} disabled={busy}>
+          {backup === 'busy' ? copy.deleteBackupBusy : backup === 'done' ? copy.deleteBackupDone : copy.deleteBackup}
+        </Button>
+        <div className="account-form-group">
+          <label htmlFor="delete-password" className="account-label">{copy.password}</label>
+          <input id="delete-password" className="account-input" type="password" autoComplete="current-password" value={password}
+            onChange={(event) => setPassword(event.target.value)} required />
+        </div>
+        {twoFactorEnabled && <div className="account-form-group">
+          <label htmlFor="delete-code" className="account-label">{copy.codeOrRecovery}</label>
+          <input id="delete-code" className="account-input security-code" autoComplete="one-time-code" maxLength={20} value={code}
+            onChange={(event) => setCode(event.target.value)} required />
+        </div>}
+        <div className="account-reset-confirm-box">
+          <label htmlFor="delete-keyword">{copy.deleteType}</label>
+          <input id="delete-keyword" className="account-reset-input" value={typed} onChange={(event) => setTyped(event.target.value)}
+            placeholder="DELETE" autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        </div>
+        {error && <div className="account-feedback-msg error" role="alert">{error}</div>}
+        <div className="account-reset-actions">
+          <Button size="lg" onClick={onClose} disabled={busy}>{copy.cancel}</Button>
+          <Button type="submit" variant="danger" size="lg" loading={busy} disabled={!ready}>{busy ? copy.deleting : copy.deleteConfirm}</Button>
+        </div>
+      </form>}
+    </Dialog>
+  );
 }

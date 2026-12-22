@@ -1193,5 +1193,15 @@ export const apiMessages = {
     "Nhập sai mã xác thực quá nhiều lần. Vui lòng thử lại sau 15 phút.",
     "Too many wrong verification codes. Please try again in 15 minutes.",
     "验证码错误次数过多。请 15 分钟后重试。"
+  ],
+  "Cần nhập chữ DELETE để xác nhận xóa tài khoản.": [
+    "Cần nhập chữ DELETE để xác nhận xóa tài khoản.",
+    "Type DELETE to confirm that you want to delete the account.",
+    "请输入 DELETE 以确认删除账户。"
+  ],
+  "Đã xóa tài khoản và toàn bộ dữ liệu.": [
+    "Đã xóa tài khoản và toàn bộ dữ liệu.",
+    "Your account and all of its data have been deleted.",
+    "您的账户及全部数据已删除。"
   ]
 };
