@@ -49,9 +49,11 @@ async function readExpenseCategories(userId) {
     const isSuspect = name => NOT_EXPENSE_NAMES.has(name.toLowerCase());
     let usage = null;
     if (custom.length > 0) {
-        // Danh sách người dùng tự lập: chỉ ẩn đúng các tên mặc định ở trên, không suy đoán thêm.
+        // Danh sách người dùng tự lập: chỉ ẩn tên mặc định ở trên khi có bằng chứng nó lẫn vào từ khoản thu/chuyển tiền.
+        // Không có bằng chứng thì là danh mục chi họ tự thêm (ví dụ "Business" chưa đặt hạn mức), phải giữ.
         if (custom.some(isSuspect)) usage = await categoryUsage(userId);
-        const names = custom.filter(name => !isSuspect(name) || usage.spending.has(name.toLowerCase()));
+        const leaked = key => !usage.spending.has(key) && usage.other.has(key);
+        const names = custom.filter(name => !isSuspect(name) || !leaked(name.toLowerCase()));
         if (names.length > 0) return { names, configured: true };
     }
     const saved = (await Category.find({ userId }).select('name').lean()).map(({ name }) => name);

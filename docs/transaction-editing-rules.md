@@ -20,7 +20,7 @@
 
 - Collection `Category` và `User.customCategories` chỉ chứa danh mục **chi tiêu**. Khoản thu và chuyển tiền không thêm tên vào đó.
 - `GET /api/spending/categories` trả `data` (mảng tên) và `configured`. `configured: false` nghĩa là người dùng chưa tự lập danh sách: giao diện gộp bộ mặc định với `data`, không thay bộ mặc định.
-- Trước 12/2026 mọi loại giao dịch đều thêm danh mục, nên lúc đọc server ẩn các tên thu nhập/chuyển tiền chưa từng có khoản chi, khoản định kỳ chi hay hạn mức nào dùng. Chỉ ẩn lúc đọc, không xóa dữ liệu.
+- Trước 12/2026 mọi loại giao dịch đều thêm danh mục, nên lúc đọc server ẩn các tên thu nhập/chuyển tiền chưa từng có khoản chi, khoản định kỳ chi hay hạn mức nào dùng. Với danh sách người dùng tự lập, chỉ ẩn khi tên đó thật sự có ở một khoản thu hoặc chuyển tiền; không có thì đó là danh mục họ tự thêm. Chỉ ẩn lúc đọc, không xóa dữ liệu.
 
 ## Trang Ngân sách: chuyển tháng
 

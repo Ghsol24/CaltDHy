@@ -151,6 +151,21 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.deepEqual(await categories(), { data: ['Salary'], configured: true });
     });
 
+    it('an expense category the person added under an income-like name stays, unless it leaked in from income', async () => {
+        const c = await client(), w = await wallet(c, 1000), url = '/api/spending/budget?month=2099-01';
+        const load = async () => (await c.agent.get('/api/spending/categories')).body;
+        // Thêm "Business" trong hộp Hạn mức mà chưa đặt số, cũng chưa từng có khoản thu tên đó.
+        const saved = await c.send('put', url, { budgets: { Food: 5 }, base: {}, categories: ['Food', 'Business', 'Salary'], baseCategories: [] });
+        assert.deepEqual(saved.body.categories, ['Food', 'Business', 'Salary']);
+        assert.deepEqual((await load()).data, ['Food', 'Business', 'Salary']);
+        // Có khoản thu cùng tên thì đó là tên bị lẫn vào từ trước.
+        assert.equal((await c.send('post', '/api/spending', spending(w, 5, { type: 'income', category: 'Salary' }))).status, 201);
+        assert.deepEqual(await load(), { success: true, data: ['Food', 'Business'], configured: true });
+        // Lưu hạn mức từ một máy khác không làm mất "Business".
+        const again = await c.send('put', url, { budgets: { Food: 6 }, base: { Food: 5 }, categories: ['Food', 'Business'], baseCategories: ['Food', 'Business'] });
+        assert.deepEqual(again.body.categories, ['Food', 'Business']);
+    });
+
     it('budget category keys round-trip even when they match Object prototype properties', async () => {
         const c = await client();
         const budgets = Object.fromEntries([
