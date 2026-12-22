@@ -1014,6 +1014,47 @@ function blendCssColor(color, background) {
       await strayPage.waitForURL('**/spending/home');
     } finally { await strayContext.close(); }
   });
+  await check('the app builds each page once, after its data; a failed load and an empty account still show properly', async () => {
+    const onceContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const oncePage = await onceContext.newPage();
+    oncePage.on('pageerror', error => errors.push(error.message));
+    const email = 'once-' + crypto.randomUUID() + '@example.test';
+    const transactionList = url => url.pathname === '/api/spending';
+    const greeting = oncePage.locator('.home-dashboard-greeting');
+    let held = null;
+    try {
+      await signup(oncePage, 'Build Once Audit', email);
+      await expect(greeting).toBeVisible();
+      // Vào lại trong cùng trang: mã Trang chủ đã có sẵn nên một nhịp dựng thừa sẽ hiện ra ngay.
+      await logout(oncePage);
+      await oncePage.evaluate(() => {
+        window.__homeBuilt = 0;
+        new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
+          if (node.nodeType === 1 && (node.matches('.home-dashboard-greeting') || node.querySelector('.home-dashboard-greeting'))) window.__homeBuilt += 1;
+        }))).observe(document.body, { childList: true, subtree: true });
+      });
+      await oncePage.route(transactionList, route => { held = route; });
+      await oncePage.locator('#emailIn').fill(email);
+      await oncePage.locator('#pwIn').fill(password);
+      await oncePage.locator('#loginForm button[type=submit]').click();
+      await expect.poll(() => Boolean(held)).toBe(true);
+      await expect(oncePage.locator('.user-chip-name')).toBeVisible();
+      assert.equal(await oncePage.evaluate(() => window.__homeBuilt), 0, 'Trang chủ không được dựng khi sổ chưa tải');
+      await held.continue();
+      await oncePage.unroute(transactionList);
+      await expect(greeting).toBeVisible();
+      assert.equal(await oncePage.evaluate(() => window.__homeBuilt), 1);
+
+      await oncePage.route(transactionList, route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"success":false}' }));
+      await oncePage.reload();
+      const retry = oncePage.getByRole('main').getByRole('button', { name: /Thử lại|Tải lại/ });
+      await expect(retry).toBeVisible();
+      await expect(greeting).toHaveCount(0);
+      await oncePage.unroute(transactionList);
+      await retry.click();
+      await expect(greeting).toBeVisible();
+    } finally { await onceContext.close(); }
+  });
   await check('a password reset stays on its message until the person moves on', async () => {
     const resetContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
     const resetPage = await resetContext.newPage();
