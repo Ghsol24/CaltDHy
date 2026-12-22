@@ -7,6 +7,7 @@ const Budget = require('../../models/Budget');
 const User = require('../../models/User');
 const Category = require('../../models/Category');
 const { getVietnamTodayString } = require('../../utils/localDate');
+const { readExpenseCategories } = require('./categories');
 
 /**
  * Hạn mức một tháng nhận từ trước đó: tháng gần nhất có bản ghi, không có tháng nào thì lấy 'global'.
@@ -29,6 +30,36 @@ async function monthLimits(userId, month) {
         else limits.delete(category);
     }
     return limits;
+}
+
+const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/**
+ * Áp lên bản đang có trên server đúng những hạn mức người dùng đã đổi so với `base` (bản họ mở ra sửa). Phần họ
+ * không đụng tới giữ theo server, nên hai thiết bị sửa hai danh mục khác nhau không xóa của nhau (P2-10).
+ */
+function applyLimitChanges(current, base, wanted) {
+    const result = new Map(current);
+    for (const category of new Set([...base.keys(), ...wanted.keys()])) {
+        const limit = wanted.get(category) || 0;
+        if (limit === (base.get(category) || 0)) continue;
+        if (limit > 0) result.set(category, limit);
+        else result.delete(category);
+    }
+    return result;
+}
+
+/**
+ * Như trên cho danh sách danh mục: giữ thứ tự người dùng gửi, bỏ tên thiết bị khác đã xóa, thêm tên thiết bị khác
+ * vừa tạo. Server chưa có danh sách tự lập thì không tên nào bị coi là đã xóa.
+ */
+function applyCategoryChanges({ names: current, configured }, base, wanted) {
+    const lower = list => new Set(list.map(name => name.toLowerCase()));
+    const seen = lower(base), onServer = lower(current), sent = lower(wanted);
+    return [
+        ...wanted.filter(name => !configured || !seen.has(name.toLowerCase()) || onServer.has(name.toLowerCase())),
+        ...current.filter(name => !seen.has(name.toLowerCase()) && !sent.has(name.toLowerCase()))
+    ];
 }
 
 // =============================================
@@ -61,6 +92,8 @@ router.get('/budget', financialRequest(async (req, res) => {
 // =============================================
 // PUT /api/spending/budget – Cập nhật hạn mức ngân sách
 // Dùng bulkWrite upsert theo targetMonth và khóa sửa tháng quá khứ
+// Body: bảng hạn mức gửi thẳng, hoặc { budgets, categories?, base?, baseCategories? }. `base` và `baseCategories` là
+// bản client đã mở ra sửa: có thì chỉ áp phần khác đi, không có (client cũ) thì thay toàn bộ như trước.
 // =============================================
 router.put('/budget', financialRequest(async (req, res) => {
     try {
@@ -83,9 +116,8 @@ router.put('/budget', financialRequest(async (req, res) => {
         }
 
         // Hỗ trợ cả payload trực tiếp { "Food": 500000 } hoặc { budgets: { "Food": 500000 }, month: "..." }
-        const budgetsObj = (req.body && typeof req.body.budgets === 'object' && req.body.budgets !== null)
-            ? req.body.budgets
-            : req.body;
+        const wrapped = Boolean(req.body && typeof req.body.budgets === 'object' && req.body.budgets !== null);
+        const budgetsObj = wrapped ? req.body.budgets : req.body;
 
         if (!budgetsObj || typeof budgetsObj !== 'object' || Array.isArray(budgetsObj)) {
             return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ.' });
@@ -116,18 +148,30 @@ router.put('/budget', financialRequest(async (req, res) => {
             }
         }
 
-        // Lọc các category hợp lệ có limit > 0
-        const validEntries = entries
-            .map(([cat, limit]) => [cat.trim(), Number(limit)])
-            .filter(([_, limit]) => limit > 0);
+        const base = wrapped ? req.body.base : undefined;
+        const baseCategories = wrapped ? req.body.baseCategories : undefined;
+        if ((base !== undefined && (!isPlainObject(base) || Object.values(base).some(limit => !Number.isSafeInteger(limit) || limit < 0))) ||
+            (baseCategories !== undefined && (!Array.isArray(baseCategories) || baseCategories.some(cat => typeof cat !== 'string')))) {
+            return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ.' });
+        }
 
-        const validCategories = validEntries.map(([cat]) => cat);
+        // Lọc các category hợp lệ có limit > 0
+        let limits = new Map(entries.map(([cat, limit]) => [cat.trim(), Number(limit)]).filter(([, limit]) => limit > 0));
+        if (base !== undefined) {
+            limits = applyLimitChanges(await monthLimits(req.user.id, targetMonth), new Map(Object.entries(base)), limits);
+        }
+        const validEntries = [...limits], validCategories = [...limits.keys()];
+        let categories;
         if (req.body.categories !== undefined) {
             if (!Array.isArray(req.body.categories) || req.body.categories.length > 100 ||
                 req.body.categories.some(cat => typeof cat !== 'string' || !cat.trim() || cat.length > 50)) {
                 return res.status(400).json({ success: false, message: 'Danh mục không hợp lệ.' });
             }
-            await User.updateOne({ _id: req.user.id }, { $set: { customCategories: req.body.categories.map(cat => cat.trim()) } });
+            categories = req.body.categories.map(cat => cat.trim());
+            if (baseCategories !== undefined) {
+                categories = applyCategoryChanges(await readExpenseCategories(req.user.id), baseCategories, categories);
+            }
+            await User.updateOne({ _id: req.user.id }, { $set: { customCategories: categories } });
         }
 
         // Tự động đảm bảo category tồn tại trong collection Category của user (best-effort)
@@ -160,7 +204,8 @@ router.put('/budget', financialRequest(async (req, res) => {
         res.json({
             success: true,
             message: 'Đã cập nhật hạn mức chi tiêu thành công!',
-            data: budgetMap
+            data: budgetMap,
+            ...(categories ? { categories } : {})
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;

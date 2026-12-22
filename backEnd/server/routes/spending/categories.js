@@ -150,3 +150,4 @@ router.put('/categories', financialRequest(async (req, res) => {
 }, { verifyBalances: false }));
 
 module.exports = router;
+module.exports.readExpenseCategories = readExpenseCategories;

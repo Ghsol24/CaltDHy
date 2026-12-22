@@ -56,6 +56,10 @@ function rangeState(range, from) {
 /** Phần `budgetCategoryBase` từ câu trả lời GET /categories (server cũ không gửi `configured`). */
 const categoryBase = (names, configured) => ({ names, configured: configured !== false, fetchedAt: Date.now() });
 
+/** Tên danh mục người dùng đã thấy trước khi sửa, gửi kèm lúc lưu; undefined khi chưa tải được danh sách. */
+const seenCategories = (base) => (!base ? undefined
+  : base.configured ? base.names : withExpenseNames(DEFAULT_EXPENSE_CATEGORIES, base.names).map((c) => c.name));
+
 // Danh mục từ server, cộng danh mục có hạn mức trong tháng. Người dùng chưa tự lập danh sách
 // (`configured: false`) thì tên từ server chỉ là danh mục đã dùng: gộp vào bộ mặc định, không thay nó.
 function mergeExpenseCategories(base, current, budgetMap) {
@@ -84,7 +88,9 @@ const normalizeTxn = (t) => ({
   installmentId: t.installmentId || null,
   systemGenerated: Boolean(t.systemGenerated),
   tags: Array.isArray(t.tags) ? t.tags : [],
-  note: t.note || ''
+  note: t.note || '',
+  // Phiên bản của bản ghi: gửi lại khi sửa để server biết có thiết bị khác vừa sửa không.
+  updatedAt: t.updatedAt || null
 });
 
 export const useTransactionStore = create((storeSet, storeGet) => {
@@ -275,28 +281,41 @@ return ({
     }
   },
 
-  updateBudgetsAndCategories: async (budgetsObj, expenseCats, month = null) => {
+  /**
+   * Lưu hạn mức của tháng, kèm danh sách danh mục nếu có. `base` là hạn mức lúc người dùng bắt đầu sửa; không truyền
+   * thì lấy bản đang có trong bộ nhớ. Server chỉ áp phần khác với `base` và trả về bản đã gộp.
+   */
+  updateBudgetsAndCategories: async (budgetsObj, expenseCats, month = null, { base, baseCategories } = {}) => {
     budgetMutationSeq += 1;
     const epoch = sessionEpoch();
     const set = scopedSet(epoch, storeSet);
+    const get = scopedGet(epoch, storeGet);
     const targetMonth = (typeof month === 'string' && month.trim())
       ? month.trim()
       : (useSpendingStore.getState().selectedMonth || getLocalMonthString());
     set({ isLoading: true });
     try {
-      await spendingService.updateBudgets(budgetsObj, targetMonth, expenseCats?.map(c => c.name));
+      const res = await spendingService.updateBudgets(budgetsObj, targetMonth, {
+        categories: expenseCats?.map((c) => c.name),
+        base: base || get().budgetsByMonth[targetMonth]?.data,
+        baseCategories: baseCategories || seenCategories(get().budgetCategoryBase)
+      });
       budgetMutationSeq += 1;
+      const saved = res.data && typeof res.data === 'object' ? res.data : budgetsObj;
+      const icons = new Map((expenseCats || []).map((c) => [c.name, c]));
+      const savedCats = expenseCats && (Array.isArray(res.categories)
+        ? withExpenseNames(res.categories.flatMap((name) => icons.get(name) || []), res.categories) : expenseCats);
       set((state) => ({
-        budgets: budgetsObj,
+        budgets: saved,
         budgetMonth: targetMonth,
-        budgetsByMonth: withBudgetEdit(state.budgetsByMonth, targetMonth, budgetsObj),
-        ...(expenseCats ? {
-          expenseCategories: expenseCats,
-          budgetCategoryBase: categoryBase(expenseCats.map((c) => c.name))
+        budgetsByMonth: withBudgetEdit(state.budgetsByMonth, targetMonth, saved),
+        ...(savedCats ? {
+          expenseCategories: savedCats,
+          budgetCategoryBase: categoryBase(savedCats.map((c) => c.name))
         } : {}),
         isLoading: false
       }));
-      return { success: true, data: budgetsObj };
+      return { success: true, data: saved };
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
 
@@ -330,9 +349,12 @@ return ({
     const epoch = sessionEpoch();
     const set = scopedSet(epoch, storeSet);
     const get = scopedGet(epoch, storeGet);
+    // Bản đang mở trong hộp sửa, không phải bản trong danh sách: danh sách có thể vừa được tải lại phía sau.
+    const { editingTransaction, transactions } = get();
+    const expectedUpdatedAt = (editingTransaction?.id === id ? editingTransaction : transactions.find((t) => t.id === id))?.updatedAt;
     set({ isLoading: true });
     try {
-      const res = await spendingService.updateTransaction(id, data);
+      const res = await spendingService.updateTransaction(id, expectedUpdatedAt ? { ...data, expectedUpdatedAt } : data);
       if (!res.success || !res.data) {
         throw new Error(getUserErrorMessage(res, 'error.generic'));
       }
@@ -347,7 +369,13 @@ return ({
         earliestDate: earlierDate(state.earliestDate, updatedTxn.date) });
       ledger.transactionsChanged(previous ? [previous] : [], [updatedTxn]);
       return { success: true, data: updatedTxn };
-    } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
+    } catch (error) {
+      // Thiết bị khác vừa sửa: tải lại sổ để lần mở sau thấy bản mới. `editingTransaction` giữ bản cũ, nên bấm
+      // Lưu lại trong hộp đang mở vẫn bị từ chối thay vì ghi đè.
+      if (error.code === 'TRANSACTION_CHANGED') await get().fetchTransactions();
+      set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') });
+      throw error;
+    }
   },
 
   deleteTransaction: async (id) => {

@@ -210,6 +210,24 @@ describe('Transaction change history on a temporary replica set', { concurrency:
         assert.equal(await Transaction.exists({ _id: gift.id }), null);
     });
 
+    it('refuses an edit that started from an older version, and still accepts clients that send none', async () => {
+        const c = await client(), w = await wallet(c), body = spending(w, 100), tx = await create(c, body), url = '/api/spending/' + tx.id;
+        const key = crypto.randomUUID(), firstBody = { ...body, amount: 150, expectedUpdatedAt: tx.updatedAt };
+        const first = await c.send('put', url, firstBody, key);
+        assert.equal(first.status, 200, JSON.stringify(first.body));
+        assert.deepEqual((await c.send('put', url, firstBody, key)).body, first.body, 'a retry of the same save is not a conflict');
+        const stale = await c.send('put', url, { ...body, amount: 999, expectedUpdatedAt: tx.updatedAt });
+        assert.equal(stale.status, 409, JSON.stringify(stale.body));
+        assert.equal(stale.body.code, 'TRANSACTION_CHANGED');
+        assert.equal((await Transaction.findById(tx.id)).amount, 150);
+        assert.equal(await TransactionRevision.countDocuments({ transactionId: tx.id }), 1);
+        assert.equal((await c.send('put', url, { ...body, amount: 160, expectedUpdatedAt: first.body.data.updatedAt })).status, 200);
+        assert.equal((await c.send('put', url, { ...body, amount: 170 })).status, 200);
+        for (const expectedUpdatedAt of ['x', 5, {}]) {
+            assert.equal((await c.send('put', url, { ...body, expectedUpdatedAt })).status, 400, JSON.stringify(expectedUpdatedAt));
+        }
+    });
+
     it('does not record creations or unchanged saves, but records note-only edits', async () => {
         const c = await client(), w = await wallet(c), body = spending(w, 100);
         const tx = await create(c, body), url = '/api/spending/' + tx.id;

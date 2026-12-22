@@ -36,9 +36,11 @@ export const spendingService = {
     return await api.get(url);
   },
 
-  updateBudgets: async (budgetsObj, month = null, categories) => {
+  /** `base`, `baseCategories`: bản đã mở ra sửa; server chỉ áp phần khác đi, không ghi đè thay đổi từ thiết bị khác. */
+  updateBudgets: async (budgetsObj, month = null, { categories, base, baseCategories } = {}) => {
     const url = month ? `/api/spending/budget?month=${encodeURIComponent(month)}` : '/api/spending/budget';
-    return await api.put(url, categories ? { budgets: budgetsObj, categories } : budgetsObj);
+    if (!categories && !base) return await api.put(url, budgetsObj);
+    return await api.put(url, { budgets: budgetsObj, base, ...(categories ? { categories, baseCategories } : {}) });
   },
 
   getCategories: async () => {

@@ -604,6 +604,11 @@ export const apiMessages = {
     "This transaction still exists, so there is nothing to restore.",
     "该交易仍然存在，无需恢复。"
   ],
+  "Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.": [
+    "Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.",
+    "This transaction was just edited somewhere else. Reopen it to see the latest version.",
+    "该交易刚在其他地方被修改。请重新打开以查看最新版本。"
+  ],
   "Không tìm thấy giao dịch đã xóa để khôi phục.": [
     "Không tìm thấy giao dịch đã xóa để khôi phục.",
     "No deleted transaction was found to restore.",

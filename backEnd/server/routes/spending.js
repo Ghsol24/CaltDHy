@@ -280,6 +280,18 @@ router.put('/:id', financialRequest(async (req, res) => {
             });
         }
 
+        // Client gửi updatedAt của bản nó đang sửa: khác bản trên server nghĩa là thiết bị khác vừa sửa, và lưu đè sẽ
+        // làm mất thay đổi đó (P2-10). Client cũ không gửi thì vẫn lưu như trước.
+        const { expectedUpdatedAt } = req.body;
+        if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== null) {
+            const expected = typeof expectedUpdatedAt === 'string' ? Date.parse(expectedUpdatedAt) : NaN;
+            if (Number.isNaN(expected)) return res.status(400).json({ success: false, message: 'Dữ liệu không hợp lệ.' });
+            if (expected !== currentTx.updatedAt?.getTime()) {
+                return res.status(409).json({ success: false, code: 'TRANSACTION_CHANGED',
+                    message: 'Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.' });
+            }
+        }
+
         const { type, desc, amount, category, date, walletId, toWalletId, fee, jarId, installmentId } = req.body;
         const validationError = validateTransactionPayload(
             { type, amount, category, date },

@@ -201,6 +201,35 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.deepEqual(await load('2099-03'), { Coffee: 70 });
     });
 
+    it('two devices saving limits keep each other\'s changes; a client that sends no base still replaces everything', async () => {
+        const c = await client(), url = '/api/spending/budget?month=2099-02';
+        const save = async body => {
+            const response = await c.send('put', url, body);
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            return response.body;
+        };
+        const load = async (month = '2099-02') => (await c.agent.get('/api/spending/budget?month=' + month)).body.data;
+        assert.equal((await c.send('put', '/api/spending/budget?month=2099-01', { Food: 100, Coffee: 50, Gym: 20 })).status, 200);
+        const base = await load(), baseCategories = ['Food', 'Coffee', 'Gym'];
+        await save({ budgets: { ...base, Food: 200 }, base, categories: ['Food', 'Coffee', 'Gym', 'Pets'], baseCategories });
+        const second = await save({ budgets: { Coffee: 70, Food: 100 }, base, categories: ['Food', 'Coffee'], baseCategories });
+        assert.deepEqual(second.data, { Food: 200, Coffee: 70 });
+        assert.deepEqual(second.categories, ['Food', 'Coffee', 'Pets']);
+        assert.deepEqual(await load(), { Food: 200, Coffee: 70 });
+        assert.deepEqual(await load('2099-03'), { Food: 200, Coffee: 70 }, 'the whole month is stored, so the next one inherits it');
+        assert.deepEqual((await c.agent.get('/api/spending/categories')).body.data, ['Food', 'Coffee', 'Pets']);
+        // Thiết bị kia đã xóa Pets: bản cũ còn giữ nó không làm nó quay lại.
+        const third = await save({ budgets: {}, base: {}, categories: ['Food', 'Coffee', 'Pets', 'New'], baseCategories: ['Food', 'Coffee', 'Pets', 'Gym'] });
+        assert.deepEqual(third.categories, ['Food', 'Coffee', 'Pets', 'New']);
+        await save({ budgets: {}, base: {}, categories: ['Food'], baseCategories: third.categories });
+        assert.deepEqual((await save({ budgets: {}, base: {}, categories: third.categories, baseCategories: third.categories })).categories, ['Food']);
+        assert.deepEqual((await save({ Coffee: 1 })).data, { Coffee: 1 });
+        assert.deepEqual(await load(), { Coffee: 1 });
+        for (const bad of [{ base: [] }, { base: { Food: -1 } }, { base: { Food: 'x' } }, { baseCategories: 'Food' }]) {
+            assert.equal((await c.send('put', url, { budgets: { Food: 1 }, ...bad })).status, 400, JSON.stringify(bad));
+        }
+    });
+
     it('legacy object receipts replay without migration or a second ledger write', async () => {
         const c = await client(), w = await wallet(c), key = crypto.randomUUID();
         const body = spending(w, 100);

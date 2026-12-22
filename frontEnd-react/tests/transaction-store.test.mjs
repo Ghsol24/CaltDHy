@@ -36,13 +36,13 @@ test('loading transactions normalises server records for the screens', async (t)
     id: 'a', type: 'expense', desc: 'Cà phê', amount: 30000, category: 'Food & Dining',
     date: inThisMonth('05'), walletId: 'w1', toWalletId: 'w2', fee: 1500,
     jarId: null, installmentId: null, systemGenerated: false,
-    tags: [], note: ''
+    tags: [], note: '', updatedAt: null
   });
   assert.deepEqual(store().transactions[1], {
     id: 'b', type: 'income', desc: '', amount: 5000, category: 'Salary',
     date: '', walletId: null, toWalletId: null, fee: 0,
     jarId: null, installmentId: null, systemGenerated: false,
-    tags: [], note: ''
+    tags: [], note: '', updatedAt: null
   });
   assert.equal(store().isLoading, false);
   assert.equal(store().hasLoadedTransactions, true);
@@ -169,6 +169,34 @@ test('changing an expense into income stores the new type and drops the fee', as
   await store().updateTransaction('lunch', { type: 'income', fee: 0 });
 
   assert.deepEqual(store().transactions.map((txn) => [txn.id, txn.type, txn.amount, txn.fee]), [['lunch', 'income', 200_000, 0]]);
+});
+
+test('an edit says which version it started from; if another device changed it, the ledger reloads and the edit is refused', async (t) => {
+  const version = (minute) => `2026-09-01T00:${minute}:00.000Z`;
+  let current = { ...ledger[1], updatedAt: version('01') };
+  const api = setup(t, {
+    'GET /api/spending': () => ok([current]),
+    'PUT /api/spending/lunch': ({ body }) => body.expectedUpdatedAt === current.updatedAt
+      ? ok(current = { ...current, amount: body.amount, updatedAt: version('02') })
+      : { status: 409, body: { success: false, code: 'TRANSACTION_CHANGED', message: 'Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.' } }
+  });
+  await store().fetchTransactions();
+  store().openEditTransaction(store().transactions[0]);
+  await store().updateTransaction('lunch', { amount: 1 });
+  assert.equal(api.sent('PUT /api/spending/lunch')[0].body.expectedUpdatedAt, version('01'));
+
+  store().openEditTransaction(store().transactions[0]);
+  current = { ...current, amount: 777, updatedAt: version('03') }; // thiết bị khác
+  const refused = { status: 409, code: 'TRANSACTION_CHANGED', message: 'Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.' };
+  await assert.rejects(store().updateTransaction('lunch', { amount: 2 }), refused);
+  assert.equal(store().transactions[0].amount, 777);
+  assert.equal(store().error, refused.message);
+  assert.equal(store().isLoading, false);
+  await assert.rejects(store().updateTransaction('lunch', { amount: 2 }), refused, 'the open form still holds the old version');
+
+  store().openEditTransaction(store().transactions[0]);
+  await store().updateTransaction('lunch', { amount: 3 });
+  assert.equal(store().transactions[0].amount, 3);
 });
 
 test('a rejected edit throws and keeps the original transaction and the open editor', async (t) => {
@@ -378,7 +406,7 @@ test('saving limits sends them for the month, shows them and drops cached later 
 
   const sent = api.sent('PUT /api/spending/budget')[0];
   assert.deepEqual(sent.query, { month: OLD_MONTH });
-  assert.deepEqual(sent.body, { Shopping: 750_000 });
+  assert.deepEqual(sent.body, { budgets: { Shopping: 750_000 }, base: { B: 2 } });
   assert.deepEqual(result, { success: true, data: { Shopping: 750_000 } });
   assert.deepEqual(store().budgets, { Shopping: 750_000 });
   assert.equal(store().budgetMonth, OLD_MONTH);
@@ -398,6 +426,27 @@ test('saving limits together with categories sends both and updates the category
   assert.deepEqual(store().expenseCategories, categories);
   assert.deepEqual(store().budgetCategoryBase.names, ['Shopping', 'Thú cưng']);
   assert.deepEqual(store().budgets, { 'Thú cưng': 100_000 });
+});
+
+test('saving sends what the form started from and shows the limits and categories the server merged', async (t) => {
+  const api = setup(t, {
+    'GET /api/spending/budget': () => ok({ Shopping: 1, Travel: 2 }),
+    'GET /api/spending/categories': () => ok(['Shopping', 'Travel'], { configured: true }),
+    'PUT /api/spending/budget': () => ok({ Shopping: 5, Travel: 2, Coffee: 9 }, { categories: ['Shopping', 'Coffee'] })
+  });
+  await store().fetchBudgets();
+
+  await store().updateBudgetsAndCategories({ Shopping: 5, Travel: 2 }, [{ name: 'Shopping', icon: 'mine' }], THIS_MONTH);
+
+  assert.deepEqual(api.sent('PUT /api/spending/budget')[0].body, { budgets: { Shopping: 5, Travel: 2 },
+    base: { Shopping: 1, Travel: 2 }, categories: ['Shopping'], baseCategories: ['Shopping', 'Travel'] });
+  assert.deepEqual(store().budgets, { Shopping: 5, Travel: 2, Coffee: 9 });
+  assert.deepEqual(store().budgetsByMonth[THIS_MONTH].data, { Shopping: 5, Travel: 2, Coffee: 9 });
+  assert.deepEqual(store().expenseCategories, [{ name: 'Shopping', icon: 'mine' }, { name: 'Coffee', icon: 'other-expense' }]);
+
+  // Form tự giữ bản nó mở ra thì dùng bản đó, kể cả khi bộ nhớ đã được làm mới.
+  await store().updateBudgetsAndCategories({ Shopping: 6 }, null, THIS_MONTH, { base: { Shopping: 1 } });
+  assert.deepEqual(api.sent('PUT /api/spending/budget')[1].body, { budgets: { Shopping: 6 }, base: { Shopping: 1 } });
 });
 
 test('a rejected save throws and keeps the limits that were shown', async (t) => {

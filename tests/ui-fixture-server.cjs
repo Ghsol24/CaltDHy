@@ -252,6 +252,10 @@ function handleApi(req, res, db, body = '') {
       // Như server thật: nhận cả { budgets: {...} } lẫn bảng hạn mức gửi thẳng.
       const payload = JSON.parse(body);
       db.budgets = Object.fromEntries(Object.entries(payload.budgets || payload).filter(([, limit]) => Number(limit) > 0));
+      if (payload.budgets && payload.categories) {
+        db.categories = payload.categories;
+        return ok(db.budgets, { categories: db.categories });
+      }
     }
     return ok(db.budgets);
   }
