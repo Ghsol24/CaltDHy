@@ -478,7 +478,8 @@
   position: absolute;
   right: 0;
   top: calc(100% + 4px);
-  width: 215px;
+  width: max-content;
+  min-width: 215px;
   background: var(--menu-bg);
   border: 1px solid var(--menu-border);
   border-radius: var(--radius-md, 10px);
