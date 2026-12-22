@@ -18,6 +18,8 @@ const Installment = require('../models/Installment');
 const Transaction = require('../models/Transaction');
 const Receipt = require('../models/IdempotencyReceipt');
 const MoneyLock = require('../models/MoneyLock');
+const Category = require('../models/Category');
+const User = require('../models/User');
 const { getAllWalletBalances } = require('../utils/walletBalance');
 const date = '2026-09-21';
 async function client() {
@@ -110,6 +112,42 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal((await Jar.findById(j)).current, 0);
         assert.equal((await getAllWalletBalances(c.userId))[w], 100);
         assert.equal(await Transaction.countDocuments({ userId: c.userId }), 2);
+    });
+
+    it('only expenses add expense categories, and income names stored earlier are hidden until an expense or limit uses them', async () => {
+        const c = await client(), w = await wallet(c, 1000), second = await wallet(c, 0);
+        const categories = async () => { const { data, configured } = (await c.agent.get('/api/spending/categories')).body; return { data, configured }; };
+        const add = async body => {
+            const response = await c.send('post', '/api/spending', body);
+            assert.equal(response.status, 201, JSON.stringify(response.body));
+            return response.body.data.id;
+        };
+        assert.deepEqual(await categories(), { data: [], configured: false });
+        const salary = await add(spending(w, 500, { type: 'income', category: 'Salary' }));
+        await add(spending(w, 10, { type: 'transfer', category: 'Chuyển tiền', toWalletId: second }));
+        assert.equal((await c.send('post', '/api/spending/import', { walletId: w,
+            rows: [{ date, type: 'income', amount: 5, category: 'Business', desc: 'x' }, { date, type: 'expense', amount: 5, category: 'Coffee', desc: 'y' }] })).status, 201);
+        assert.equal((await c.send('delete', '/api/spending/' + salary)).status, 200);
+        assert.equal((await c.send('post', '/api/spending/' + salary + '/restore', {})).status, 200);
+        assert.deepEqual((await Category.find({ userId: c.userId }).lean()).map(item => item.name), ['Coffee']);
+
+        // Dữ liệu lẫn từ trước bản này: chỉ ẩn lúc đọc, không sửa.
+        await add(spending(w, 5, { type: 'income', category: 'Tiền dạy thêm' }));
+        for (const name of ['Salary', 'Transfer', 'Tiền dạy thêm']) await Category.ensureCategory(c.userId, name);
+        assert.deepEqual(await categories(), { data: ['Coffee'], configured: false });
+        assert.equal(await Category.countDocuments({ userId: c.userId }), 4);
+
+        // Danh sách đã tự lập: ẩn tên thu nhập mặc định, giữ tên người dùng tự đặt.
+        await User.updateOne({ _id: c.userId }, { $set: { customCategories: ['Salary', 'Food', 'Tiền dạy thêm'] } });
+        assert.deepEqual(await categories(), { data: ['Food', 'Tiền dạy thêm'], configured: true });
+        assert.equal((await c.send('put', '/api/spending/budget?month=2099-01', { Salary: 100 })).status, 200);
+        assert.deepEqual((await categories()).data, ['Salary', 'Food', 'Tiền dạy thêm']);
+        assert.equal((await c.send('put', '/api/spending/budget?month=2099-01', { Food: 100 })).status, 200);
+        // Ẩn xong mà không còn tên nào thì coi như chưa tự lập danh sách.
+        await User.updateOne({ _id: c.userId }, { $set: { customCategories: ['Salary'] } });
+        assert.deepEqual(await categories(), { data: ['Coffee', 'Food'], configured: false });
+        await add(spending(w, 5, { category: 'salary' }));
+        assert.deepEqual(await categories(), { data: ['Salary'], configured: true });
     });
 
     it('budget category keys round-trip even when they match Object prototype properties', async () => {

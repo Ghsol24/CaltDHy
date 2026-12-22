@@ -5,6 +5,7 @@ import {
   THIS_MONTH, OLD_MONTH,
   useTransactionStore, useWalletStore, useSpendingStore, useToastStore
 } from './helpers/store-harness.mjs';
+import { DEFAULT_EXPENSE_CATEGORIES } from '../src/utils/categories.js';
 
 const store = () => useTransactionStore.getState();
 
@@ -289,6 +290,23 @@ test('limits of the selected month are shown, with categories from the server pl
     { name: 'Food & Dining', icon: 'food' },
     { name: 'Thú cưng', icon: 'other-expense' }
   ]);
+});
+
+test('until the person sets up a list, used categories add to the defaults instead of replacing them', async (t) => {
+  const api = setup(t, {
+    'GET /api/spending/budget': () => ok({ Coffee: 300_000 }),
+    'GET /api/spending/categories': () => ok(['food & dining', 'Thú cưng'], { configured: false })
+  });
+  const names = () => store().expenseCategories.map((category) => category.name);
+  const defaults = DEFAULT_EXPENSE_CATEGORIES.map((category) => category.name);
+
+  await store().fetchBudgets();
+  assert.deepEqual(names(), [...defaults, 'Thú cưng', 'Coffee']);
+
+  api.routes['GET /api/spending/categories'] = () => ok(['Shopping'], { configured: true });
+  useTransactionStore.setState({ budgetsByMonth: {}, budgetCategoryBase: null });
+  await store().fetchBudgets();
+  assert.deepEqual(names(), ['Shopping', 'Coffee']);
 });
 
 test('loading another month only fills its cache and never changes what the selected month shows', async (t) => {

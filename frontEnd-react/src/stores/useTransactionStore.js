@@ -7,7 +7,7 @@ import { registerMonthLoader, useSpendingStore } from './useSpendingStore';
 import { ledger, registerLedgerLinks } from './ledgerLinks';
 import { useToastStore } from './useToastStore';
 import { registerSessionStore } from './sessionStores';
-import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, getCategoryIcon } from '../utils/categories';
+import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, withExpenseNames } from '../utils/categories';
 import { getLocalDateString, getLocalMonthString } from '../utils/formatters';
 import { isMonthString, shiftMonth, withBudgetEdit } from '../utils/budgetPeriod';
 
@@ -53,20 +53,17 @@ function rangeState(range, from) {
   };
 }
 
-// Server categories, plus any category the month has a limit for, else the defaults.
-function mergeExpenseCategories(baseNames, current, budgetMap) {
-  const serverCats = baseNames?.length
-    ? baseNames.map((name) => ({ name, icon: getCategoryIcon(name, 'expense') }))
+/** Phần `budgetCategoryBase` từ câu trả lời GET /categories (server cũ không gửi `configured`). */
+const categoryBase = (names, configured) => ({ names, configured: configured !== false, fetchedAt: Date.now() });
+
+// Danh mục từ server, cộng danh mục có hạn mức trong tháng. Người dùng chưa tự lập danh sách
+// (`configured: false`) thì tên từ server chỉ là danh mục đã dùng: gộp vào bộ mặc định, không thay nó.
+function mergeExpenseCategories(base, current, budgetMap) {
+  if (base && !base.configured) return withExpenseNames(DEFAULT_EXPENSE_CATEGORIES, [...base.names, ...Object.keys(budgetMap || {})]);
+  const serverCats = base?.names.length
+    ? withExpenseNames([], base.names)
     : current?.length ? current : DEFAULT_EXPENSE_CATEGORIES;
-  const known = new Set(serverCats.map((c) => c.name.toLowerCase()));
-  const merged = [...serverCats];
-  Object.keys(budgetMap || {}).forEach((name) => {
-    if (!known.has(name.toLowerCase())) {
-      known.add(name.toLowerCase());
-      merged.push({ name, icon: getCategoryIcon(name, 'expense') });
-    }
-  });
-  return merged.length ? merged : DEFAULT_EXPENSE_CATEGORIES.map(({ name, icon }) => ({ name, icon }));
+  return withExpenseNames(serverCats, Object.keys(budgetMap || {}));
 }
 
 const normalizeTxn = (t) => ({
@@ -108,7 +105,7 @@ return ({
   budgetMonth: null,
   // { 'YYYY-MM': { data, fetchedAt } }; `budgets` above stays the selected month's.
   budgetsByMonth: {},
-  budgetCategoryBase: null, // { names, fetchedAt } from the server category list
+  budgetCategoryBase: null, // { names, configured, fetchedAt } from the server category list
   expenseCategories: DEFAULT_EXPENSE_CATEGORIES,
   incomeCategories: DEFAULT_INCOME_CATEGORIES,
   isLoading: false,
@@ -123,7 +120,7 @@ return ({
     const epoch = sessionEpoch();
     await spendingService.updateCategories(cats.map(c => c.name));
     scopedSet(epoch, storeSet)({ expenseCategories: cats,
-      budgetCategoryBase: { names: cats.map((c) => c.name), fetchedAt: Date.now() } });
+      budgetCategoryBase: categoryBase(cats.map((c) => c.name)) });
   },
 
   openEditTransaction: (transaction) => set({ editingTransaction: transaction }),
@@ -224,7 +221,7 @@ return ({
         if (!budgetRes?.success || !budgetRes.data) return { success: false };
         const update = {};
         if (catRes?.success && Array.isArray(catRes.data)) {
-          update.budgetCategoryBase = { names: catRes.data, fetchedAt: Date.now() };
+          update.budgetCategoryBase = categoryBase(catRes.data, catRes.configured);
         }
         // A save during this read already put the newer limits in the cache.
         if (seq === budgetMutationSeq) {
@@ -263,7 +260,7 @@ return ({
       const entry = get().budgetsByMonth[targetMonth];
       if (!entry || !isSelected()) return;
       if (get().budgetMonth === targetMonth && get().budgets === entry.data) return;
-      const merged = mergeExpenseCategories(get().budgetCategoryBase?.names, get().expenseCategories, entry.data);
+      const merged = mergeExpenseCategories(get().budgetCategoryBase, get().expenseCategories, entry.data);
       set({ budgets: entry.data, budgetMonth: targetMonth, expenseCategories: merged });
     };
 
@@ -295,7 +292,7 @@ return ({
         budgetsByMonth: withBudgetEdit(state.budgetsByMonth, targetMonth, budgetsObj),
         ...(expenseCats ? {
           expenseCategories: expenseCats,
-          budgetCategoryBase: { names: expenseCats.map((c) => c.name), fetchedAt: Date.now() }
+          budgetCategoryBase: categoryBase(expenseCats.map((c) => c.name))
         } : {}),
         isLoading: false
       }));

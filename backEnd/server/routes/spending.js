@@ -194,8 +194,8 @@ router.post('/', financialRequest(async (req, res) => {
         if (isValidObjectId(installmentId)) createPayload.installmentId = installmentId;
 
         const newRecord = await Transaction.create(createPayload);
-        // Tự động lưu category vào Category collection nếu chưa tồn tại (best-effort, không chặn response)
-        await Category.ensureCategorySafe(req.user.id, createPayload.category);
+        // Category là danh sách danh mục chi tiêu: danh mục của khoản thu/chuyển tiền không thuộc về nó (P1-1).
+        if (type === 'expense') await Category.ensureCategorySafe(req.user.id, createPayload.category);
 
         res.status(201).json({
             success: true,
@@ -456,7 +456,7 @@ router.post('/:id/restore', financialRequest(async (req, res) => {
             note: cleanNote(snapshot.note) || '',
             ...(typeof snapshot.period === 'string' ? { period: snapshot.period } : {})
         });
-        await Category.ensureCategorySafe(req.user.id, restored.category);
+        if (restored.type === 'expense') await Category.ensureCategorySafe(req.user.id, restored.category);
         await recordTransactionRevision(req, null, transactionSnapshot(restored));
 
         res.json({ success: true, message: 'Đã khôi phục giao dịch!', data: restored.toJSON() });

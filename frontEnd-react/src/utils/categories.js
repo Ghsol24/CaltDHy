@@ -36,3 +36,15 @@ export const getCategoryIcon = (categoryName, type = 'expense') => {
   if (lower.includes('thưởng') || lower.includes('gift') || lower.includes('quà')) return 'gift';
   return type === 'income' ? 'other-income' : 'other-expense';
 };
+
+/** `list` cộng các tên chưa có trong đó (không phân biệt hoa/thường), mỗi tên một lần. */
+export function withExpenseNames(list, names) {
+  const known = new Set(list.map((category) => category.name.toLowerCase()));
+  const merged = [...list];
+  for (const name of names) {
+    if (known.has(name.toLowerCase())) continue;
+    known.add(name.toLowerCase());
+    merged.push({ name, icon: getCategoryIcon(name, 'expense') });
+  }
+  return merged;
+}

@@ -255,7 +255,11 @@ function handleApi(req, res, db, body = '') {
     }
     return ok(db.budgets);
   }
-  if (p === '/api/spending/categories') return ok([]);
+  if (p === '/api/spending/categories') {
+    // Như server thật: chưa tự lập danh sách thì `configured: false`, giao diện gộp thêm bộ mặc định.
+    if (req.method === 'PUT') db.categories = JSON.parse(body || '{}').categories || [];
+    return ok(db.categories || [], { configured: Boolean(db.categories?.length) });
+  }
   if (p === '/api/spending/expected-days') return ok([]);
   if (p === '/api/debts' || p.startsWith('/api/debts/')) return handleDebts(req, res, db, p, body);
   if (p === '/api/health') return json(res, 200, { ok: true });

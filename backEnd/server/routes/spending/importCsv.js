@@ -65,7 +65,7 @@ router.post('/import', financialRequest(async (req, res) => {
                 userId: req.user.id, walletId, type: row.type, amount: row.amount, fee: 0,
                 category: row.category, desc: row.desc, date: parseTransactionDate(row.date)
             })), { ordered: true });
-            for (const category of new Set(accepted.map(row => row.category))) {
+            for (const category of new Set(accepted.filter(row => row.type === 'expense').map(row => row.category))) {
                 await Category.ensureCategorySafe(req.user.id, category);
             }
         }
