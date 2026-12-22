@@ -494,6 +494,21 @@ export const apiMessages = {
     "Recurring item not found.",
     "未找到周期项目。"
   ],
+  "Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.": [
+    "Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.",
+    "The recurring item name must be text of at most 60 characters.",
+    "周期项目名称必须为文字，最多 60 个字符。"
+  ],
+  "Biểu tượng khoản định kỳ không hợp lệ.": [
+    "Biểu tượng khoản định kỳ không hợp lệ.",
+    "The recurring item icon is invalid.",
+    "周期项目图标无效。"
+  ],
+  "Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.": [
+    "Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.",
+    "The recurring item category must be text of at most 50 characters.",
+    "周期项目分类必须为文字，最多 50 个字符。"
+  ],
   "Kỳ cần hoàn tác không hợp lệ.": [
     "Kỳ cần hoàn tác không hợp lệ.",
     "The payment period to undo is invalid.",

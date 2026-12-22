@@ -23,6 +23,22 @@ const recurringDesc = (type, name) => `${type === 'income' ? 'Thu nhập định
 
 const isValidObjectId = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) || id instanceof mongoose.Types.ObjectId;
 
+/**
+ * Câu báo lỗi khi chữ gửi lên sai kiểu hoặc quá dài; null khi hợp lệ hoặc không gửi. Mức tên và biểu tượng theo
+ * models/Installment.js: để tới lúc lưu mới bị từ chối thì người dùng chỉ thấy lỗi máy chủ.
+ * @param {{ name?: unknown, icon?: unknown, category?: unknown }} body
+ * @param {string} [savedCategory] Danh mục cũ dài quá mức vẫn được gửi lại nguyên vẹn
+ */
+function invalidText({ name, icon, category }, savedCategory) {
+    const isText = (value, max) => typeof value === 'string' && value.trim().length <= max;
+    if (name !== undefined && !isText(name, 60)) return 'Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.';
+    if (icon && (typeof icon !== 'string' || icon.length > 8)) return 'Biểu tượng khoản định kỳ không hợp lệ.';
+    if (category !== undefined && category !== savedCategory && !isText(category, 50)) {
+        return 'Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.';
+    }
+    return null;
+}
+
 /* =============================================
    INSTALLMENTS (TRẢ GÓP & HÓA ĐƠN ĐỊNH KỲ)
    ============================================= */
@@ -51,9 +67,11 @@ router.post('/installments', financialRequest(async (req, res) => {
         if (!RECURRING_TYPES.includes(type)) {
             return res.status(400).json({ success: false, message: 'Loại khoản định kỳ không hợp lệ.' });
         }
-        if (!category || typeof category !== 'string' || !category.trim()) {
+        if (!category || (typeof category === 'string' && !category.trim())) {
             return res.status(400).json({ success: false, message: 'Danh mục khoản định kỳ không được để trống.' });
         }
+        const textError = invalidText(req.body);
+        if (textError) return res.status(400).json({ success: false, message: textError });
         if (!['monthly', 'quarterly', 'yearly'].includes(cycle)) {
             return res.status(400).json({ success: false, message: 'Chu kỳ không hợp lệ.' });
         }
@@ -125,6 +143,8 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         if (req.body.type !== undefined && req.body.type !== itemType) {
             return res.status(400).json({ success: false, message: 'Không thể đổi loại của khoản định kỳ đã tạo.' });
         }
+        const textError = invalidText(req.body, oldCategory);
+        if (textError) return res.status(400).json({ success: false, message: textError });
         if (endDate !== undefined) {
             if (endDate !== null && !isValidDateString(endDate)) {
                 return res.status(400).json({ success: false, message: 'Ngày kết thúc không hợp lệ.' });

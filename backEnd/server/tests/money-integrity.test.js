@@ -663,6 +663,31 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal((await getAllWalletBalances(c.userId))[w], 0);
     });
 
+    it('a recurring item with text that is too long or of the wrong type is refused with a reason, not a server error', async () => {
+        const c = await client(), w = await wallet(c, 1000), id = await installment(c, w);
+        const valid = { name: 'Rent', icon: 'home', amount: 100, category: 'Bills', cycle: 'monthly', nextDueDate: date, walletId: w };
+        const cases = [
+            [{ name: 'x'.repeat(61) }, 'Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.'],
+            [{ name: { a: 1 } }, 'Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.'],
+            [{ icon: 'x'.repeat(9) }, 'Biểu tượng khoản định kỳ không hợp lệ.'],
+            [{ icon: ['a'] }, 'Biểu tượng khoản định kỳ không hợp lệ.'],
+            [{ category: 'x'.repeat(51) }, 'Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.'],
+            [{ category: 7 }, 'Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.']
+        ];
+        for (const [body, message] of cases) {
+            for (const response of [await c.send('post', '/api/jars/installments', { ...valid, ...body }),
+                await c.send('put', '/api/jars/installments/' + id, body)]) {
+                assert.deepEqual([response.status, response.body.message], [400, message], JSON.stringify(body));
+            }
+        }
+        assert.equal(await Installment.countDocuments({ userId: c.userId }), 1);
+        const longest = { name: ' ' + 'n'.repeat(60) + ' ', icon: '12345678', category: 'c'.repeat(50) };
+        assert.equal((await c.send('post', '/api/jars/installments', { ...valid, ...longest })).status, 201);
+        // Khoản cũ có danh mục dài hơn vẫn sửa được những chỗ khác, vì form gửi lại mọi trường.
+        await Installment.updateOne({ _id: id }, { $set: { category: 'c'.repeat(70) } });
+        assert.equal((await c.send('put', '/api/jars/installments/' + id, { name: 'Rent', category: 'c'.repeat(70), icon: 'x' })).status, 200);
+    });
+
     it('CSV import is all-or-nothing, skips rows already in the ledger and never overdraws the wallet', async () => {
         const c = await client(), w = await wallet(c, 1000), other = await client(), foreign = await wallet(other, 1000);
         const rows = [
