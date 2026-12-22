@@ -1,6 +1,6 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { authService } from '../services/authService';
 import { useAuthStore } from '../stores/useAuthStore';
 import { IndustrialPanel } from '../components/ui/IndustrialPanel';
@@ -29,7 +29,6 @@ export function VerifyEmailPage() {
   const navCopy = getPublicNavCopy(lang);
   const copy = CHANGE_COPY[lang] || CHANGE_COPY.vi;
   const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
   const isSignedIn = useAuthStore((state) => state.isAuthenticated);
   const email = searchParams.get('email') || '';
   const token = searchParams.get('token') || '';
@@ -47,8 +46,8 @@ export function VerifyEmailPage() {
       const data = await authService.verifyEmail({ email, token });
       setMessage(data.message || t('auth.verified'));
       setCanConfirm(false);
-      if (!isChange) setTimeout(() => navigate('/login', { replace: true }), 1500);
-      else if (useAuthStore.getState().user) {
+      // Không tự chuyển trang: người dùng đọc xong thì bấm "Quay lại đăng nhập" ngay bên dưới.
+      if (isChange && useAuthStore.getState().user) {
         // Signed in here: show the new address without waiting for the next visit.
         authService.getProfile().then(({ user }) => useAuthStore.setState((state) => (state.user?.id === user.id ? { user } : state)))
           .catch(() => {});
@@ -62,7 +61,7 @@ export function VerifyEmailPage() {
     } finally {
       setIsSending(false);
     }
-  }, [email, isChange, navigate, t, token]);
+  }, [email, isChange, t, token]);
 
   useEffect(() => {
     // The token works once, so switching language must not send it again.
