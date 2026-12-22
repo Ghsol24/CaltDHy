@@ -156,17 +156,34 @@ app.use('/api', rateLimit({
     legacyHeaders: false,
     message: limitMessage
 }));
-const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: config.authLimit,
-    ipv6Subnet: 56,
-    standardHeaders: 'draft-6',
-    legacyHeaders: false,
-    message: limitMessage,
-    // Callback của Google/Facebook là GET nhưng thực hiện đăng nhập và gọi ra ngoài, nên vẫn bị đếm.
-    skip: req => (['GET', 'HEAD'].includes(req.method) && !/^\/oauth\/[a-z]+\/callback\/?$/.test(req.path)) ||
-        ['/logout', '/preferences', '/sessions/revoke', '/sessions/revoke-others', '/oauth/cancel'].includes(req.path)
-});
+// Hai bộ đếm theo IP cho /api/auth. Mọi đường dẫn mặc định chịu mức chặt (đăng nhập, đăng ký, quên/đặt lại
+// mật khẩu, xác minh, OAuth callback/complete); chỉ các thao tác của người đã đăng nhập liệt kê dưới đây
+// dùng bộ đếm rộng hơn, để đổi hồ sơ hay bật thông báo không ăn vào số lần đăng nhập của cả mạng.
+const ACCOUNT_PATHS = /^\/(?:profile|account|2fa\/(?:setup|enable|disable)|push-subscriptions(?:\/remove)?|email-change\/(?:resend|cancel)|oauth\/[^/]+\/(?:link|unlink))$/;
+const UNCOUNTED_PATHS = ['/logout', '/preferences', '/sessions/revoke', '/sessions/revoke-others', '/oauth/cancel'];
+// Express chọn route không phân biệt hoa thường và bỏ qua một dấu "/" cuối, nên bộ đếm cũng phải vậy.
+const routePath = req => req.path.toLowerCase().replace(/(?<=.)\/$/, '');
+function authRateLimit(max, counts) {
+    return rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max,
+        ipv6Subnet: 56,
+        standardHeaders: 'draft-6',
+        legacyHeaders: false,
+        message: limitMessage,
+        skip: req => !counts(req, routePath(req))
+    });
+}
+const authLimiters = [
+    authRateLimit(config.authLimit, (req, path) => {
+        // Callback của Google/Facebook là GET nhưng thực hiện đăng nhập và gọi ra ngoài, nên vẫn bị đếm.
+        if (['GET', 'HEAD'].includes(req.method)) return /^\/oauth\/[a-z]+\/callback$/.test(path);
+        return !UNCOUNTED_PATHS.includes(path) && !ACCOUNT_PATHS.test(path);
+    }),
+    // Không bao giờ chặt hơn mức đăng nhập, kể cả khi AUTH_RATE_LIMIT_MAX được nới.
+    authRateLimit(Math.max(30, config.authLimit),
+        (req, path) => !['GET', 'HEAD'].includes(req.method) && ACCOUNT_PATHS.test(path))
+];
 
 app.use('/api', csrfProtection);
 // Một file sao lưu đầy đủ lớn hơn giới hạn 2MB chung; chỉ riêng đường dẫn khôi phục được nới.
@@ -190,7 +207,7 @@ app.get('/api/health', (req, res) => {
         timestamp: new Date().toISOString()
     });
 });
-app.use('/api/auth', authLimiter, checkDbReady, require('./routes/auth'));
+app.use('/api/auth', ...authLimiters, checkDbReady, require('./routes/auth'));
 app.use('/api/spending', checkDbReady, require('./routes/spending'));
 app.use('/api/debts', checkDbReady, require('./routes/debts'));
 app.use('/api/jars', checkDbReady, require('./routes/jars'));
