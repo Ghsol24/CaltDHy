@@ -1,5 +1,5 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useSignatureLoginStore } from '../stores/useSignatureLoginStore';
@@ -28,6 +28,13 @@ function getPasswordStrength(pw, t) {
   return { level: 3, label: t('auth.strong'), cls: 'pw-strong' };
 }
 
+// Giới hạn máy chủ cũng kiểm: tên 100 ký tự, mật khẩu 72 byte (bcrypt).
+const LIMIT_COPY = {
+  vi: { name: 'Họ tên tối đa 100 ký tự.', password: 'Mật khẩu quá dài. Hãy rút ngắn rồi thử lại.' },
+  en: { name: 'Use at most 100 characters for your name.', password: 'This password is too long. Shorten it and try again.' },
+  'zh-CN': { name: '姓名最多 100 个字符。', password: '密码过长，请缩短后重试。' },
+};
+
 export const SignupPage = () => {
   const { t, lang } = useTranslation();
   const navCopy = getPublicNavCopy(lang);
@@ -39,6 +46,8 @@ export const SignupPage = () => {
   const [email, setEmail] = useState(invitedEmail);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isWaking, setIsWaking] = useState(false);
   const [registrationStatus, setRegistrationStatus] = useState(() => getCachedRegistrationStatus() || 'checking');
@@ -54,6 +63,12 @@ export const SignupPage = () => {
   const failSignature = useSignatureLoginStore((state) => state.fail);
   const signatureState = useSignatureLoginStore((state) => state.state);
   const navigate = useNavigate();
+
+  // Mỗi lần gửi mà có ô sai thì đưa con trỏ tới ô sai đầu tiên. Màn chào còn phủ thì form chưa nhận được con
+  // trỏ (inert), nên lỗi từ máy chủ phải chờ màn chào đóng.
+  useEffect(() => {
+    if (signatureState === 'idle') formRef.current?.querySelector('[aria-invalid="true"]')?.focus();
+  }, [fieldErrors, signatureState]);
 
   useEffect(() => {
     let active = true;
@@ -111,22 +126,24 @@ export const SignupPage = () => {
   const pwStrength = getPasswordStrength(password, t);
   const isPwValid = password.length >= 12 && new TextEncoder().encode(password).length <= 72;
 
+  // Đang sửa ô nào thì lỗi của ô đó biến mất; con trỏ ở yên vì các ô khác không bị soát lại.
+  const [edited, setEdited] = useState({});
+  const errorOf = (field) => (edited[field] ? '' : fieldErrors[field] || '');
+  const edit = (field, set) => (event) => { set(event.target.value); setEdited((was) => ({ ...was, [field]: true })); };
+  const showFieldErrors = (next) => { setEdited({}); setFieldErrors(next); };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError('');
-
-    if (!name.trim()) {
-      setError(t('auth.enterName'));
-      return;
-    }
-    if (!isEmailValid) {
-      setError(t('auth.invalidEmail'));
-      return;
-    }
-    if (password.length < 12) {
-      setError(t('auth.passwordMin'));
-      return;
-    }
+    const limits = LIMIT_COPY[lang] || LIMIT_COPY.vi;
+    const problems = {
+      name: !name.trim() ? t('auth.enterName') : name.trim().length > 100 ? limits.name : '',
+      email: isEmailValid ? '' : t('auth.invalidEmail'),
+      password: password.length < 12 ? t('auth.passwordMin') : isPwValid ? '' : limits.password,
+    };
+    showFieldErrors(problems);
+    if (Object.values(problems).some(Boolean)) return;
 
     setIsSubmitting(true);
     // Same welcome as signing in: coin rain, then the wallet flies into the app logo.
@@ -147,7 +164,9 @@ export const SignupPage = () => {
       window.clearTimeout(slow);
       failSignature(id);
       setIsWaking(false);
-      setError(getUserErrorMessage(err, 'error.generic'));
+      // 409: email này đã có tài khoản, nên câu báo nằm ngay dưới ô email.
+      if (err?.status === 409) showFieldErrors({ email: getUserErrorMessage(err, 'error.generic') });
+      else setError(getUserErrorMessage(err, 'error.generic'));
       setIsSubmitting(false);
     }
   };
@@ -178,7 +197,7 @@ export const SignupPage = () => {
           <p className="signup-invite-message" role="status">{t('auth.inviteRequired')}</p>
         )}
         {(registrationStatus === 'open' || (registrationStatus === 'invite' && validInviteLink)) && (
-          <form id="signupForm" onSubmit={handleSubmit} noValidate>
+          <form id="signupForm" ref={formRef} onSubmit={handleSubmit} noValidate>
             {registrationStatus === 'invite' && (
               <p className="signup-invite-message">{t('auth.inviteEmail')}</p>
             )}
@@ -187,7 +206,8 @@ export const SignupPage = () => {
               type="text"
               label={t('auth.fullName')}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={edit('name', setName)}
+              error={errorOf('name')}
               isValid={isNameValid}
               autoComplete="name"
               required
@@ -198,7 +218,8 @@ export const SignupPage = () => {
               type="email"
               label={t('auth.email')}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={edit('email', setEmail)}
+              error={errorOf('email')}
               isValid={isEmailValid}
               autoComplete="email"
               required
@@ -210,7 +231,8 @@ export const SignupPage = () => {
               type="password"
               label={t('auth.password12')}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={edit('password', setPassword)}
+              error={errorOf('password')}
               isValid={isPwValid}
               autoComplete="new-password"
               required

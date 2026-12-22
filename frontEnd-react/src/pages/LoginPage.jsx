@@ -36,6 +36,13 @@ const TOTP_COPY = {
   'zh-CN': { label: '6 位验证码', hint: '请打开身份验证器应用获取验证码。手机丢失？请输入恢复代码。', needed: '请输入身份验证器应用中的 6 位验证码以继续。' }
 };
 
+const UNLOCK_COPY = {
+  vi: 'Đặt lại mật khẩu để vào ngay',
+  en: 'Reset your password to get in now',
+  'zh-CN': '重置密码，立即登录'
+};
+const NOT_REJECTED = { email: false, password: false };
+
 export const LoginPage = () => {
   const { t, lang } = useTranslation();
   const navCopy = getPublicNavCopy(lang);
@@ -76,6 +83,9 @@ export const LoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  // Máy chủ vừa từ chối cặp email và mật khẩu này: ô nào chưa sửa thì thôi viền xanh và dấu tích.
+  const [rejected, setRejected] = useState(NOT_REJECTED);
+  const [isLocked, setIsLocked] = useState(false);
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -165,6 +175,7 @@ export const LoginPage = () => {
     e.preventDefault();
     if (isSubmitting) return;
     setError('');
+    setIsLocked(false);
 
     if (!isEmailValid) {
       setError(t('auth.invalidEmail'));
@@ -207,7 +218,14 @@ export const LoginPage = () => {
       failSignature(id);
       setIsWaking(false);
       if (err?.code === 'TOTP_REQUIRED') { setNeedsCode(true); setError(''); }
-      else setError(getUserErrorMessage(err, 'error.generic'));
+      else {
+        setError(getUserErrorMessage(err, 'error.generic'));
+        // Sai mã 2 lớp không có nghĩa là sai mật khẩu; đặt lại mật khẩu cũng không mở được khóa của mã đó.
+        const wrongPassword = err?.status === 401 && err.code !== 'TOTP_INVALID';
+        const locked = err?.code === 'TOO_MANY_ATTEMPTS' && !needsCode;
+        if (wrongPassword || locked) setRejected({ email: true, password: true });
+        setIsLocked(locked);
+      }
       setIsSubmitting(false);
     }
   };
@@ -251,8 +269,8 @@ export const LoginPage = () => {
             type="email"
             label={t('auth.email')}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            isValid={isEmailValid}
+            onChange={(e) => { setEmail(e.target.value); setRejected((was) => ({ ...was, email: false })); }}
+            isValid={isEmailValid && !rejected.email}
             autoComplete="email"
             required
           />
@@ -262,8 +280,8 @@ export const LoginPage = () => {
             type="password"
             label={t('auth.password')}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            isValid={isPwValid}
+            onChange={(e) => { setPassword(e.target.value); setRejected((was) => ({ ...was, password: false })); }}
+            isValid={isPwValid && !rejected.password}
             autoComplete="current-password"
             required
           />
@@ -284,11 +302,13 @@ export const LoginPage = () => {
             </div>
           )}
 
-          <div className="forgot-row">
-            <Link to="/reset-password" className="forgot-lnk">
-              {t('auth.forgotPassword')}
-            </Link>
-          </div>
+          {!isLocked && (
+            <div className="forgot-row">
+              <Link to="/reset-password" className="forgot-lnk">
+                {t('auth.forgotPassword')}
+              </Link>
+            </div>
+          )}
 
           {!online && !error && (
             <div className="form-err form-err--warning form-err--icon show" role="status">
@@ -313,6 +333,8 @@ export const LoginPage = () => {
               <AlertTriangleOutlineIcon size={14} /> {error}
             </div>
           )}
+
+          {isLocked && <Link to="/reset-password" className="btn-ghost forgot-unlock">{UNLOCK_COPY[lang] || UNLOCK_COPY.vi}</Link>}
 
           {oauthError && (
             <div id="oauthErr" className="form-err form-err--icon show" role="alert">

@@ -261,6 +261,69 @@ function blendCssColor(color, background) {
       app.locals.registrationMode = 'open';
     }
   });
+  await check('sign-up errors sit under their own field, and a rejected sign-in drops the green ticks', async () => {
+    const formContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const formPage = await formContext.newPage();
+    formPage.on('pageerror', error => errors.push(error.message));
+    const field = id => formPage.locator('#' + id);
+    const problem = async (id, text) => {
+      await expect(field(id)).toHaveAttribute('aria-invalid', 'true');
+      await expect(field(id)).toHaveAccessibleDescription(text);
+      await expect(formPage.locator(`#fg_${id}`)).toContainText(text);
+    };
+    try {
+      await formPage.goto('/signup');
+      const submit = formPage.locator('#signupForm button[type=submit]');
+      await submit.click();
+      await problem('fullName', 'Vui lòng nhập họ tên.');
+      await problem('emailIn', /địa chỉ email/);
+      await problem('pwIn', 'Mật khẩu cần ít nhất 12 ký tự.');
+      await expect(field('fullName')).toBeFocused();
+      await field('fullName').fill('Form Audit');
+      await expect(field('fullName')).not.toHaveAttribute('aria-invalid', 'true');
+      await expect(field('fullName')).toBeFocused();
+      await problem('emailIn', /địa chỉ email/);
+      const email = 'form-' + crypto.randomUUID() + '@example.test';
+      await field('emailIn').fill(email);
+      // 73 ký tự: máy chủ từ chối, nên báo ngay tại ô.
+      await field('pwIn').fill('a'.repeat(73));
+      await submit.click();
+      await problem('pwIn', /quá dài/);
+      await expect(field('pwIn')).toBeFocused();
+      const bcrypt = backend('bcryptjs');
+      await backend('./models/User').create({ name: 'Taken', email, password: await bcrypt.hash(password, 4) });
+      await field('pwIn').fill(password);
+      await submit.click();
+      await problem('emailIn', /đã được sử dụng/);
+      await expect(field('emailIn')).toBeFocused();
+
+      await formPage.goto('/login');
+      await field('emailIn').fill(email);
+      await field('pwIn').fill('Wrong-password-1234');
+      await expect(field('emailIn')).toHaveClass(/valid/);
+      await formPage.locator('#loginForm button[type=submit]').click();
+      await expect(formPage.locator('#formErr')).toContainText('không đúng');
+      await expect(formPage.locator('.signature-login')).toHaveCount(0);
+      for (const id of ['emailIn', 'pwIn']) await expect(field(id)).not.toHaveClass(/valid/);
+      await field('pwIn').fill('Another-password-1234');
+      await expect(field('pwIn')).toHaveClass(/valid/);
+      await expect(field('emailIn')).not.toHaveClass(/valid/);
+
+      const unlock = formPage.getByRole('link', { name: 'Đặt lại mật khẩu để vào ngay' });
+      await expect(unlock).toHaveCount(0);
+      await formPage.route('**/api/auth/login', route => route.fulfill({ status: 429, contentType: 'application/json',
+        body: '{"success":false,"code":"TOO_MANY_ATTEMPTS","message":"x"}' }));
+      await formPage.locator('#loginForm button[type=submit]').click();
+      await expect(unlock).toHaveAttribute('href', '/reset-password');
+      await expect(formPage.getByRole('link', { name: 'Quên mật khẩu?' })).toHaveCount(0);
+      // Giới hạn chung theo địa chỉ mạng thì đặt lại mật khẩu không giúp gì, nên không mời.
+      await formPage.unroute('**/api/auth/login');
+      await formPage.route('**/api/auth/login', route => route.fulfill({ status: 429, contentType: 'application/json', body: '{"success":false}' }));
+      await formPage.locator('#loginForm button[type=submit]').click();
+      await expect(formPage.getByRole('link', { name: 'Quên mật khẩu?' })).toBeVisible();
+      await expect(unlock).toHaveCount(0);
+    } finally { await formContext.close(); }
+  });
   await check('register through UI, verified server session, HttpOnly cookies, no stored credentials', async () => {
     await signup(page, 'Account Alpha', emailA);
     const cookies = await context.cookies();
