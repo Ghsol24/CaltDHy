@@ -27,9 +27,10 @@ const MANAGED_MESSAGES = {
         edit: { message: 'Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút "Rút" để hoàn tác thay vì sửa trực tiếp ở đây.' },
         delete: { message: 'Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút "Rút" để hoàn tác thay vì xóa trực tiếp ở đây.' }
     },
+    // Tên mục trong menu ⋮ phải khớp nhãn ở trang Khoản định kỳ (frontEnd-react/src/features/plan/planCopy.js, undoLatest).
     installment: {
-        edit: { message: 'Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì sửa trực tiếp ở đây.' },
-        delete: { message: 'Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì xóa trực tiếp ở đây.' }
+        expense: { message: 'Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần trả gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn "Hoàn tác lần trả gần nhất".' },
+        income: { message: 'Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần nhận gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn "Hoàn tác lần nhận gần nhất".' }
     },
     settlement: { message: 'Đây là khoản chuyển số dư khi đóng ví nên không thể sửa hoặc xóa.' },
     system: { message: 'Giao dịch này do ứng dụng tự tạo nên không thể sửa hoặc xóa.' }
@@ -43,7 +44,7 @@ const MANAGED_MESSAGES = {
  */
 function managedMessage(tx, action) {
     if (tx.jarId) return MANAGED_MESSAGES.jar[action].message;
-    if (tx.installmentId) return MANAGED_MESSAGES.installment[action].message;
+    if (tx.installmentId) return MANAGED_MESSAGES.installment[tx.type === 'income' ? 'income' : 'expense'].message;
     if (!tx.systemGenerated) return null;
     return (tx.type === 'transfer' && tx.walletId && tx.toWalletId ? MANAGED_MESSAGES.settlement : MANAGED_MESSAGES.system).message;
 }

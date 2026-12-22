@@ -809,20 +809,20 @@ export const apiMessages = {
     "This transaction belongs to a savings jar. Use Withdraw in Jars to reverse it instead of editing it here.",
     "此交易属于储蓄罐。请在储蓄罐页面使用“取出”撤销，而不要在此直接编辑。"
   ],
-  "Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì sửa trực tiếp ở đây.": [
-    "Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì sửa trực tiếp ở đây.",
-    "This transaction belongs to a recurring item. Edit it in Recurring items instead.",
-    "此交易属于周期项目。请在周期项目页面编辑。"
+  "Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần trả gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn \"Hoàn tác lần trả gần nhất\".": [
+    "Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần trả gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn \"Hoàn tác lần trả gần nhất\".",
+    "This transaction belongs to a recurring item, so it cannot be edited or deleted here. If it is the latest payment, open the ⋮ menu in Recurring items and choose \"Undo latest payment\".",
+    "此交易属于周期项目，无法在此修改或删除。如果是最近一次付款，请在周期项目页面打开 ⋮ 菜单，选择“撤销最近一次付款”。"
+  ],
+  "Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần nhận gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn \"Hoàn tác lần nhận gần nhất\".": [
+    "Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần nhận gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn \"Hoàn tác lần nhận gần nhất\".",
+    "This transaction belongs to a recurring item, so it cannot be edited or deleted here. If it is the latest receipt, open the ⋮ menu in Recurring items and choose \"Undo latest receipt\".",
+    "此交易属于周期项目，无法在此修改或删除。如果是最近一次收款，请在周期项目页面打开 ⋮ 菜单，选择“撤销最近一次收款”。"
   ],
   "Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút \"Rút\" để hoàn tác thay vì xóa trực tiếp ở đây.": [
     "Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút \"Rút\" để hoàn tác thay vì xóa trực tiếp ở đây.",
     "This transaction belongs to a savings jar. Use Withdraw in Jars to reverse it instead of deleting it here.",
     "此交易属于储蓄罐。请在储蓄罐页面使用“取出”撤销，而不要在此直接删除。"
-  ],
-  "Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì xóa trực tiếp ở đây.": [
-    "Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì xóa trực tiếp ở đây.",
-    "This transaction belongs to a recurring item. Edit it in Recurring items instead of deleting it here.",
-    "此交易属于周期项目。请在周期项目页面编辑，而不要在此删除。"
   ],
   "Đã xóa toàn bộ giao dịch, ngân sách, và đặt lại số dư hũ tiết kiệm, tiến độ khoản định kỳ về 0.": [
     "Đã xóa toàn bộ giao dịch, ngân sách, và đặt lại số dư hũ tiết kiệm, tiến độ khoản định kỳ về 0.",

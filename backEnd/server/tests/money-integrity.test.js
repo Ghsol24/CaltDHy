@@ -629,7 +629,7 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal((await c.send('put', '/api/jars/installments/' + bill, { walletId: target })).status, 200);
         assert.equal((await c.send('post', '/api/wallets/' + w + '/archive', { transferToWalletId: target })).status, 200);
         for (const [filter, expected] of [
-            [{ jarId: j }, /Hũ tiết kiệm/], [{ installmentId: bill }, /Khoản định kỳ/],
+            [{ jarId: j }, /Hũ tiết kiệm/], [{ installmentId: bill }, /Khoản định kỳ.*⋮.*"Hoàn tác lần trả gần nhất"/],
             [{ toWalletId: target, walletId: w }, /khi đóng ví/], [{ amount: 11, walletId: w }, /ứng dụng tự tạo/]
         ]) {
             const tx = await Transaction.findOne({ userId: c.userId, ...filter });
