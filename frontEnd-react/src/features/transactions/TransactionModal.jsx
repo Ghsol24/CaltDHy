@@ -37,6 +37,7 @@ import { TransactionDateField } from './modal/TransactionDateField';
 import { TransactionCategoryField } from './modal/TransactionCategoryField';
 import { TransactionAmountField } from './modal/TransactionAmountField';
 import { KeepAddingToggle, SavedRunStatus } from './modal/TransactionKeepAdding';
+import { useTransactionDraft } from './modal/useTransactionDraft';
 import { focusAfterOpen } from '../../utils/focusAfterOpen';
 const EMPTY_EXPENSE_CATS = [];
 const EMPTY_SAVED_RUN = Object.freeze({ count: 0, last: null, undone: false });
@@ -133,6 +134,11 @@ export function TransactionModal() {
   });
 
 
+  useTransactionDraft(isOpen && !isEditing, {
+    type, amount: String(amount).replace(/\D/g, ''), category, walletId, date, desc, keepAdding,
+    title: addTxnInitialState?.title,
+  });
+
   // Fetch wallets if list is empty
   useEffect(() => {
     if (isOpen && wallets.length === 0) {
@@ -140,13 +146,17 @@ export function TransactionModal() {
     }
   }, [isOpen, wallets.length, fetchWallets]);
 
+  // Khoản đang sửa, hay khoản nháp vừa mở lại (danh mục có thể chưa tải xong), giữ được danh mục của nó.
+  const restored = !isEditing && Boolean(addTxnInitialState?.restored);
+  const carried = editingTransaction || (restored ? addTxnInitialState : null);
+  const carriedCategory = carried?.type === 'expense' ? carried.category : null;
+
   // Categories list based on selected transaction type
   const activeExpenseCats = useMemo(() => {
     const list = expenseCategories || EMPTY_EXPENSE_CATS;
-    if (editingTransaction?.type !== 'expense' || !editingTransaction.category ||
-        list.some((cat) => cat.name === editingTransaction.category)) return list;
-    return [...list, { name: editingTransaction.category }];
-  }, [expenseCategories, editingTransaction]);
+    if (!carriedCategory || list.some((cat) => cat.name === carriedCategory)) return list;
+    return [...list, { name: carriedCategory }];
+  }, [expenseCategories, carriedCategory]);
   const activeIncomeCats = incomeCategories && incomeCategories.length > 0
     ? incomeCategories
     : DEFAULT_INCOME_CATEGORIES;
@@ -181,7 +191,7 @@ export function TransactionModal() {
     if (isFirstOpen || isEditTargetChanged) {
       prevOpenRef.current = true;
       prevEditIdRef.current = editingTransaction?.id || null;
-      setKeepAdding(false);
+      setKeepAdding(!editingTransaction && Boolean(addTxnInitialState?.keepAdding));
       setSavedRun(EMPTY_SAVED_RUN);
       savedCountRef.current = 0;
       confirmedMonthsRef.current = new Set();
@@ -226,7 +236,7 @@ export function TransactionModal() {
         const defaultCat = addTxnInitialState?.category || preferredCat || initialCats[0]?.name || '';
         setCategory(defaultCat);
         setPicker(null);
-        setDate(getLocalDateString());
+        setDate(addTxnInitialState?.date || getLocalDateString());
         setDesc(addTxnInitialState?.desc || '');
         setErrorMsg('');
         setFieldErrors({});
@@ -529,6 +539,9 @@ export function TransactionModal() {
         {/* Form Body */}
         <form onSubmit={handleSubmit} noValidate inert={activePicker ? true : undefined}>
           <DialogBody className={`txn-modal-body--transaction${isPhone ? '' : ' txn-p3'}`}>
+          {restored && savedRun.count === 0 && <div className="txn-period-notice" role="status">
+            <span>{formCopy.draftRestored}</span>
+          </div>}
           {!isEditing && <SavedRunStatus run={savedRun} copy={formCopy} onUndo={handleUndoLast}
             disabled={isSubmitting || isUndoing || confirmationOpen} />}
           {isPhone ? (<>

@@ -17,7 +17,8 @@ const COPY = {
     // Số tiền đứng trước để màn hẹp có cắt "…" thì vẫn thấy khoản vừa lưu.
     runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
     runUndone: 'Đã hoàn tác khoản vừa lưu',
-    runSummary: (count) => `Đã thêm ${count} giao dịch.`
+    runSummary: (count) => `Đã thêm ${count} giao dịch.`,
+    draftRestored: 'Đã giữ lại khoản bạn đang nhập dở. Kiểm tra rồi bấm Lưu.'
   },
   en: {
     rowCategory: 'Category', rowIncomeSource: 'Source',
@@ -34,7 +35,8 @@ const COPY = {
     runSaved: (count) => `${count} saved`,
     runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
     runUndone: 'Last entry undone',
-    runSummary: (count) => (count === 1 ? 'Added 1 transaction.' : `Added ${count} transactions.`)
+    runSummary: (count) => (count === 1 ? 'Added 1 transaction.' : `Added ${count} transactions.`),
+    draftRestored: 'We kept the entry you were typing. Check it, then save.'
   },
   'zh-CN': {
     rowCategory: '分类', rowIncomeSource: '来源',
@@ -51,7 +53,8 @@ const COPY = {
     runSaved: (count) => `已保存 ${count} 笔`,
     runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
     runUndone: '已撤销上一笔',
-    runSummary: (count) => `已添加 ${count} 笔交易。`
+    runSummary: (count) => `已添加 ${count} 笔交易。`,
+    draftRestored: '已保留你刚才未保存的记录，请核对后保存。'
   }
 };
 

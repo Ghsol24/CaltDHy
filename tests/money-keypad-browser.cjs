@@ -291,6 +291,74 @@ function daysAgo(days) {
     assert.equal((await ledger()).filter((txn) => txn.amount === 5000).length, 0, 'nothing was saved while offline');
   });
 
+  await check('a session that ends mid-entry gives the entry back to the same account only', async () => {
+    const AuthSession = backend('./models/AuthSession');
+    const keep = await AuthSession.distinct('_id');
+    const context = await browser.newContext(phoneOptions);
+    try {
+      const own = await context.newPage();
+      own.on('pageerror', error => errors.push(error.message));
+      const signIn = async (address) => {
+        await own.locator('#emailIn').fill(address);
+        await own.locator('#pwIn').fill('Browser-test-1234');
+        await own.locator('#loginForm button[type=submit]').tap();
+        await own.waitForURL('**/spending/home', { timeout: 15000 });
+      };
+      const addDialog = own.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true });
+      const type5000AndExpire = async (note) => {
+        await openAdd(own);
+        for (const name of ['5', '000']) await addDialog.locator(`.money-keypad [data-key="${name}"]`).tap();
+        await addDialog.locator('#txn-desc-input').fill(note);
+        await AuthSession.deleteMany({ _id: { $nin: keep } });
+        await addDialog.locator('.txn-btn-submit').tap();
+        await own.waitForURL('**/login**');
+      };
+
+      await own.goto('/login');
+      await signIn(email);
+      await type5000AndExpire('giữ lại giúp');
+      const stored = await own.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+      assert.ok(!stored.includes('giữ lại giúp') && !stored.includes('5000'), 'the draft stays out of browser storage');
+      await signIn(email);
+      await expect(addDialog).toBeVisible();
+      await expect(addDialog.locator('#txn-amount-input')).toHaveValue('5.000');
+      await expect(addDialog.locator('#txn-desc-input')).toHaveValue('giữ lại giúp');
+      await expect(addDialog.getByText('Đã giữ lại khoản bạn đang nhập dở', { exact: false })).toBeVisible();
+      // Đóng chủ động thì bản nháp mất hẳn.
+      await addDialog.locator('.txn-modal-close-btn').tap();
+      await expect(addDialog).toHaveCount(0);
+
+      // Tài khoản khác đăng nhập: không thấy gì, và chủ cũ quay lại cũng không còn.
+      const other = 'keypad-other-' + crypto.randomUUID() + '@example.test';
+      await backend('./models/User').collection.insertOne({
+        ...(await backend('./models/User').collection.findOne({ email })), _id: new mongoose.Types.ObjectId(), email: other });
+      await type5000AndExpire('của riêng tôi');
+      await signIn(other);
+      await own.waitForTimeout(1200);
+      await expect(own.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true })).toHaveCount(0);
+
+      // Đăng xuất chủ động ở tab khác trong lúc form đang mở: không giữ lại.
+      await own.goto('/login');
+      await own.waitForURL('**/login**');
+      await context.clearCookies();
+      await own.goto('/login');
+      await signIn(email);
+      await openAdd(own);
+      for (const name of ['5', '000']) await addDialog.locator(`.money-keypad [data-key="${name}"]`).tap();
+      const elsewhere = await context.newPage();
+      await elsewhere.goto('/login');
+      await elsewhere.evaluate(() => {
+        localStorage.setItem('caltdhy_logout_pending', '1');
+        localStorage.setItem('caltdhy_session_event', crypto.randomUUID());
+      });
+      await own.waitForURL('**/login**');
+      await elsewhere.close();
+      await signIn(email);
+      await own.waitForTimeout(1200);
+      await expect(own.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true })).toHaveCount(0);
+    } finally { await context.close(); }
+  });
+
   await check('the Settings switch goes back to the phone keyboard', async () => {
     await page.evaluate(() => localStorage.setItem('caltdhy_money_keypad', 'off'));
     await openAdd();
