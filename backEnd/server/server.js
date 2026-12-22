@@ -107,6 +107,15 @@ app.disable('x-powered-by');
 app.set('trust proxy', config.proxyHops);
 app.locals.registrationMode = config.registrationMode;
 
+// Production: 'self' đã phủ chính server, nên chỉ liệt kê thêm origin thật đã cấu hình. Dev: bỏ địa chỉ dạng
+// IPv6 vì Chrome không nhận nó trong CSP (báo lỗi ở console rồi bỏ qua). CORS phía dưới vẫn nhận đủ.
+const connectOrigins = [...config.origins].filter(origin => {
+    const { hostname } = new URL(origin);
+    return process.env.NODE_ENV === 'production'
+        ? !['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+        : hostname !== '[::1]';
+});
+
 app.use(helmet({
     contentSecurityPolicy: {
         useDefaults: true,
@@ -118,7 +127,7 @@ app.use(helmet({
             styleSrc: ["'self'", "'unsafe-inline'"],
             fontSrc: ["'self'"],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-            connectSrc: ["'self'", ...config.origins],
+            connectSrc: ["'self'", ...connectOrigins],
             objectSrc: ["'none'"],
             baseUri: ["'none'"],
             frameAncestors: ["'none'"],

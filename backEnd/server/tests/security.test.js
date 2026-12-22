@@ -352,6 +352,33 @@ describe('Static files of the built frontend', () => {
     });
 });
 
+describe('Content Security Policy connect sources', () => {
+    const connectSources = policy => policy.split(';').find(part => part.startsWith('connect-src ')).split(' ').slice(1);
+
+    it('leaves IPv6 literals out in development while CORS still accepts them', async () => {
+        const response = await request(app).get('/api/health').set('Origin', 'http://[::1]:24127');
+        assert.notEqual(response.status, 403);
+        const sources = connectSources(response.headers['content-security-policy']);
+        assert.ok(sources.includes('http://localhost:5173'), sources.join(' '));
+        assert.ok(!sources.some(source => source.includes('[::1]')), sources.join(' '));
+    });
+    it('lists only real origins in production', () => {
+        // Tiến trình con vì cấu hình được đọc lúc nạp module. Chặn dotenv: test không bao giờ đọc .env thật.
+        const script = `
+            const file = require.resolve('dotenv');
+            require.cache[file] = { id: file, filename: file, loaded: true, exports: { config() {} } };
+            require('supertest')(require('./server')).get('/api/health')
+                .then(response => process.stdout.write(response.headers['content-security-policy']));
+        `;
+        const policy = require('node:child_process').execFileSync(process.execPath, ['-e', script], {
+            cwd: path.join(__dirname, '..'), encoding: 'utf8',
+            env: { PATH: process.env.PATH, NODE_ENV: 'production', JWT_SECRET: process.env.JWT_SECRET, HOST: '0.0.0.0',
+                CLIENT_URL: 'https://app.example.test', CORS_WHITELIST: 'https://admin.example.test,http://localhost:3000' }
+        });
+        assert.deepEqual(connectSources(policy).sort(), ["'self'", 'https://admin.example.test', 'https://app.example.test']);
+    });
+});
+
 describe('Standalone MongoDB is never a fallback', () => {
     it('a write requiring transaction is refused without any persisted mutation', async () => {
         const db = await MongoMemoryServer.create();
