@@ -12,7 +12,7 @@ const { runWithTransaction } = require('../utils/mongoTransaction');
 const { issueCsrf, createSession, setSession, sendSessionCookie, revokeSession, clearSession } = require('../utils/sessionSecurity');
 const { validEmail, normalizeEmail } = require('../utils/emailAddress');
 const { configuredProvider, sendAccountEmail, sendAccountMail, escapeHtml } = require('../utils/accountEmail');
-const { publicPreferences, publicUser } = require('../utils/publicUser');
+const { PUBLIC_USER_FIELDS, publicPreferences, publicUser } = require('../utils/publicUser');
 const { DEFAULT_SIDEBAR_PINNED_GROUPS, validPreferencesUpdate, preferenceUpdateFields } = require('../utils/cashFlowPreferences');
 const PushSubscription = require('../models/PushSubscription');
 const { validPushEndpoint, vapidConfig } = require('../utils/webPush');
@@ -165,10 +165,17 @@ router.get('/csrf', (req, res) => res.json({ success: true, csrfToken: issueCsrf
 router.get('/registration', (req, res) => res.json({
     success: true, inviteOnly: req.app.locals.registrationMode === 'invite'
 }));
-router.get(['/session', '/profile'], protect, (req, res) => {
-    // Lần gia hạn trước có thể đã không về tới trình duyệt: mỗi lần mở app, cookie lấy lại đúng hạn trong database.
-    sendSessionCookie(req, res, req.authSession.expiresAt);
-    res.json({ success: true, user: req.user, csrfToken: issueCsrf(req, res) });
+const sessionExpired = res => res.status(401).json({ success: false, code: 'SESSION_EXPIRED',
+    message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.' });
+router.get(['/session', '/profile'], protect, async (req, res) => {
+    try {
+        // protect không nạp ảnh đại diện và email chờ, nên hai đường dẫn này đọc hồ sơ đầy đủ.
+        const user = await User.findById(req.user.id).select(PUBLIC_USER_FIELDS).lean();
+        if (!user) return sessionExpired(res);
+        // Lần gia hạn trước có thể đã không về tới trình duyệt: mỗi lần mở app, cookie lấy lại đúng hạn trong database.
+        sendSessionCookie(req, res, req.authSession.expiresAt);
+        return res.json({ success: true, user: publicUser(user), csrfToken: issueCsrf(req, res) });
+    } catch (error) { return failure(res, 'session_read_failed', error); }
 });
 router.post('/logout', async (req, res) => {
     try {
@@ -397,10 +404,7 @@ router.put('/preferences', protect, async (req, res) => {
             { $set: preferenceUpdateFields(body, req.user.preferences) },
             { returnDocument: 'after', runValidators: true, projection: { preferences: 1 } }
         ).lean();
-        if (!user) {
-            return res.status(401).json({ success: false, code: 'SESSION_EXPIRED',
-                message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.' });
-        }
+        if (!user) return sessionExpired(res);
         return res.json({ success: true, preferences: publicPreferences(user.preferences) });
     } catch (error) { return failure(res, 'preferences_update_failed', error); }
 });

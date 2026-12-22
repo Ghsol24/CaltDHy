@@ -424,7 +424,9 @@ describe('Google / Facebook sign-in', { concurrency: false }, () => {
         const owner = await passwordAccount();
         await owner.c.link('facebook', { sub: newSub(), email: newEmail(), name: 'FB' }, { password });
         assert.equal((await owner.c.send('post', 'oauth/facebook/unlink', { password: 'wrong-password-1234' })).body.code, 'OAUTH_PASSWORD_INVALID');
+        await owner.c.send('put', 'profile', { avatar: '🦊' });
         const unlinked = await owner.c.send('post', 'oauth/facebook/unlink', { password });
+        assert.equal(unlinked.body.user.avatar, '🦊');
         assert.deepEqual([unlinked.status, unlinked.body.user.linkedProviders, unlinked.body.user.hasPassword], [200, [], true]);
         assert.equal((await owner.c.send('post', 'oauth/facebook/unlink', { password })).body.code, 'OAUTH_NOT_LINKED');
         assert.equal((await owner.c.send('post', 'oauth/github/unlink', { password })).status, 404);

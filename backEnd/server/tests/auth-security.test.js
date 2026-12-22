@@ -467,6 +467,29 @@ describe('Account security regressions', { concurrency: false }, () => {
         assert.equal((await User.findById(c.userId)).avatar, '💼');
     });
 
+    it('P2-13: ordinary requests never read the profile picture, and every screen that shows it still receives it', async () => {
+        const c = await account();
+        const avatar = 'data:image/png;base64,' + Buffer.alloc(3000, 7).toString('base64');
+        const saved = await c.send('put', 'profile', { avatar });
+        assert.deepEqual([saved.status, saved.body.user.avatar], [200, avatar]);
+        assert.equal((await c.send('put', 'profile', { name: 'Renamed' })).body.user.avatar, avatar);
+
+        const reads = [];
+        mongoose.set('debug', (collection, method, filter, options) => {
+            if (collection === 'users' && /^find/.test(method)) reads.push(options?.projection);
+        });
+        try {
+            assert.equal((await c.agent.get('/api/wallets')).status, 200);
+            assert.equal((await c.agent.get('/api/auth/sessions')).status, 200);
+        } finally { mongoose.set('debug', false); }
+        assert.equal(reads.length, 2);
+        for (const projection of reads) assert.ok(projection && !projection.avatar, JSON.stringify(projection));
+
+        for (const path of ['session', 'profile']) assert.equal((await c.agent.get('/api/auth/' + path)).body.user.avatar, avatar, path);
+        const login = await (await anonymous()).send('post', 'login', { email: c.email, password });
+        assert.equal(login.body.user.avatar, avatar);
+    });
+
     it('mail transport receives only an escaped trusted link; verification token is hashed and single-use', async () => {
         const c = await account();
         const original = nodemailer.createTransport;

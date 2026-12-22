@@ -23,7 +23,7 @@ const AuthThrottle = require('../models/AuthThrottle');
 const { protect } = require('../middleware/authMiddleware');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { createSession, setSession, revokeSession } = require('../utils/sessionSecurity');
-const { publicUser } = require('../utils/publicUser');
+const { PUBLIC_USER_FIELDS, publicUser } = require('../utils/publicUser');
 const { DEFAULT_SIDEBAR_PINNED_GROUPS } = require('../utils/cashFlowPreferences');
 const { PROVIDERS, providerConfig, enabledProviders, redirectBase, newAttempt, authorizationUrl, fetchProfile } = require('../utils/oauthProviders');
 const { writeTicket, readTicket, clearTicket } = require('../utils/oauthTickets');
@@ -253,8 +253,7 @@ module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooMan
                 : Object.fromEntries(others.map(other => [field(other), user.oauth?.[other + 'Id'] ?? null]));
             const updated = await User.updateOne({ _id: user._id, [field(provider)]: sub, ...guard }, { $unset: { [field(provider)]: '' } });
             if (!updated.modifiedCount) return res.status(409).json({ success: false, message: 'Phiên đăng nhập đã thay đổi.' });
-            const fresh = await User.findById(user._id)
-                .select('name email avatar emailVerified preferences twoFactor.enabled ' + USER_FIELDS).lean();
+            const fresh = await User.findById(user._id).select(PUBLIC_USER_FIELDS).lean();
             return res.json({ success: true, message: UNLINKED[provider], user: publicUser(fresh) });
         } catch {
             console.error('[auth] oauth_unlink_failed');
