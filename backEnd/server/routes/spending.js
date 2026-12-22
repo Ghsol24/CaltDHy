@@ -94,11 +94,12 @@ router.get('/', financialRequest(async (req, res) => {
         }
 
         const page = parseInt(req.query.page, 10);
-        const limit = parseInt(req.query.limit, 10);
+        // Chặn mức tối đa ngay từ đầu để vị trí bắt đầu, số bản ghi và tổng trang cùng tính theo một con số (P3-13).
+        const limit = Math.min(parseInt(req.query.limit, 10), 500);
 
         if (Number.isInteger(page) && page > 0 && Number.isInteger(limit) && limit > 0) {
             const skip = (page - 1) * limit;
-            const transactions = await Transaction.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(Math.min(limit, 500));
+            const transactions = await Transaction.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(limit);
             const total = await Transaction.countDocuments(filter);
 
             return res.json({

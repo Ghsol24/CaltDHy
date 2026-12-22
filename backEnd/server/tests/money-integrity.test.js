@@ -1042,6 +1042,17 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.ok(seen.size >= 2, 'the reads overlapped the transfers');
     });
 
+    it('paging a limit above the maximum still reaches every transaction once', async () => {
+        const c = await client(), w = await wallet(c);
+        await Transaction.insertMany(Array.from({ length: 620 }, (_, i) => ({ userId: c.userId, walletId: w, type: 'income', amount: 1,
+            category: 'Salary', date: new Date(Date.UTC(2020, 0, 1 + i)) })));
+        const pages = [];
+        for (const page of [1, 2, 3]) pages.push((await c.agent.get('/api/spending?limit=600&page=' + page)).body);
+        assert.deepEqual(pages.map(({ data }) => data.length), [500, 120, 0]);
+        assert.equal(new Set(pages.flatMap(({ data }) => data.map(({ id }) => id))).size, 620);
+        assert.deepEqual(pages[1].pagination, { total: 620, page: 2, limit: 500, totalPages: 2 });
+    });
+
     it('the transaction list loads a date window and reports where the whole ledger starts', async () => {
         const c = await client(), w = await wallet(c, 100000);
         for (const day of ['2025-11-03', '2026-03-10', '2026-09-01', '2026-09-21']) {
