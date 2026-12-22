@@ -1,0 +1,46 @@
+/* Trang không tìm thấy: ví, Jerry và đồng xu lăn mất trên một đường mực. */
+.not-found .auth-stage {
+  max-width: 560px;
+  justify-content: center;
+}
+
+.not-found__scene {
+  width: 100%;
+  height: auto;
+  color: var(--text-primary);
+}
+
+.not-found__ground {
+  stroke: currentColor;
+  stroke-width: 9;
+  stroke-linecap: round;
+}
+
+.not-found__trail {
+  stroke: var(--text-muted);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-dasharray: 2 20;
+}
+
+.not-found__title {
+  margin: 28px 0 20px;
+  font-family: var(--font-display);
+  font-size: var(--font-4xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.not-found__action {
+  min-width: 168px;
+  min-height: 46px;
+  text-decoration: none;
+  /* Lúc mới mở, app còn đang hỏi phiên: hiện nút sau một nhịp để chữ không nhảy từ "giới thiệu" sang "Trang chủ". */
+  animation: notFoundAction 160ms ease-out 450ms backwards;
+}
+
+@keyframes notFoundAction {
+  from { opacity: 0; }
+}

@@ -16,6 +16,7 @@ const ResetPasswordPage = lazyNamed(() => import('./pages/ResetPasswordPage'), '
 const VerifyEmailPage = lazyNamed(() => import('./pages/VerifyEmailPage'), 'VerifyEmailPage');
 const EmailPreferencesPage = lazyNamed(() => import('./pages/EmailPreferencesPage'), 'EmailPreferencesPage');
 const LegalPage = lazyNamed(() => import('./pages/LegalPage'), 'LegalPage');
+const NotFoundPage = lazyNamed(() => import('./pages/NotFoundPage'), 'NotFoundPage');
 const SpendingPage = lazyNamed(() => import('./pages/SpendingPage'), 'SpendingPage');
 // Tải lười: workbox-window (đăng ký service worker) không cần cho lần vẽ đầu tiên,
 // tách ra khỏi bundle khởi đầu để giữ ngân sách JS 350 KiB.
@@ -130,7 +131,7 @@ export default function App() {
           }
         />
         
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
       </RouteErrorBoundary>

@@ -985,6 +985,35 @@ function blendCssColor(color, background) {
       await expect(endedPage.locator('.user-chip-name')).toHaveText('Ended Session Audit');
     } finally { await endedContext.close(); }
   });
+  await check('an unknown address says so and leads back to the right place; old links still redirect', async () => {
+    const strayContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const strayPage = await strayContext.newPage();
+    strayPage.on('pageerror', error => errors.push(error.message));
+    const heading = strayPage.getByRole('heading', { name: 'Trang này không có trong ví.' });
+    try {
+      for (const path of ['/khong-co-trang-nay', '/cu/xua.html']) {
+        await strayPage.goto(path);
+        await expect(heading).toBeVisible();
+        assert.equal(new URL(strayPage.url()).pathname, path);
+        await expect(strayPage).toHaveTitle('Không tìm thấy trang – CaltDHy');
+      }
+      await strayPage.getByRole('link', { name: 'Về trang giới thiệu' }).click();
+      await strayPage.waitForURL(url => url.pathname === '/');
+      for (const [from, to] of [['/index.html', '/'], ['/login.html', '/login'], ['/signup.html', '/signup'],
+        ['/reset-password.html?x=1', '/reset-password?x=1']]) {
+        await strayPage.goto(from);
+        await strayPage.waitForURL(url => url.pathname + url.search === to);
+      }
+      await signup(strayPage, 'Stray Audit', 'stray-' + crypto.randomUUID() + '@example.test');
+      for (const from of ['/spending.html', '/spending/khong-co', '/spending/plan/khong-co']) {
+        await strayPage.goto(from);
+        await strayPage.waitForURL(url => url.pathname === '/spending/home');
+      }
+      await strayPage.goto('/khong-co-trang-nay');
+      await strayPage.getByRole('link', { name: 'Về Trang chủ' }).click();
+      await strayPage.waitForURL('**/spending/home');
+    } finally { await strayContext.close(); }
+  });
   await check('expired session is rejected on reload before private pages render', async () => {
     const user = await backend('./models/User').findOne({ email: emailB });
     await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });
