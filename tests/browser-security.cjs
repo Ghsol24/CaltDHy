@@ -1014,6 +1014,26 @@ function blendCssColor(color, background) {
       await strayPage.waitForURL('**/spending/home');
     } finally { await strayContext.close(); }
   });
+  await check('a password reset stays on its message until the person moves on', async () => {
+    const resetContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const resetPage = await resetContext.newPage();
+    const long = 'Mật khẩu đã được đặt lại thành công! Vui lòng đăng nhập.';
+    try {
+      await resetPage.clock.install();
+      await resetPage.route('**/api/auth/reset-password', route => route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ success: true, message: long }) }));
+      await resetPage.goto('/reset-password?token=' + 'a'.repeat(64) + '&email=reset%40example.test');
+      await resetPage.locator('#newPass').fill(password);
+      await resetPage.locator('#confirmPass').fill(password);
+      await resetPage.locator('#resetForm button[type=submit]').click();
+      await expect(resetPage.locator('#resetSuccess')).toContainText(long);
+      await resetPage.clock.fastForward(60000);
+      await expect(resetPage.locator('#resetSuccess')).toBeVisible();
+      await expect(resetPage.locator('#resetForm')).toHaveCount(0);
+      await resetPage.getByRole('main').getByRole('link', { name: 'Đăng nhập' }).click();
+      await resetPage.waitForURL('**/login');
+    } finally { await resetContext.close(); }
+  });
   await check('expired session is rejected on reload before private pages render', async () => {
     const user = await backend('./models/User').findOne({ email: emailB });
     await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });

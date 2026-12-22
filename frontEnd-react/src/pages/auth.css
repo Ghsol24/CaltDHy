@@ -419,6 +419,12 @@ html.cream-theme .module {
   line-height: 1.5;
 }
 
+/* Câu dài nhiều dòng không được ép biểu tượng nhỏ lại; biểu tượng đứng ngang dòng đầu. */
+.form-err--icon.show,
+.form-success.show.form-success--layout { align-items: flex-start; }
+.form-err--icon > svg,
+.form-success--layout > svg { flex: none; margin-top: 0.25em; }
+
 /* ── Primary Submit CTA ── */
 .btn-cta {
   width: 100%;
@@ -460,6 +466,8 @@ html.cream-theme .module {
   opacity: 0.65;
   cursor: not-allowed;
 }
+
+.btn-cta.reset-done { text-decoration: none; }
 
 .btn-cta .spinner {
   width: 14px;
