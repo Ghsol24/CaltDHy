@@ -66,6 +66,19 @@ const userSchema = new mongoose.Schema(
             default: undefined,
             select: false
         },
+        // Địa chỉ người dùng muốn chuyển sang. `email` ở trên vẫn là email đăng nhập cho tới khi link gửi tới
+        // địa chỉ này được mở. Token để riêng, không dùng chung với emailVerificationToken: nếu dùng chung,
+        // link gửi về hộp thư hiện tại sẽ xác minh được một địa chỉ chờ mà người đó không sở hữu.
+        pendingEmail: {
+            type: String,
+            lowercase: true,
+            trim: true,
+            default: undefined,
+            select: false,
+            index: { sparse: true }
+        },
+        pendingEmailToken: { type: String, default: undefined, select: false },
+        pendingEmailExpiry: { type: Date, default: undefined, select: false },
         // Danh mục chi tiêu tự định nghĩa – lưu trữ trên server để đồng bộ đa thiết bị
         customCategories: {
             type: [String],
@@ -131,6 +144,9 @@ const userSchema = new mongoose.Schema(
                 delete ret.resetPasswordExpiry;
                 delete ret.emailVerificationToken;
                 delete ret.emailVerificationExpiry;
+                delete ret.pendingEmail;
+                delete ret.pendingEmailToken;
+                delete ret.pendingEmailExpiry;
                 if (ret.twoFactor) ret.twoFactor = { enabled: ret.twoFactor.enabled === true };
                 return ret;
             }

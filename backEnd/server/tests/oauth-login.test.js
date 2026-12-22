@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const request = require('supertest');
+const nodemailer = require('nodemailer');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 process.env.NODE_ENV = 'test';
 process.env.HOST = '127.0.0.1';
@@ -97,6 +98,24 @@ async function passwordAccount(email = newEmail()) {
     const response = await c.send('post', 'register', { name: 'Existing Owner', email, password });
     assert.equal(response.status, 201);
     return { c, email, id: response.body.user.id };
+}
+
+/** Runs `work` with a fake mailbox; every message the app sends lands in the array it receives. */
+async function withMailbox(work) {
+    const original = nodemailer.createTransport, mails = [];
+    process.env.GMAIL_USER = 'sender@example.test'; process.env.GMAIL_PASS = 'synthetic-mail-secret';
+    nodemailer.createTransport = () => ({ async sendMail(mail) { mails.push(mail); } });
+    try { return await work(mails); } finally {
+        nodemailer.createTransport = original;
+        delete process.env.GMAIL_USER; delete process.env.GMAIL_PASS;
+    }
+}
+/** The token and address carried by the newest link sent to `to`. */
+function lastLink(mails, to) {
+    const mail = mails.filter(item => item.to === to && /href="/.test(item.html)).at(-1);
+    assert.ok(mail, 'no link was sent to the expected mailbox');
+    const url = new URL(/href="([^"]+)"/.exec(mail.html)[1].replaceAll('&amp;', '&'));
+    return { path: url.pathname, token: url.searchParams.get('token'), email: url.searchParams.get('email') };
 }
 
 describe('Google / Facebook sign-in', { concurrency: false }, () => {
@@ -443,4 +462,46 @@ describe('Google / Facebook sign-in', { concurrency: false }, () => {
             assert.equal((await (await browser()).social('google', { sub, email, name: 'Invited' })).location, '/login?oauth=done');
         } finally { app.locals.registrationMode = 'open'; }
     });
+
+    it('P0-1: a Google account cannot squat on somebody else\'s email, before or after the owner arrives', () => withMailbox(async mails => {
+        const evil = { sub: newSub(), email: newEmail(), name: 'Evil' }, victim = newEmail();
+        const attacker = await browser();
+        assert.equal((await attacker.social('google', evil)).location, '/login?oauth=done&new=1');
+        const attackerId = (await attacker.session()).body.user.id;
+
+        // The attacker creates a password through their own mailbox, then asks for the victim's address.
+        assert.equal((await attacker.send('post', 'forgot-password', { email: evil.email })).status, 200);
+        const own = lastLink(mails, evil.email);
+        assert.equal((await attacker.send('post', 'reset-password', { email: evil.email, token: own.token, newPassword: 'attacker-pass-123' })).status, 200);
+        assert.equal((await attacker.send('post', 'login', { email: evil.email, password: 'attacker-pass-123' })).status, 200);
+        const asked = await attacker.send('put', 'profile', { email: victim, currentPassword: 'attacker-pass-123' });
+        assert.equal(asked.status, 200);
+        assert.deepEqual([asked.body.user.email, asked.body.user.pendingEmail], [evil.email, victim]);
+        assert.equal(await User.countDocuments({ email: victim }), 0, 'asking must not reserve the address');
+
+        // The owner is not blocked: they sign up, and later recover the password by email.
+        const owner = await browser();
+        const registered = await owner.send('post', 'register', { name: 'Victim', email: victim, password: 'victim-pass-12345' });
+        assert.equal(registered.status, 201);
+        const victimId = registered.body.user.id;
+        assert.equal((await owner.send('post', 'forgot-password', { email: victim })).status, 200);
+        const recovery = mails.filter(mail => mail.to === victim).length && lastLink(mails, victim);
+        assert.equal(recovery.path, '/reset-password');
+        assert.equal((await owner.send('post', 'reset-password', { email: victim, token: recovery.token, newPassword: 'victim-pass-67890' })).status, 200);
+
+        // Neither of the attacker's ways in reaches the account that carries the victim's address.
+        const viaGoogle = await browser();
+        assert.equal((await viaGoogle.social('google', evil)).location, '/login?oauth=done');
+        const session = (await viaGoogle.session()).body.user;
+        assert.deepEqual([session.id, session.email], [attackerId, evil.email]);
+        assert.notEqual(session.id, victimId);
+        assert.equal((await (await browser()).send('post', 'login', { email: victim, password: 'attacker-pass-123' })).status, 401);
+        assert.equal((await (await browser()).send('post', 'login', { email: victim, password: 'victim-pass-67890' })).status, 200);
+
+        // Even the confirmation link the attacker caused cannot take the address over once it has an owner.
+        const planted = mails.filter(mail => mail.to === victim).map(mail => mail.html).find(html => html.includes('/verify-email'));
+        const link = new URL(/href="([^"]+)"/.exec(planted)[1].replaceAll('&amp;', '&'));
+        assert.equal((await owner.send('post', 'verify-email', { email: victim, token: link.searchParams.get('token') })).status, 409);
+        assert.equal((await User.findOne({ email: victim }).lean())._id.toString(), victimId);
+    }));
 });

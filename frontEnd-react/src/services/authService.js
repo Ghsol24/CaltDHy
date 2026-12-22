@@ -42,12 +42,16 @@ export const authService = {
     });
   },
 
-  resendVerification: async (email) => {
+  /** `token` của link đổi email đã hết hạn: cho server biết gửi lại cho yêu cầu nào. */
+  resendVerification: async (email, token) => {
     return await apiFetch('/api/auth/resend-verification', {
       method: 'POST',
-      body: JSON.stringify({ email })
+      body: JSON.stringify(token ? { email, token } : { email })
     });
   },
+
+  resendEmailChange: async () => apiFetch('/api/auth/email-change/resend', { method: 'POST', body: '{}' }),
+  cancelEmailChange: async () => apiFetch('/api/auth/email-change/cancel', { method: 'POST', body: '{}' }),
 
   getProfile: async () => {
     return await apiFetch('/api/auth/profile', {

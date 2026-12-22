@@ -219,3 +219,51 @@ export function CreatePasswordPanel() {
   </>;
 }
 
+/**
+ * The address a member asked to switch to, until the link sent there is opened. That usually happens in
+ * another tab, so the profile is read again when this one becomes visible.
+ */
+export function PendingEmailNotice() {
+  const { lang } = useTranslation();
+  const copy = getSecurityCopy(lang);
+  const pendingEmail = useAuthStore((state) => state.user?.pendingEmail || '');
+  const [busy, setBusy] = useState('');
+  const [message, setMessage] = useState(null);
+
+  useEffect(() => {
+    if (!pendingEmail) return undefined;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      accountService.getProfile().then(({ user }) => useAuthStore.setState((state) => (state.user?.id === user.id
+        ? { user: { ...state.user, email: user.email, emailVerified: user.emailVerified, pendingEmail: user.pendingEmail } } : state)))
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [pendingEmail]);
+
+  if (!pendingEmail) return null;
+  const run = async (key, action) => {
+    setBusy(key); setMessage(null);
+    try { await action(); } catch (cause) {
+      setMessage({ type: 'error', text: [429, 503].includes(cause?.status) ? getUserErrorMessage(cause) : problem(cause, copy) });
+    } finally { setBusy(''); }
+  };
+  const resend = () => run('resend', async () => {
+    await accountService.resendEmailChange();
+    setMessage({ type: 'success', text: copy.pendingEmailResent });
+  });
+  const cancel = () => run('cancel', async () => {
+    await accountService.cancelEmailChange();
+    useAuthStore.setState((state) => (state.user ? { user: { ...state.user, pendingEmail: null } } : state));
+  });
+  return <div className="settings-info-note settings-row-panel" role="group" aria-label={copy.pendingEmail(pendingEmail)}>
+    <strong className="security-step" style={{ overflowWrap: 'anywhere' }} role="status">{copy.pendingEmail(pendingEmail)}</strong>
+    <p className="security-text">{copy.pendingEmailHint}</p>
+    {message && <div className={`account-feedback-msg ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</div>}
+    <div className="security-actions">
+      <Button size="sm" onClick={resend} loading={busy === 'resend'} disabled={Boolean(busy)}>{copy.pendingEmailResend}</Button>
+      <Button size="sm" onClick={cancel} loading={busy === 'cancel'} disabled={Boolean(busy)}>{copy.pendingEmailCancel}</Button>
+    </div>
+  </div>;
+}

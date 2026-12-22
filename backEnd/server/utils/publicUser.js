@@ -19,6 +19,8 @@ function publicUser(user) {
         email: user.email,
         avatar: user.avatar || '',
         emailVerified: user.emailVerified === true,
+        // Địa chỉ đang chờ xác minh để thay `email` (cần nạp với '+pendingEmail'); null khi không có.
+        pendingEmail: typeof user.pendingEmail === 'string' && user.pendingEmail ? user.pendingEmail : null,
         twoFactorEnabled: user.twoFactor?.enabled === true,
         // Cần nạp user với '+password +oauth.googleId +oauth.facebookId'; chỉ kết quả đúng/sai được trả ra ngoài.
         hasPassword: typeof user.password === 'string' && user.password.length > 0,

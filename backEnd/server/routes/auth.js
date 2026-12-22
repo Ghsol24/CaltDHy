@@ -10,7 +10,7 @@ const { protect } = require('../middleware/authMiddleware');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { issueCsrf, createSession, setSession, revokeSession, clearSession } = require('../utils/sessionSecurity');
 const { validEmail, normalizeEmail } = require('../utils/emailAddress');
-const { configuredProvider, sendAccountEmail } = require('../utils/accountEmail');
+const { configuredProvider, sendAccountEmail, sendAccountMail, escapeHtml } = require('../utils/accountEmail');
 const { publicPreferences, publicUser } = require('../utils/publicUser');
 const { DEFAULT_SIDEBAR_PINNED_GROUPS, validPreferencesUpdate, preferenceUpdateFields } = require('../utils/cashFlowPreferences');
 const PushSubscription = require('../models/PushSubscription');
@@ -25,8 +25,13 @@ const validPassword = value => typeof value === 'string' && value.length >= 12 &
 const validToken = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const avatarPresets = new Set(['💼', '🚀', '⚡', '🎯', '👑', '💎', '🏆', '☕', '🦁', '🦊', '🐱', '🌲', '🍀', '🛸', '🎮', '💻']);
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
-const escapeHtml = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const VERIFY_LIFETIME = 24 * 60 * 60 * 1000;
+const RESET_LIFETIME = 15 * 60 * 1000;
+/** Đủ cấu hình để gửi thư có liên kết chưa. */
+const mailReady = () => Boolean(configuredProvider() && process.env.CLIENT_URL);
+const mailUnavailable = res => res.status(503).json({ success: false,
+    message: 'Chức năng gửi email chưa sẵn sàng. Vui lòng liên hệ chủ ứng dụng.' });
 
 function buildAccountLink(pathname, token, email) {
     const configured = process.env.CLIENT_URL;
@@ -54,14 +59,32 @@ async function sendLink(user, link, verification) {
             '\n\nNếu bạn không yêu cầu thao tác này, hãy bỏ qua email.'
     });
 }
+/**
+ * Đổi email đăng nhập: gửi link tới địa chỉ MỚI và trả về phần cần lưu. Người gọi chỉ lưu khi thư đã đi, nên
+ * gửi hỏng thì tài khoản giữ nguyên. `change=1` để trang xác minh hỏi lại trước khi đổi thay vì tự chạy.
+ */
+async function sendPendingEmailLink(user, address) {
+    const token = crypto.randomBytes(32).toString('hex');
+    const link = new URL(buildAccountLink('verify-email', token, address));
+    link.searchParams.set('change', '1');
+    await sendAccountMail('confirmEmail', { to: address, from: user.email, link: link.toString(),
+        locale: user.preferences?.notifications?.locale });
+    return { pendingEmail: address, pendingEmailToken: hash(token), pendingEmailExpiry: new Date(Date.now() + VERIFY_LIFETIME) };
+}
+const PENDING_EMAIL_CLEARED = { pendingEmail: '', pendingEmailToken: '', pendingEmailExpiry: '' };
+const EMAIL_TAKEN = 'Email này đã được dùng cho một tài khoản khác.';
+const emailTaken = res => res.status(409).json({ success: false, code: 'EMAIL_TAKEN', message: EMAIL_TAKEN });
+const EMAIL_NOT_SENT = 'Chưa gửi được thư tới email mới nên email đăng nhập chưa thay đổi. Vui lòng thử lại sau.';
+
 function failure(res, event, error) {
     console.error('[auth] ' + event);
     if (error?.code === 11000) return res.status(409).json({ success: false, message: 'Thông tin tài khoản đã được sử dụng.' });
     return res.status(500).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });
 }
 
-// publicUser() báo tài khoản đã liên kết Google/Facebook nào, nên mọi lần nạp user để trả về phải kèm hai trường này.
-const OAUTH_FIELDS = '+oauth.googleId +oauth.facebookId';
+// publicUser() báo tài khoản đã liên kết Google/Facebook nào và email nào đang chờ, nên mọi lần nạp user để trả về
+// phải kèm các trường này.
+const OAUTH_FIELDS = '+pendingEmail +oauth.googleId +oauth.facebookId';
 const TWO_FACTOR_FIELDS = '+twoFactor.secret +twoFactor.pendingSecret +twoFactor.lastStep +twoFactor.recoveryCodes';
 /**
  * Accepts a current authenticator code or an unused recovery code, and marks it used with a
@@ -205,21 +228,36 @@ router.post('/verify-email', async (req, res) => {
             emailVerificationExpiry: { $gt: new Date() }
         }, { $set: { emailVerified: true },
             $unset: { emailVerificationToken: '', emailVerificationExpiry: '' } });
-        if (!user) return res.status(400).json({ success: false, message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
-        return res.json({ success: true, message: 'Email đã được xác minh.' });
+        if (user) return res.json({ success: true, message: 'Email đã được xác minh.' });
+        return await confirmPendingEmail(res, normalizeEmail(email), hash(token));
     } catch (error) { return failure(res, 'verify_email_failed', error); }
 });
+/** Link gửi tới email chờ đã được mở: chỉ lúc này email đăng nhập mới đổi. Một lệnh ghi nên token dùng được một lần. */
+async function confirmPendingEmail(res, email, tokenHash) {
+    try {
+        const user = await User.findOneAndUpdate({
+            pendingEmail: email, pendingEmailToken: tokenHash, pendingEmailExpiry: { $gt: new Date() }
+        }, { $set: { email, emailVerified: true },
+            $unset: { ...PENDING_EMAIL_CLEARED, emailVerificationToken: '', emailVerificationExpiry: '',
+                resetPasswordToken: '', resetPasswordExpiry: '' } });
+        if (!user) return res.status(400).json({ success: false, message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
+        return res.json({ success: true, message: 'Đã đổi email đăng nhập. Từ giờ hãy đăng nhập bằng email mới.' });
+    } catch (error) {
+        if (error?.code !== 11000) throw error;
+        // Trong lúc chờ, địa chỉ này đã có tài khoản khác: yêu cầu đổi không còn thực hiện được nữa.
+        await User.updateOne({ pendingEmail: email, pendingEmailToken: tokenHash }, { $unset: PENDING_EMAIL_CLEARED });
+        return emailTaken(res);
+    }
+}
 
 async function requestEmail(req, res, verification) {
     const generic = { success: true, message: 'Nếu email phù hợp, hệ thống sẽ xử lý yêu cầu gửi liên kết.' };
-    if (!configuredProvider() || !process.env.CLIENT_URL) {
-        return res.status(503).json({ success: false,
-            message: 'Chức năng gửi email chưa sẵn sàng. Vui lòng liên hệ chủ ứng dụng.' });
-    }
+    if (!mailReady()) return mailUnavailable(res);
     try {
         const email = req.body?.email;
         if (!validEmail(email)) return res.json(generic);
         const user = await User.findOne({ email: normalizeEmail(email) }).select('+authVersion').lean();
+        if (!user && verification && validToken(req.body.token)) await renewPendingEmail(normalizeEmail(email), hash(req.body.token));
         if (!user || (verification && user.emailVerified)) return res.json(generic);
         const token = crypto.randomBytes(32).toString('hex');
         const link = buildAccountLink(verification ? 'verify-email' : 'reset-password', token, user.email);
@@ -232,7 +270,7 @@ async function requestEmail(req, res, verification) {
             _id: user._id, email: user.email, authVersion: user.authVersion ?? null,
             ...(verification ? { emailVerified: { $ne: true } } : {})
         }, { $set: {
-            [tokenField]: hash(token), [expiryField]: new Date(Date.now() + (verification ? 86400000 : 900000))
+            [tokenField]: hash(token), [expiryField]: new Date(Date.now() + (verification ? VERIFY_LIFETIME : RESET_LIFETIME))
         } });
         if (!updated.matchedCount) return res.json(generic);
         try { await sendLink(user, link, verification); } catch {
@@ -242,6 +280,16 @@ async function requestEmail(req, res, verification) {
         }
     } catch { console.error('[auth] email_request_failed'); }
     return res.json(generic);
+}
+/**
+ * Trang xác minh mở từ một link đổi email đã hết hạn: gửi link mới. Token cũ chỉ ra đúng yêu cầu nào, vì nhiều
+ * tài khoản có thể cùng chờ một địa chỉ.
+ */
+async function renewPendingEmail(email, tokenHash) {
+    const user = await User.findOne({ pendingEmail: email, pendingEmailToken: tokenHash }).lean();
+    if (!user) return;
+    const pending = await sendPendingEmailLink(user, email);
+    await User.updateOne({ _id: user._id, pendingEmail: email, pendingEmailToken: tokenHash }, { $set: pending });
 }
 router.post('/resend-verification', (req, res) => requestEmail(req, res, true));
 router.post('/forgot-password', (req, res) => requestEmail(req, res, false));
@@ -416,6 +464,29 @@ router.post('/2fa/disable', protect, async (req, res) => {
     } catch (error) { return failure(res, 'two_factor_disable_failed', error); }
 });
 
+// Email mới đang chờ xác minh: gửi lại link hoặc bỏ yêu cầu. Mật khẩu đã được hỏi lúc đặt yêu cầu.
+router.post('/email-change/resend', protect, async (req, res) => {
+    if (!mailReady()) return mailUnavailable(res);
+    try {
+        const user = await User.findById(req.user.id).select('email preferences +pendingEmail').lean();
+        const address = user?.pendingEmail;
+        if (!address) return res.status(400).json({ success: false, message: 'Không có email nào đang chờ xác minh.' });
+        let pending;
+        try { pending = await sendPendingEmailLink(user, address); } catch {
+            console.error('[auth] email_delivery_failed');
+            return res.status(503).json({ success: false, message: EMAIL_NOT_SENT });
+        }
+        await User.updateOne({ _id: user._id, pendingEmail: address }, { $set: pending });
+        return res.json({ success: true, message: 'Đã gửi lại liên kết xác minh.' });
+    } catch (error) { return failure(res, 'email_change_resend_failed', error); }
+});
+router.post('/email-change/cancel', protect, async (req, res) => {
+    try {
+        await User.updateOne({ _id: req.user.id }, { $unset: PENDING_EMAIL_CLEARED });
+        return res.json({ success: true, message: 'Đã hủy yêu cầu đổi email.' });
+    } catch (error) { return failure(res, 'email_change_cancel_failed', error); }
+});
+
 router.put('/profile', protect, async (req, res) => {
     try {
         const { name, email, avatar, currentPassword, newPassword } = req.body || {};
@@ -429,6 +500,26 @@ router.put('/profile', protect, async (req, res) => {
         if (avatar && Buffer.byteLength(avatar, 'utf8') > 1.5 * 1024 * 1024) {
             return res.status(400).json({ success: false, message: 'Kích thước ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn 1MB.' });
         }
+        // Kiểm mật khẩu ngoài transaction (bcrypt chậm). Bên trong, authVersion phải còn đúng như lúc xác thực
+        // phiên, nên mật khẩu vừa kiểm vẫn là mật khẩu hiện hành.
+        const requestedEmail = email === undefined ? req.user.email : normalizeEmail(email);
+        const changedEmail = requestedEmail !== req.user.email;
+        const sensitive = Boolean(newPassword) || changedEmail;
+        if (sensitive) {
+            if (!req.user.hasPassword) return passwordNotSet(res);
+            if (!await passwordMatches(req.user.id, currentPassword)) return res.status(400).json({ success: false,
+                message: 'Cần mật khẩu hiện tại chính xác để đổi email/mật khẩu.' });
+        }
+        const passwordHash = newPassword ? await bcrypt.hash(newPassword, passwordHashCost()) : null;
+        let pending = null;
+        if (changedEmail) {
+            if (!mailReady()) return mailUnavailable(res);
+            if (await User.exists({ email: requestedEmail })) return emailTaken(res);
+            try { pending = await sendPendingEmailLink(req.user, requestedEmail); } catch {
+                console.error('[auth] email_delivery_failed');
+                return res.status(503).json({ success: false, message: EMAIL_NOT_SENT });
+            }
+        }
         const result = await runWithTransaction(async session => {
             const user = await User.findById(req.user.id).select('+password +authVersion ' + OAUTH_FIELDS).session(session);
             const currentSession = await AuthSession.findById(req.authSession._id).session(session);
@@ -437,29 +528,20 @@ router.put('/profile', protect, async (req, res) => {
                 (user.authVersion || 0) !== req.authSession.authVersion) {
                 const error = new Error('Session changed.'); error.status = 401; throw error;
             }
-            const changedEmail = email !== undefined && normalizeEmail(email) !== user.email;
-            if (newPassword || changedEmail) {
-                if (!user.password) {
-                    const error = new Error('Password not set.'); error.status = 400; error.code = 'PASSWORD_NOT_SET'; throw error;
-                }
-                if (typeof currentPassword !== 'string' || Buffer.byteLength(currentPassword) > 72 ||
-                    !await bcrypt.compare(currentPassword, user.password)) {
-                    const error = new Error('Current password required.'); error.status = 400; throw error;
-                }
+            if (sensitive) {
                 user.authVersion = (user.authVersion || 0) + 1;
                 user.passwordChangedAt = new Date();
                 user.resetPasswordToken = undefined;
                 user.resetPasswordExpiry = undefined;
+                // Đổi mật khẩu là việc người dùng làm khi nghi bị xâm nhập, nên email chờ có sẵn cũng bị hủy;
+                // yêu cầu đổi email mới (nếu có) thay chỗ nó. `email` chỉ đổi khi link được mở.
+                Object.assign(user, { pendingEmail: undefined, pendingEmailToken: undefined, pendingEmailExpiry: undefined, ...pending });
             }
-            if (newPassword) user.password = await bcrypt.hash(newPassword, passwordHashCost());
-            if (changedEmail) {
-                user.email = normalizeEmail(email); user.emailVerified = false;
-                user.emailVerificationToken = undefined; user.emailVerificationExpiry = undefined;
-            }
+            if (newPassword) user.password = passwordHash;
             if (name !== undefined) user.name = name.trim();
             if (avatar !== undefined) user.avatar = avatar;
             await user.save({ session });
-            if (newPassword || changedEmail) {
+            if (sensitive) {
                 // Rotate the credential itself: upgrading the old session's
                 // authVersion would also preserve every stolen copy of it.
                 await AuthSession.deleteOne({ _id: currentSession._id }, { session });
@@ -471,9 +553,7 @@ router.put('/profile', protect, async (req, res) => {
             user: publicUser(result.user),
             csrfToken: result.issued ? setSession(req, res, result.issued) : issueCsrf(req, res) });
     } catch (error) {
-        if (error.code === 'PASSWORD_NOT_SET') return passwordNotSet(res);
-        if ([400, 401].includes(error.status)) return res.status(error.status).json({ success: false,
-            message: error.status === 400 ? 'Cần mật khẩu hiện tại chính xác để đổi email/mật khẩu.' : 'Phiên đăng nhập đã thay đổi.' });
+        if (error.status === 401) return res.status(401).json({ success: false, message: 'Phiên đăng nhập đã thay đổi.' });
         return failure(res, 'profile_update_failed', error);
     }
 });

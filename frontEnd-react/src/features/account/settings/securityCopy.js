@@ -1,6 +1,9 @@
-// Text for two-factor sign-in, signed-in devices and backup restore in Settings.
+// Text for changing the sign-in email, two-factor sign-in, signed-in devices and backup restore in Settings.
 const COPY = {
   vi: {
+    pendingEmail: (email) => `Đang chờ xác minh ${email}`,
+    pendingEmailHint: 'Đã gửi thư tới địa chỉ này. Email đăng nhập chỉ đổi sau khi bạn mở liên kết trong thư; cho tới lúc đó hãy dùng email hiện tại.',
+    pendingEmailResend: 'Gửi lại thư', pendingEmailResent: 'Đã gửi lại. Hãy kiểm tra hộp thư, cả mục thư rác.', pendingEmailCancel: 'Hủy đổi email',
     tfaTitle: 'Xác thực hai lớp (2FA)', tfaOn: 'Đang bật', tfaOff: 'Đang tắt',
     tfaHint: 'Hỏi thêm mã 6 số khi đăng nhập',
     tfaIntro: 'Khi đăng nhập, ngoài mật khẩu bạn cần thêm mã 6 số từ ứng dụng xác thực (Google Authenticator, Microsoft Authenticator, Authy, 1Password…).',
@@ -32,6 +35,9 @@ const COPY = {
     noPasswordSent: (email) => `Đã gửi yêu cầu. Hãy mở liên kết trong email gửi tới ${email} để tạo mật khẩu (liên kết có hạn 15 phút).`
   },
   en: {
+    pendingEmail: (email) => `Waiting for ${email} to be verified`,
+    pendingEmailHint: 'We sent a message to that address. Your sign-in email changes only after you open the link in it; until then keep using the current one.',
+    pendingEmailResend: 'Send again', pendingEmailResent: 'Sent again. Check your inbox and the spam folder.', pendingEmailCancel: 'Cancel email change',
     tfaTitle: 'Two-factor sign-in (2FA)', tfaOn: 'On', tfaOff: 'Off',
     tfaHint: 'Asks for a 6-digit code when you sign in',
     tfaIntro: 'When signing in you will need your password plus a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, Authy, 1Password…).',
@@ -63,6 +69,9 @@ const COPY = {
     noPasswordSent: (email) => `Request sent. Open the link in the email sent to ${email} to create your password (the link lasts 15 minutes).`
   },
   'zh-CN': {
+    pendingEmail: (email) => `正在等待验证 ${email}`,
+    pendingEmailHint: '我们已向该地址发送邮件。打开邮件中的链接后，登录邮箱才会更改；在此之前请继续使用当前邮箱。',
+    pendingEmailResend: '重新发送', pendingEmailResent: '已重新发送。请检查收件箱和垃圾邮件。', pendingEmailCancel: '取消更改邮箱',
     tfaTitle: '两步验证 (2FA)', tfaOn: '已开启', tfaOff: '已关闭',
     tfaHint: '登录时额外输入 6 位验证码',
     tfaIntro: '登录时除密码外，还需输入身份验证器应用（Google Authenticator、Microsoft Authenticator、Authy、1Password 等）生成的 6 位验证码。',

@@ -2,6 +2,7 @@ import React from 'react';
 import { Button } from '../../../components/ui/Button';
 import { CheckOutlineIcon } from '../../../components/ui/AppIcons';
 import { AVATAR_PRESETS } from './avatarPresets';
+import { PendingEmailNotice } from './SecurityExtras';
 
 export function SettingsProfileTab({ activeTab, avatar, currentPassword, email, fileInputRef, handleCancelProfile, handleFileChange, handleSaveProfile, isProfileDirty, isProfileSaving, name, profileMsg, setAvatar, setCurrentPassword, setEmail, setName, setShowPresetPicker, showPresetPicker, user, userInitials }) {
   return (activeTab === 'profile' && (
@@ -121,6 +122,8 @@ export function SettingsProfileTab({ activeTab, avatar, currentPassword, email, 
         </div>
       </div>
   
+      <PendingEmailNotice />
+
       {email.trim().toLowerCase() !== user?.email && (
         <div className="account-form-group">
           <label htmlFor="acc-email-password" className="account-label">Mật khẩu hiện tại để đổi email</label>

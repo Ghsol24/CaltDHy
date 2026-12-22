@@ -27,7 +27,7 @@ const { DEFAULT_SIDEBAR_PINNED_GROUPS } = require('../utils/cashFlowPreferences'
 const { PROVIDERS, providerConfig, enabledProviders, redirectBase, newAttempt, authorizationUrl, fetchProfile } = require('../utils/oauthProviders');
 const { writeTicket, readTicket, clearTicket } = require('../utils/oauthTickets');
 
-const USER_FIELDS = '+password +authVersion +oauth.googleId +oauth.facebookId';
+const USER_FIELDS = '+password +authVersion +pendingEmail +oauth.googleId +oauth.facebookId';
 const EXPIRED = 'Phiên liên kết đã hết hạn. Hãy đăng nhập lại bằng Google hoặc Facebook.';
 // Ngôn ngữ giao diện lúc bấm nút: tài khoản mới tạo qua Google/Facebook nhận thông báo bằng đúng ngôn ngữ đó.
 const LOCALES = ['vi', 'en', 'zh-CN'];

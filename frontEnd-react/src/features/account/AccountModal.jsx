@@ -275,14 +275,18 @@ export function AccountModal() {
     setProfileMsg({ type: '', text: '' });
 
     try {
-      await updateProfile({
+      // Email chỉ gửi kèm khi người dùng đổi nó: nếu gửi luôn thì tab còn giữ email cũ sẽ xin đổi ngược lại.
+      const emailChanged = email.trim().toLowerCase() !== user?.email;
+      const { user: saved } = await updateProfile({
         name: name.trim(),
-        email: email.trim(),
-        ...(email.trim().toLowerCase() !== user?.email ? { currentPassword } : {}),
-        avatar: avatar
+        avatar: avatar,
+        ...(emailChanged ? { email: email.trim(), currentPassword } : {})
       });
       setCurrentPassword('');
-      setProfileMsg({ type: 'success', text: 'Hồ sơ đã được lưu thành công!' });
+      // Email đăng nhập chưa đổi cho tới khi link được mở, nên ô nhập quay về email hiện tại và khung
+      // "Đang chờ xác minh" ngay dưới ô đó nói phần còn lại.
+      setEmail(saved.email);
+      if (!emailChanged) setProfileMsg({ type: 'success', text: 'Hồ sơ đã được lưu thành công!' });
       setTimeout(() => setProfileMsg({ type: '', text: '' }), 4000);
     } catch (err) {
       setProfileMsg({ type: 'error', text: getUserErrorMessage(err, 'error.save') });

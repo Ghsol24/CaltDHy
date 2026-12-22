@@ -1143,5 +1143,35 @@ export const apiMessages = {
     "Đây là cách đăng nhập duy nhất. Hãy tạo mật khẩu trước khi gỡ.",
     "This is your only way to sign in. Create a password before unlinking it.",
     "这是您唯一的登录方式。请先创建密码再解除关联。"
+  ],
+  "Đã đổi email đăng nhập. Từ giờ hãy đăng nhập bằng email mới.": [
+    "Đã đổi email đăng nhập. Từ giờ hãy đăng nhập bằng email mới.",
+    "Your sign-in email has been changed. Use the new email from now on.",
+    "登录邮箱已更改。请从现在起使用新邮箱登录。"
+  ],
+  "Email này đã được dùng cho một tài khoản khác.": [
+    "Email này đã được dùng cho một tài khoản khác.",
+    "This email is already used by another account.",
+    "此邮箱已被其他账户使用。"
+  ],
+  "Chưa gửi được thư tới email mới nên email đăng nhập chưa thay đổi. Vui lòng thử lại sau.": [
+    "Chưa gửi được thư tới email mới nên email đăng nhập chưa thay đổi. Vui lòng thử lại sau.",
+    "The email to your new address could not be sent, so your sign-in email has not changed. Please try again later.",
+    "未能向新邮箱发送邮件，因此登录邮箱未更改。请稍后重试。"
+  ],
+  "Không có email nào đang chờ xác minh.": [
+    "Không có email nào đang chờ xác minh.",
+    "No email is waiting to be verified.",
+    "没有等待验证的邮箱。"
+  ],
+  "Đã gửi lại liên kết xác minh.": [
+    "Đã gửi lại liên kết xác minh.",
+    "The verification link was sent again.",
+    "验证链接已重新发送。"
+  ],
+  "Đã hủy yêu cầu đổi email.": [
+    "Đã hủy yêu cầu đổi email.",
+    "The email change was cancelled.",
+    "已取消更改邮箱。"
   ]
 };
