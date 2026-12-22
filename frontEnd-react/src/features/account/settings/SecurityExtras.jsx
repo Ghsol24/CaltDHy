@@ -198,6 +198,7 @@ export function CreatePasswordPanel() {
   const { lang } = useTranslation();
   const copy = getSecurityCopy(lang);
   const email = useAuthStore((state) => state.user?.email || '');
+  const emailVerified = useAuthStore((state) => state.user?.emailVerified === true);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
@@ -210,6 +211,7 @@ export function CreatePasswordPanel() {
   return <>
     <SettingsRow icon="security" title={copy.noPasswordTitle} hint={copy.noPasswordBody} />
     <SettingsRowPanel>
+    {!emailVerified && <p className="security-text">{copy.noPasswordUnverified}</p>}
     {error && <div className="account-feedback-msg error" role="alert">{error}</div>}
     {sent && <div className="account-feedback-msg success" role="status">{copy.noPasswordSent(email)}</div>}
     <div><Button type="button" variant="primary" size="lg" onClick={send} loading={busy} disabled={busy || sent}>

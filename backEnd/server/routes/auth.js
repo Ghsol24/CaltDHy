@@ -301,16 +301,32 @@ router.post('/reset-password', async (req, res) => {
             return res.status(400).json({ success: false, message: 'Thông tin không hợp lệ. Mật khẩu cần 12 ký tự, tối đa 72 byte.' });
         }
         const password = await bcrypt.hash(newPassword, passwordHashCost());
-        // One atomic consume: concurrent requests cannot both use the same token.
-        const user = await User.findOneAndUpdate({
-            email: normalizeEmail(email), resetPasswordToken: hash(token),
-            resetPasswordExpiry: { $gt: new Date() }
-        }, {
-            $set: { password, passwordChangedAt: new Date() }, $inc: { authVersion: 1 },
-            $unset: { resetPasswordToken: '', resetPasswordExpiry: '' }
+        // One transaction: concurrent requests cannot both use the same token, and a failure half-way
+        // leaves the old password, the links and the token untouched.
+        const result = await runWithTransaction(async session => {
+            const before = await User.findOneAndUpdate({
+                email: normalizeEmail(email), resetPasswordToken: hash(token),
+                resetPasswordExpiry: { $gt: new Date() }
+            }, {
+                // Mở được link trong thư nghĩa là làm chủ hộp thư này.
+                $set: { password, passwordChangedAt: new Date(), emailVerified: true }, $inc: { authVersion: 1 },
+                $unset: { resetPasswordToken: '', resetPasswordExpiry: '', emailVerificationToken: '',
+                    emailVerificationExpiry: '', ...PENDING_EMAIL_CLEARED }
+            }, { session, returnDocument: 'before' }).select(OAUTH_FIELDS).lean();
+            if (!before) return null;
+            if (before.emailVerified === true) return { cleared: false };
+            // Email chưa từng được xác minh: người tạo tài khoản có thể không phải chủ hộp thư. Gỡ mọi đường
+            // vào và thiết bị họ đã cài sẵn, nếu không họ vẫn đăng nhập được sau khi chủ thật đặt mật khẩu.
+            await User.updateOne({ _id: before._id }, { $set: { 'twoFactor.enabled': false, 'twoFactor.lastStep': 0 },
+                $unset: { 'oauth.googleId': '', 'oauth.facebookId': '', 'twoFactor.secret': '',
+                    'twoFactor.pendingSecret': '', 'twoFactor.recoveryCodes': '' } }, { session });
+            await PushSubscription.deleteMany({ userId: before._id }, { session });
+            return { cleared: Boolean(before.oauth?.googleId || before.oauth?.facebookId || before.twoFactor?.enabled) };
         });
-        if (!user) return res.status(400).json({ success: false, message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
-        return res.json({ success: true, message: 'Đã đặt lại mật khẩu. Vui lòng đăng nhập lại.' });
+        if (!result) return res.status(400).json({ success: false, message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
+        return res.json({ success: true, message: result.cleared
+            ? 'Đã đặt lại mật khẩu. Email này trước đó chưa được xác minh nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Vui lòng đăng nhập lại.'
+            : 'Đã đặt lại mật khẩu. Vui lòng đăng nhập lại.' });
     } catch (error) { return failure(res, 'reset_password_failed', error); }
 });
 

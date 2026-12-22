@@ -1173,5 +1173,10 @@ export const apiMessages = {
     "Đã hủy yêu cầu đổi email.",
     "The email change was cancelled.",
     "已取消更改邮箱。"
+  ],
+  "Đã đặt lại mật khẩu. Email này trước đó chưa được xác minh nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Vui lòng đăng nhập lại.": [
+    "Đã đặt lại mật khẩu. Email này trước đó chưa được xác minh nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Vui lòng đăng nhập lại.",
+    "Your password has been reset. This email had never been verified, so linked Google/Facebook sign-in and two-factor sign-in were removed. Please sign in again.",
+    "密码已重置。此邮箱此前从未验证，因此已移除关联的 Google/Facebook 登录和两步验证。请重新登录。"
   ]
 };
