@@ -161,7 +161,11 @@ router.post('/restore-backup', financialRequest(async (req, res) => {
         for (const { model, backupKey } of BACKUP_LISTS) {
             if (model === Category) continue; // dựng lại theo tên ngay bên dưới, để không trùng danh mục
             const documents = relinked[backupKey] || plain(backupKey);
-            if (documents.length) await model.insertMany(documents, { ...options, ordered: true });
+            // Từng lô 1.000 bản ghi: kiểm schema cả chục nghìn bản ghi một lượt làm request của người khác phải chờ
+            // 3–4 giây; chia lô thì còn khoảng 0,3 giây. Vẫn cùng một transaction nên sai ở lô nào cũng hủy hết.
+            for (let start = 0; start < documents.length; start += 1000) {
+                await model.insertMany(documents.slice(start, start + 1000), { ...options, ordered: true });
+            }
         }
         for (const name of categoryNames) await Category.ensureCategorySafe(req.user.id, name);
         await User.updateOne({ _id: userId }, { $set: { customCategories } }, options);
