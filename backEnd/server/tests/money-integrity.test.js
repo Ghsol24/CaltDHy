@@ -292,6 +292,24 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(history.status, 200, JSON.stringify(history.body));
     });
 
+    it('jar deposit and withdrawal history keep the order of actions on the Vietnam day', async (t) => {
+        const day = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+        t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T15:00:00+07:00') });
+        const c = await client(), w = await wallet(c, 1000), j = await jar(c);
+        for (const action of ['deposit', 'withdraw']) {
+            t.mock.timers.tick(60000);
+            assert.equal((await c.send('patch', '/api/jars/' + j + '/' + action, { amount: 10, walletId: w })).status, 200);
+        }
+        const [withdraw, deposit] = (await Jar.findById(j)).history;
+        assert.deepEqual([withdraw.type, deposit.type], ['withdraw', 'deposit']);
+        assert.ok(withdraw.date > deposit.date, withdraw.date.toISOString() + ' <= ' + deposit.date.toISOString());
+        for (const entry of [withdraw, deposit]) {
+            assert.equal(entry.date.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }), day);
+        }
+        // Ngày trên sổ giao dịch vẫn là mốc ngày Việt Nam.
+        for (const row of await Transaction.find({ userId: c.userId })) assert.equal(row.toJSON().date, day);
+    });
+
     it('archive failure after settlement creation rolls back ledger, balance and receipt', async () => {
         const c = await client(), source = await wallet(c, 200), target = await wallet(c, 0);
         const key = crypto.randomUUID(), original = Wallet.prototype.save;

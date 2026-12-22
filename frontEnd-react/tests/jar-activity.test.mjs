@@ -75,3 +75,19 @@ test('helpers for averages, months and intensity', () => {
   assert.equal(intensityLevel(100, 100), 4);
   assert.equal(intensityLevel(10, 100), 1);
 });
+
+test('old date-only withdrawals and timestamped entries land on the same Vietnam day', () => {
+  const previousZone = process.env.TZ;
+  process.env.TZ = 'Asia/Ho_Chi_Minh';
+  try {
+    const events = collectJarEvents([{ id: 'j', name: 'J', history: [
+      // Ghi ở 01:00 ngày 23 giờ Việt Nam (còn là ngày 22 theo UTC).
+      { id: 'new', type: 'withdraw', amount: 10, date: '2026-12-22T18:00:00.000Z' },
+      // Dữ liệu cũ: lần rút chỉ lưu mốc ngày.
+      { id: 'old', type: 'withdraw', amount: 20, date: '2026-12-23T00:00:00.000Z' }
+    ] }]);
+    assert.deepEqual(events.map((event) => event.day), ['2026-12-23', '2026-12-23']);
+  } finally {
+    if (previousZone === undefined) delete process.env.TZ; else process.env.TZ = previousZone;
+  }
+});

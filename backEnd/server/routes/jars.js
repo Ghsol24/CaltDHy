@@ -284,7 +284,8 @@ router.patch('/:id/withdraw', financialRequest(async (req, res) => {
                 type: 'withdraw',
                 amount: amt,
                 reason: (reason || '').trim().slice(0, 200),
-                date: nowAsVietnamDateAnchor()
+                // Lịch sử hũ lưu đúng thời điểm thao tác (như khi nạp) để giữ thứ tự; client đổi ra ngày.
+                date: new Date()
             };
             const updateQuery = Jar.findOneAndUpdate(
                 { _id: req.params.id, userId: req.user.id, current: { $gte: amt } },
