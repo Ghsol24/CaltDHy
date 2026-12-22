@@ -200,6 +200,32 @@ describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency:
         assert.equal((await target.send('post', '/api/spending', { type: 'expense', walletId: wallets[0].id, amount: 1, category: 'Food', date: '2025-12-28' })).status, 201);
     });
 
+    it('accepts a full backup body up to 16MB and names the limit that was exceeded', async () => {
+        const c = await client('Large restore'), url = '/api/spending/restore-backup';
+        await wallet(c);
+        const backup = (await c.agent.get('/api/spending/export')).body.data;
+        const padded = megabytes => ({ confirm: 'RESTORE', backup: { ...backup, padding: 'x'.repeat(megabytes * 1024 * 1024) } });
+        const accepted = await c.send('post', url, padded(14));
+        assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+        const refused = await c.send('post', url, padded(17));
+        assert.equal(refused.status, 413);
+        assert.match(refused.body.message, /16 ?MB/);
+        // Chữ hoa trong đường dẫn vẫn là route khôi phục; mọi route khác giữ mức 2MB và câu của nó.
+        assert.equal((await c.send('post', '/api/Spending/Restore-Backup/', padded(3))).status, 200);
+        const other = await c.send('post', '/api/spending', { padding: 'x'.repeat(3 * 1024 * 1024) });
+        assert.equal(other.status, 413);
+        assert.match(other.body.message, /2 ?MB/);
+    });
+    it('never reads a large restore body before the session is verified', async () => {
+        const agent = request.agent(app), url = '/api/spending/restore-backup';
+        const csrf = (await agent.get('/api/auth/csrf')).body.csrfToken;
+        // keep-alive như trình duyệt: server trả lời khi thân còn đang gửi rồi đọc bỏ phần còn lại.
+        const post = body => agent.post(url).set('X-CSRF-Token', csrf).set('Connection', 'keep-alive')
+            .set('Content-Type', 'application/json').send(body);
+        // JSON hỏng chỉ bị phát hiện (400) nếu server đã đọc và phân tích thân; chưa đăng nhập thì phải là 401.
+        assert.equal((await post('{"backup":' + 'x'.repeat(3 * 1024 * 1024))).status, 401);
+        assert.equal((await agent.post(url).set('Content-Type', 'application/json').send('{broken')).status, 403);
+    });
     it('a backup carries every declared type, relinks all IDs and a reset follows the declared rule', async () => {
         const { FINANCIAL_DATA } = require('../utils/userData');
         const source = await client('Full source'), target = await client('Full target'), day = '2025-12-20';

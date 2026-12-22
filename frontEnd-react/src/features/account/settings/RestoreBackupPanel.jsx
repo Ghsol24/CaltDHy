@@ -14,7 +14,10 @@ import { getSecurityCopy } from './securityCopy';
 import { SettingsRow, SettingsRowPanel } from './SettingsRow';
 import '../../../components/ui/form-dialog.css';
 
-const MAX_FILE_BYTES = 12 * 1024 * 1024;
+// Server nhận tối đa 16MB dữ liệu gửi lên (JSON gọn). File tải về được thụt lề nên to hơn khoảng 1,5 lần:
+// đo đúng phần sẽ gửi, còn cỡ file chỉ chặn sớm thứ quá lớn để khỏi đọc vào bộ nhớ.
+const MAX_BACKUP_BYTES = 16 * 1024 * 1024;
+const MAX_FILE_BYTES = 2 * MAX_BACKUP_BYTES;
 const count = (value) => (Array.isArray(value) ? value.length : 0);
 
 /** Replace the account's financial data with a file exported by "Tải bản sao lưu". */
@@ -39,6 +42,7 @@ export function RestoreBackupPanel({ onRestored }) {
       // Accept both the downloaded file and a raw API response that still has its envelope.
       const backup = parsed?.version === 1 ? parsed : parsed?.data;
       if (!backup || backup.version !== 1 || !Array.isArray(backup.wallets) || !Array.isArray(backup.transactions)) throw new Error('backup');
+      if (new Blob([JSON.stringify({ backup, confirm: 'RESTORE' })]).size > MAX_BACKUP_BYTES) return setError(copy.restoreTooLarge);
       setConfirmText('');
       setPicked({ name: file.name, backup });
     } catch { setError(copy.restoreInvalid); }
@@ -61,7 +65,10 @@ export function RestoreBackupPanel({ onRestored }) {
       setPicked(null);
       addToast({ type: 'success', message: copy.restoreDone, duration: 6000 });
       onRestored?.();
-    } catch (cause) { setError(cause?.status === 400 ? getUserErrorMessage(cause) : copy.failed); }
+    } catch (cause) {
+      if (cause?.status === 413) setError(copy.restoreTooLarge);
+      else setError(cause?.status === 400 ? getUserErrorMessage(cause) : copy.failed);
+    }
     finally { setBusy(false); }
   };
 

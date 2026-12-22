@@ -94,6 +94,11 @@ try {
     throw new Error('Invalid server configuration.');
 }
 
+const DEFAULT_BODY_LIMIT = 2 * 1024 * 1024;
+// 16MB chứ không hơn: đo trên server thật, khôi phục 20.000 giao dịch + 10.000 bản sửa (16,6MB) đẩy bộ nhớ
+// lên ~470MB, còn 20.000 + 20.000 (25MB) lên ~520MB, vượt 512MB của Render gói free.
+// Đổi số này thì đổi cả câu báo 413 bên dưới và MAX_BACKUP_BYTES ở RestoreBackupPanel.jsx.
+const RESTORE_BODY_LIMIT = 16 * 1024 * 1024;
 mongoose.set('bufferCommands', false);
 mongoose.set('autoCreate', false);
 mongoose.set('autoIndex', false);
@@ -186,9 +191,12 @@ const authLimiters = [
 ];
 
 app.use('/api', csrfProtection);
-// Một file sao lưu đầy đủ lớn hơn giới hạn 2MB chung; chỉ riêng đường dẫn khôi phục được nới.
-app.use('/api/spending/restore-backup', express.json({ limit: '12mb' }));
-app.use(express.json({ limit: '2mb' }));
+// Một file sao lưu đầy đủ lớn hơn giới hạn 2MB chung; chỉ riêng đường dẫn khôi phục được nới. Thân lớn chỉ
+// được đọc SAU khi phiên đã xác thực, để người chưa đăng nhập không bắt server nhận và phân tích hàng chục MB.
+// Bộ phân tích 2MB bên dưới tự bỏ qua thân đã đọc ở đây.
+app.post('/api/spending/restore-backup', checkDbReady,
+    require('./middleware/authMiddleware').protect, express.json({ limit: RESTORE_BODY_LIMIT }));
+app.use(express.json({ limit: DEFAULT_BODY_LIMIT }));
 function checkDbReady(req, res, next) {
     if (mongoose.connection.readyState !== 1) {
         return res.status(503).json({
@@ -277,7 +285,10 @@ app.use((err, req, res, next) => {
         event = 'origin_denied';
     } else if (err.type === 'entity.too.large') {
         status = 413;
-        message = 'Dung lượng yêu cầu quá lớn. Vui lòng giảm kích thước dữ liệu (tối đa 2MB).';
+        // err.limit là giới hạn của chính bộ phân tích đã từ chối, nên câu báo đúng theo từng đường dẫn.
+        message = err.limit > DEFAULT_BODY_LIMIT
+            ? 'File sao lưu quá lớn để khôi phục (tối đa 16MB).'
+            : 'Dung lượng yêu cầu quá lớn. Vui lòng giảm kích thước dữ liệu (tối đa 2MB).';
         event = 'body_too_large';
     } else if (err.type === 'entity.parse.failed' || err instanceof URIError) {
         status = 400;
