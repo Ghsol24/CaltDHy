@@ -1,6 +1,7 @@
 import { getUserErrorMessage } from '../../utils/userErrors';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { CategoryMark } from '../../components/ui/CategoryMark';
+import { budgetsSeenOnOpen } from '../../utils/budgetSeen';
 import { Button } from '../../components/ui/Button';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useTransactionStore } from '../../stores/useTransactionStore';
@@ -120,6 +121,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
   const addTriggerRef = useRef(null);
   const deleteTriggerRef = useRef(null);
   const prevIsOpenRef = useRef(false);
+  const seenRef = useRef(null);
 
 
   const activeMonthStr = selectedMonth || getLocalMonthString();
@@ -133,6 +135,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
   useEffect(() => {
     if (isOpen && !prevIsOpenRef.current) {
       const currentCats = expenseCategories && expenseCategories.length > 0 ? expenseCategories : [];
+      seenRef.current = budgetsSeenOnOpen(budgets, useTransactionStore.getState().budgetCategoryBase, currentCats);
       const knownNames = new Set(currentCats.map((c) => c.name.toLowerCase()));
       const list = [...currentCats];
 
@@ -346,7 +349,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
 
     setIsSubmitting(true);
     try {
-      await updateBudgetsAndCategories(payload, finalCategories, activeMonthStr);
+      await updateBudgetsAndCategories(payload, finalCategories, activeMonthStr, seenRef.current);
       setIsSubmitting(false);
       onClose();
       addToast({ type: 'success', message: `Đã cập nhật hạn mức ${monthDisplay}!`, duration: 4000 });
