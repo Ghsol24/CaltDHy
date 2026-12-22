@@ -11,6 +11,7 @@ const { runWithTransaction } = require('../utils/mongoTransaction');
 const { getWalletBalance, getAllWalletBalances } = require('../utils/walletBalance');
 const { isValidVNDAmount, isFiniteInteger } = require('../utils/money');
 const { normalizeLocale, formatBaseCurrency } = require('../utils/i18n');
+const { nowAsVietnamDateAnchor } = require('../utils/localDate');
 
 // Tất cả routes wallets đều cần xác thực JWT
 router.use(protect);
@@ -242,7 +243,7 @@ router.post('/:id/archive', financialRequest(async (req, res) => {
                         userId: req.user.id,
                         type: 'transfer',
                         amount: currentBalance,
-                        date: new Date().toISOString().slice(0, 10),
+                        date: nowAsVietnamDateAnchor(),
                         walletId: id,
                         toWalletId: transferToWalletId,
                         category: 'Chuyển tiền',

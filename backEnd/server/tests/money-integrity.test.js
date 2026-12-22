@@ -174,6 +174,21 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(fees.length, 1); assert.equal(fees[0].amount, 7); assert.equal(fees[0].type, 'expense');
     });
 
+    it('closing a wallet at 01:00 Vietnam time dates the settlement on the Vietnam day', async (t) => {
+        // 01:00 giờ Việt Nam ngày mai = 18:00 UTC hôm nay; ngày mai để phiên đăng nhập vẫn còn hạn.
+        const day = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+        t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T01:00:00+07:00') });
+        const c = await client(), source = await wallet(c, 200), target = await wallet(c, 0);
+        const response = await c.send('post', '/api/wallets/' + source + '/archive', { transferToWalletId: target });
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        const settlement = await Transaction.findOne({ userId: c.userId });
+        assert.equal(settlement.toJSON().date, day);
+        // Cụm sổ nhận ra khoản tất toán theo đúng hình dạng này.
+        assert.equal(settlement.systemGenerated, true);
+        assert.equal(settlement.type, 'transfer');
+        assert.ok(settlement.walletId && settlement.toWalletId && !settlement.jarId && !settlement.installmentId);
+    });
+
     it('archive failure after settlement creation rolls back ledger, balance and receipt', async () => {
         const c = await client(), source = await wallet(c, 200), target = await wallet(c, 0);
         const key = crypto.randomUUID(), original = Wallet.prototype.save;
