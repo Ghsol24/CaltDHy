@@ -33,6 +33,28 @@ assert.ok(assetNames.some((asset) => asset.startsWith('AnalyticsView-') && asset
 assert.ok(assetNames.some((asset) => asset.startsWith('JarsView-') && asset.endsWith('.js')),
   'Jars phải được tách thành chunk tải theo nhu cầu.');
 
+// Font tự lưu: không còn yêu cầu nào tới Google, chỉ nạp sẵn một file và dùng được khi mất mạng.
+const cssText = assetNames.filter((name) => name.endsWith('.css'))
+  .map((name) => fs.readFileSync(path.join(distDir, 'assets', name), 'utf8')).join('\n');
+assert.doesNotMatch(html + cssText, /fonts\.(?:googleapis|gstatic)\.com/, 'Font không được tải từ Google.');
+const fontPreloads = [...html.matchAll(/<link[^>]+rel="preload"[^>]*>/g)].map((match) => match[0])
+  .filter((tag) => /as="font"/.test(tag));
+assert.equal(fontPreloads.length, 1, 'Nạp sẵn đúng 1 file font.');
+assert.match(fontPreloads[0], /crossorigin/, 'Thiếu crossorigin thì trình duyệt tải font hai lần.');
+const preloaded = fontPreloads[0].match(/href="\/(assets\/[^"]+\.woff2)"/)?.[1];
+assert.ok(preloaded && fs.existsSync(path.join(distDir, preloaded)), 'File nạp sẵn phải có trong bản build.');
+assert.ok(cssText.includes(preloaded), 'File nạp sẵn phải đúng là file CSS dùng.');
+const serviceWorker = fs.readFileSync(path.join(distDir, 'sw.js'), 'utf8');
+for (const family of ['inter', 'jetbrains-mono']) {
+  for (const subset of ['latin', 'latin-ext', 'vietnamese']) {
+    const name = assetNames.find((asset) => asset.startsWith(`${family}-${subset}-wght-normal-`) && asset.endsWith('.woff2'));
+    assert.ok(name, `Thiếu font ${family} bộ chữ ${subset}.`);
+    // latin-ext chỉ cần cho chữ hiếm (tiếng Việt nằm ở bộ riêng) nên không chiếm chỗ cache cài sẵn.
+    assert.equal(serviceWorker.includes(`assets/${name}`), subset !== 'latin-ext', `Cache cài sẵn sai với ${name}.`);
+  }
+}
+assert.equal(assetNames.filter((name) => name.endsWith('.woff2')).length, 6, 'Chỉ đóng gói 3 bộ chữ cần dùng.');
+
 console.log(JSON.stringify({
   entryBytes,
   initialJsBytes,

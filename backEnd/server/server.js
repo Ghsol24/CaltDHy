@@ -110,8 +110,8 @@ app.use(helmet({
             scriptSrc: ["'self'"],
             scriptSrcAttr: ["'none'"],
             // React uses inline styles; scripts still cannot run inline.
-            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-            fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            fontSrc: ["'self'"],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
             connectSrc: ["'self'", ...config.origins],
             objectSrc: ["'none'"],

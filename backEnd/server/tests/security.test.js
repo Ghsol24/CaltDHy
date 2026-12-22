@@ -312,6 +312,12 @@ describe('Security and financial invariants on a real replica set', { concurrenc
 });
 
 describe('Static files of the built frontend', () => {
+    it('loads fonts from this server only', async () => {
+        const page = await request(app).get('/spending/home').set('Accept', 'text/html');
+        const policy = page.headers['content-security-policy'];
+        assert.doesNotMatch(policy, /fonts\.(?:googleapis|gstatic)\.com/);
+        assert.match(policy, /font-src 'self'(;|$)/);
+    });
     it('keeps hashed assets for a year and revalidates everything that keeps its name', async () => {
         const asset = await request(app).get('/assets/index-AbCd1234.js');
         assert.equal(asset.status, 200);

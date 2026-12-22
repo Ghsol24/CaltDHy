@@ -18,7 +18,8 @@ export default defineConfig({
     registerType: 'prompt',
     includeAssets: ['push-sw.js', 'manifest.json', 'app-icon.svg', 'favicon-32.png', 'app-icon-192.png', 'app-icon-512.png', 'app-icon-maskable-512.png', 'apple-touch-icon.png'],
     workbox: {
-      globPatterns: ['**/*.{js,css,html}'],
+      // Font: chỉ cài sẵn latin và vietnamese (chữ nào của app cũng cần); latin-ext tải khi gặp chữ hiếm.
+      globPatterns: ['**/*.{js,css,html}', 'assets/*-{latin,vietnamese}-wght-normal-*.woff2'],
       navigateFallback: '/index.html',
       navigateFallbackDenylist: [/^\/api(?:\/|$)/],
       runtimeCaching: [],
