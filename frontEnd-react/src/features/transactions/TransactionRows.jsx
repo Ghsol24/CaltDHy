@@ -5,7 +5,8 @@ import { isJarTransaction, splitTitle, transactionParties } from '../../utils/tr
 import { useTranslation } from '../../i18n/useTranslation';
 import { formatCurrency, formatDate, formatRelativeDate } from '../../utils/formatters';
 import { transactionTotal } from '../../utils/transactionInsights';
-import { CategoryOutlineIcon, Icon } from '../../components/ui/AppIcons';
+import { Icon, JarOutlineIcon } from '../../components/ui/AppIcons';
+import { CategoryMark } from '../../components/ui/CategoryMark';
 import { WalletOutlineIcon } from '../../components/ui/WalletOutlineIcon';
 import './transaction-inspection.css';
 import { TransactionItem } from './TransactionItem';
@@ -36,7 +37,8 @@ export function TransactionRows({ transactions, onEdit, onManage, showDate = fal
       const description = shown.title || label(transaction.category);
       const categoryIcon = <span className={`transaction-inspection-icon is-${transaction.type}`} aria-hidden="true">
         {isWalletCreation ? <WalletOutlineIcon size={19} />
-          : <CategoryOutlineIcon name={transaction.category || transaction.type} size={19} />}
+          : isJarTransaction(transaction) ? <JarOutlineIcon size={19} />
+            : <CategoryMark name={transaction.category || transaction.type} size={19} />}
       </span>;
       const walletBadge = <span className="transaction-inspection-wallet">
         <Icon name="walletAlt" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />{walletName}
@@ -135,7 +137,7 @@ function LedgerDays({ transactions, onEdit, onManage, parties }) {
             key={transaction.id}
             className={`transaction-ledger-row${isJar || shown.kind ? ' has-split-title' : ''}`}
             tone={tone}
-            icon={isWalletCreation ? <WalletOutlineIcon size={19} /> : undefined}
+            icon={isWalletCreation ? <WalletOutlineIcon size={19} /> : isJar ? <JarOutlineIcon size={18} /> : undefined}
             markName={transaction.category || transaction.type}
             title={shown.title || label(transaction.category)}
             hint={transaction.desc}

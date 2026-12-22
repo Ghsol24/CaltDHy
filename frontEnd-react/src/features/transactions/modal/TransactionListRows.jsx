@@ -4,7 +4,7 @@ import { CategoryMark } from '../../../components/ui/CategoryMark';
 import { CalendarPanel, CustomDatePicker } from '../../../components/ui/CustomDatePicker';
 import { CustomWalletDropdown } from '../../../components/ui/CustomWalletDropdown';
 import { useAnchoredPlacement } from '../../../hooks/useAnchoredPlacement';
-import { CategoryOutlineIcon, CheckOutlineIcon } from '../../../utils/categoryIcons';
+import { CheckOutlineIcon } from '../../../utils/categoryIcons';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { CategoryPickerList } from '../TransactionMobileFields';
 import { shiftIsoDays } from './relativeDay';
@@ -122,7 +122,7 @@ export function TransactionCategoryRow({ type, category, categories, metrics, se
         disabled={empty}
         onClick={() => setOpen(!open)}
       >
-        <span className="txn-row__icon" aria-hidden="true"><CategoryOutlineIcon name={category} size={18} /></span>
+        <span className="txn-row__icon" aria-hidden="true"><CategoryMark name={category} size={18} /></span>
         <span className="txn-row__label">{rowLabel}</span>
         <span className="txn-row__value">{empty ? copy.noCategories : category ? label(category) : copy.chooseCategory}</span>
         <Chevron open={open} />

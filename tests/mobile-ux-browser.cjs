@@ -569,8 +569,20 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     const bill = await send('post', '/api/jars/installments', { name: 'Tiền nhà trọ sinh viên', icon: 'home', cycle: 'monthly',
       amount: 4200000, walletId, category: 'Housing & Bills', nextDueDate: '2026-12-28' });
     await send('patch', `/api/jars/installments/${bill._id || bill.id}/pay`, { walletId, period: '2026-12-28' });
+    for (const [category, desc] of [['Coffee', 'Cà phê sữa đá'], ['Thú cưng', 'Hạt cho mèo']]) {
+      await send('post', '/api/spending', { walletId, type: 'expense', amount: 35000, category, desc, date: '2026-10-13' });
+    }
 
     const phone = await context.newPage();
+    // Cách vẽ của một biểu tượng, bỏ qua cỡ: hai nơi cùng một danh mục phải cùng nét.
+    const drawing = (locator) => locator.evaluate(node => [...node.querySelectorAll('svg *, .category-mark-letter')]
+      .map(part => part.getAttribute('d') || part.getAttribute('points') || part.textContent.trim() || part.outerHTML).join('|'));
+    const JAR = 'M6 5h12';
+    const jarIcons = async (scope, label) => {
+      const rows = scope.locator('.txn-item', { hasText: /hũ/i });
+      await expect(rows.first()).toBeVisible();
+      for (const row of await rows.all()) assert.ok((await drawing(row.locator('.txn-item__icon'))).includes(JAR), `${label}: a jar row shows the jar`);
+    };
     const desk = await browser.newContext({ baseURL: 'http://127.0.0.1:' + server.address().port, locale: 'vi-VN',
       timezoneId: 'Asia/Ho_Chi_Minh', serviceWorkers: 'block', viewport: { width: 1280, height: 900 },
       storageState: await context.storageState() });
@@ -602,6 +614,21 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
       const route = history.locator('.txn-item', { hasText: 'Nạp định kỳ' }).locator('.txn-item__meta');
       assert.ok(await route.evaluate(node => node.scrollWidth <= node.clientWidth), 'the jar route wraps instead of being cut');
       await phone.screenshot({ path: path.join(evidence, 'history-jar-rows.png') });
+      await jarIcons(history, 'History');
+      // Danh mục đã chọn trong form trên điện thoại vẽ đúng như dòng của nó trong danh sách.
+      for (const desc of ['Cà phê sữa đá', 'Hạt cho mèo']) {
+        const row = history.locator('.txn-item', { hasText: desc });
+        await expect(row).toBeVisible();
+        const listed = await drawing(row.locator('.txn-item__icon'));
+        await row.click();
+        const form = phone.getByRole('dialog');
+        assert.equal(await drawing(form.locator('.txn-category-summary__icon')), listed, `${desc}: one icon in the list and in the form`);
+        if (desc === 'Cà phê sữa đá') assert.ok(!listed.startsWith('C'), 'Coffee has a drawn cup, not a letter');
+        await form.locator('.txn-category-summary').click();
+        const option = phone.locator('.txn-cat-option.is-selected .txn-cat-option__icon');
+        assert.equal(await drawing(option), listed, `${desc}: one icon in the category sheet too`);
+        await phone.goto('/spending/analytics/transactions');
+      }
 
       await phone.goto('/spending/home');
       const recent = phone.locator('.home-txns-list');
@@ -618,6 +645,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
       await expect(pane).toContainText('Nhận từ Hũ Du lịch Đà Lạt');
       assert.doesNotMatch(await pane.innerText(), wrong);
       await wide.screenshot({ path: path.join(evidence, 'wallet-jar-rows.png') });
+      await jarIcons(pane, 'Wallets');
     } finally { await phone.close(); await desk.close(); }
   });
   assert.deepEqual(errors, [], 'No unhandled browser errors in normal flows');

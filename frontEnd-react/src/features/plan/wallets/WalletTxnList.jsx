@@ -4,7 +4,7 @@ import { useWalletStore } from '../../../stores/useWalletStore';
 import { useJarStore } from '../../../stores/useJarStore';
 import { isJarTransaction, splitTitle, transactionParties } from '../../../utils/transactionTitle';
 import { isLockedTransaction } from '../../transactions/useDeleteTransaction';
-import { Icon } from '../../../components/ui/AppIcons';
+import { Icon, JarOutlineIcon } from '../../../components/ui/AppIcons';
 import { formatCurrency, formatRelativeDate } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { walletDelta } from './walletDetailData';
@@ -54,6 +54,7 @@ export function WalletTxnList({ transactions, walletId, walletMap, onOpen }) {
         return (
           <TransactionItem
             key={tx.id || index}
+            icon={isJar ? <JarOutlineIcon size={18} /> : undefined}
             markName={isTransfer ? 'transfer' : tx.category}
             tone={tone}
             className={isJar || shown.kind ? 'has-split-title' : ''}

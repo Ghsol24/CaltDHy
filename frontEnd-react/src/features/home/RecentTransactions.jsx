@@ -12,7 +12,7 @@ import { formatCurrency, formatRelativeDate } from '../../utils/formatters';
 import { isLockedTransaction, useDeleteTransaction } from '../transactions/useDeleteTransaction';
 import { useTranslation } from '../../i18n/useTranslation';
 
-import { Icon } from '../../components/ui/AppIcons';
+import { Icon, JarOutlineIcon } from '../../components/ui/AppIcons';
 export const RecentTransactions = React.memo(function RecentTransactions({ limit = 5 }) {
   const { t, label, lang } = useTranslation();
   const transactions = useTransactionStore((s) => s.transactions);
@@ -101,6 +101,7 @@ export const RecentTransactions = React.memo(function RecentTransactions({ limit
               return (
                 <TransactionItem
                   key={txn.id || index}
+                  icon={isJar ? <JarOutlineIcon size={18} /> : undefined}
                   markName={isTransfer ? 'transfer' : txn.category}
                   tone={tone}
                   className={isJar || shown.kind ? 'has-split-title' : ''}
