@@ -244,7 +244,7 @@ describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency:
         assert.deepEqual(Object.values(await getAllWalletBalances(target.userId)).sort(), Object.values(await getAllWalletBalances(source.userId)).sort());
         assert.deepEqual(await snapshot(source), before, 'khôi phục không được đụng tài khoản nguồn');
 
-        await must(200, target.send('post', '/api/spending/reset-data', {}));
+        await must(200, target.send('post', '/api/spending/reset-data', { confirm: 'RESET' }));
         const cleared = await snapshot(target);
         for (const { backupKey, reset, zero } of FINANCIAL_DATA) {
             if (reset === 'delete') assert.equal(cleared[backupKey].length, 0, backupKey);

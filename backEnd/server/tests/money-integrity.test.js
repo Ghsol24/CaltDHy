@@ -18,6 +18,9 @@ const Installment = require('../models/Installment');
 const Transaction = require('../models/Transaction');
 const Receipt = require('../models/IdempotencyReceipt');
 const MoneyLock = require('../models/MoneyLock');
+const Category = require('../models/Category');
+const Budget = require('../models/Budget');
+const User = require('../models/User');
 const { getAllWalletBalances } = require('../utils/walletBalance');
 const date = '2026-09-21';
 async function client() {
@@ -112,6 +115,57 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(await Transaction.countDocuments({ userId: c.userId }), 2);
     });
 
+    it('only expenses add expense categories, and income names stored earlier are hidden until an expense or limit uses them', async () => {
+        const c = await client(), w = await wallet(c, 1000), second = await wallet(c, 0);
+        const categories = async () => { const { data, configured } = (await c.agent.get('/api/spending/categories')).body; return { data, configured }; };
+        const add = async body => {
+            const response = await c.send('post', '/api/spending', body);
+            assert.equal(response.status, 201, JSON.stringify(response.body));
+            return response.body.data.id;
+        };
+        assert.deepEqual(await categories(), { data: [], configured: false });
+        const salary = await add(spending(w, 500, { type: 'income', category: 'Salary' }));
+        await add(spending(w, 10, { type: 'transfer', category: 'Chuyển tiền', toWalletId: second }));
+        assert.equal((await c.send('post', '/api/spending/import', { walletId: w,
+            rows: [{ date, type: 'income', amount: 5, category: 'Business', desc: 'x' }, { date, type: 'expense', amount: 5, category: 'Coffee', desc: 'y' }] })).status, 201);
+        assert.equal((await c.send('delete', '/api/spending/' + salary)).status, 200);
+        assert.equal((await c.send('post', '/api/spending/' + salary + '/restore', {})).status, 200);
+        assert.deepEqual((await Category.find({ userId: c.userId }).lean()).map(item => item.name), ['Coffee']);
+
+        // Dữ liệu lẫn từ trước bản này: chỉ ẩn lúc đọc, không sửa.
+        await add(spending(w, 5, { type: 'income', category: 'Tiền dạy thêm' }));
+        for (const name of ['Salary', 'Transfer', 'Tiền dạy thêm']) await Category.ensureCategory(c.userId, name);
+        assert.deepEqual(await categories(), { data: ['Coffee'], configured: false });
+        assert.equal(await Category.countDocuments({ userId: c.userId }), 4);
+
+        // Danh sách đã tự lập: ẩn tên thu nhập mặc định, giữ tên người dùng tự đặt.
+        await User.updateOne({ _id: c.userId }, { $set: { customCategories: ['Salary', 'Food', 'Tiền dạy thêm'] } });
+        assert.deepEqual(await categories(), { data: ['Food', 'Tiền dạy thêm'], configured: true });
+        assert.equal((await c.send('put', '/api/spending/budget?month=2099-01', { Salary: 100 })).status, 200);
+        assert.deepEqual((await categories()).data, ['Salary', 'Food', 'Tiền dạy thêm']);
+        assert.equal((await c.send('put', '/api/spending/budget?month=2099-01', { Food: 100 })).status, 200);
+        // Ẩn xong mà không còn tên nào thì coi như chưa tự lập danh sách.
+        await User.updateOne({ _id: c.userId }, { $set: { customCategories: ['Salary'] } });
+        assert.deepEqual(await categories(), { data: ['Coffee', 'Food'], configured: false });
+        await add(spending(w, 5, { category: 'salary' }));
+        assert.deepEqual(await categories(), { data: ['Salary'], configured: true });
+    });
+
+    it('an expense category the person added under an income-like name stays, unless it leaked in from income', async () => {
+        const c = await client(), w = await wallet(c, 1000), url = '/api/spending/budget?month=2099-01';
+        const load = async () => (await c.agent.get('/api/spending/categories')).body;
+        // Thêm "Business" trong hộp Hạn mức mà chưa đặt số, cũng chưa từng có khoản thu tên đó.
+        const saved = await c.send('put', url, { budgets: { Food: 5 }, base: {}, categories: ['Food', 'Business', 'Salary'], baseCategories: [] });
+        assert.deepEqual(saved.body.categories, ['Food', 'Business', 'Salary']);
+        assert.deepEqual((await load()).data, ['Food', 'Business', 'Salary']);
+        // Có khoản thu cùng tên thì đó là tên bị lẫn vào từ trước.
+        assert.equal((await c.send('post', '/api/spending', spending(w, 5, { type: 'income', category: 'Salary' }))).status, 201);
+        assert.deepEqual(await load(), { success: true, data: ['Food', 'Business'], configured: true });
+        // Lưu hạn mức từ một máy khác không làm mất "Business".
+        const again = await c.send('put', url, { budgets: { Food: 6 }, base: { Food: 5 }, categories: ['Food', 'Business'], baseCategories: ['Food', 'Business'] });
+        assert.deepEqual(again.body.categories, ['Food', 'Business']);
+    });
+
     it('budget category keys round-trip even when they match Object prototype properties', async () => {
         const c = await client();
         const budgets = Object.fromEntries([
@@ -137,6 +191,97 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(stored.body.data.Food, 500);
     });
 
+    it('a removed limit stays removed after a reload and is not inherited by later months', async () => {
+        const c = await client();
+        const load = async month => (await c.agent.get('/api/spending/budget?month=' + month)).body.data;
+        const save = async (month, budgets) => {
+            const response = await c.send('put', '/api/spending/budget?month=' + month, budgets);
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(response.body.data, budgets);
+        };
+        await save('2099-01', { Food: 500, Coffee: 300 });
+        await save('2099-02', { Food: 500, Gym: 90 });
+        assert.deepEqual(await load('2099-02'), { Food: 500, Gym: 90 }, 'Coffee must not come back from January');
+        assert.deepEqual(await load('2099-03'), { Food: 500, Gym: 90 });
+        assert.deepEqual(await load('2099-01'), { Food: 500, Coffee: 300 });
+        // Mức không kế thừa thì xóa hẳn; mức kế thừa thì để lại bản ghi 0.
+        await save('2099-02', { Food: 500 });
+        assert.deepEqual((await Budget.find({ userId: c.userId, month: '2099-02' }).sort({ category: 1 }).lean())
+            .map(({ category, limit }) => [category, limit]), [['Coffee', 0], ['Food', 500]]);
+        // Bỏ hết trong một tháng: tháng sau trống, không quay về tháng xưa hơn.
+        await save('2099-02', {});
+        assert.deepEqual(await load('2099-02'), {});
+        assert.deepEqual(await load('2099-03'), {});
+        await save('2099-02', { Coffee: 70 });
+        assert.deepEqual(await load('2099-03'), { Coffee: 70 });
+    });
+
+    it('two devices saving limits keep each other\'s changes; a client that sends no base still replaces everything', async () => {
+        const c = await client(), url = '/api/spending/budget?month=2099-02';
+        const save = async body => {
+            const response = await c.send('put', url, body);
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            return response.body;
+        };
+        const load = async (month = '2099-02') => (await c.agent.get('/api/spending/budget?month=' + month)).body.data;
+        assert.equal((await c.send('put', '/api/spending/budget?month=2099-01', { Food: 100, Coffee: 50, Gym: 20 })).status, 200);
+        const base = await load(), baseCategories = ['Food', 'Coffee', 'Gym'];
+        await save({ budgets: { ...base, Food: 200 }, base, categories: ['Food', 'Coffee', 'Gym', 'Pets'], baseCategories });
+        const second = await save({ budgets: { Coffee: 70, Food: 100 }, base, categories: ['Food', 'Coffee'], baseCategories });
+        assert.deepEqual(second.data, { Food: 200, Coffee: 70 });
+        assert.deepEqual(second.categories, ['Food', 'Coffee', 'Pets']);
+        assert.deepEqual(await load(), { Food: 200, Coffee: 70 });
+        assert.deepEqual(await load('2099-03'), { Food: 200, Coffee: 70 }, 'the whole month is stored, so the next one inherits it');
+        assert.deepEqual((await c.agent.get('/api/spending/categories')).body.data, ['Food', 'Coffee', 'Pets']);
+        // Thiết bị kia đã xóa Pets: bản cũ còn giữ nó không làm nó quay lại.
+        const third = await save({ budgets: {}, base: {}, categories: ['Food', 'Coffee', 'Pets', 'New'], baseCategories: ['Food', 'Coffee', 'Pets', 'Gym'] });
+        assert.deepEqual(third.categories, ['Food', 'Coffee', 'Pets', 'New']);
+        await save({ budgets: {}, base: {}, categories: ['Food'], baseCategories: third.categories });
+        assert.deepEqual((await save({ budgets: {}, base: {}, categories: third.categories, baseCategories: third.categories })).categories, ['Food']);
+        assert.deepEqual((await save({ Coffee: 1 })).data, { Coffee: 1 });
+        assert.deepEqual(await load(), { Coffee: 1 });
+        for (const bad of [{ base: [] }, { base: { Food: -1 } }, { base: { Food: 'x' } }, { baseCategories: 'Food' }]) {
+            assert.equal((await c.send('put', url, { budgets: { Food: 1 }, ...bad })).status, 400, JSON.stringify(bad));
+        }
+    });
+
+    it('rejects oversized text, dates before 2000 and more than 100 categories, but older entries stay editable', async () => {
+        const c = await client(), w = await wallet(c, 100000), put = '/api/spending/categories';
+        const refused = async (method, url, body, message) => {
+            const response = await c.send(method, url, body);
+            assert.equal(response.status, 400, JSON.stringify(response.body));
+            assert.match(response.body.message, message);
+        };
+        await refused('post', '/api/spending', spending(w, 1, { desc: 'x'.repeat(201) }), /Mô tả tối đa 200/);
+        await refused('post', '/api/spending', spending(w, 1, { category: 'x'.repeat(51) }), /danh mục tối đa 50/);
+        await refused('post', '/api/spending', spending(w, 1, { date: '1999-12-31' }), /từ 01\/01\/2000/);
+        await refused('put', '/api/spending/budget?month=2099-01', { ['x'.repeat(51)]: 1 }, /danh mục tối đa 50/);
+        await refused('put', put, { categories: ['Food', 'x'.repeat(51)] }, /danh mục tối đa 50/);
+        await refused('put', put, { categories: ['Food', 5] }, /Danh mục không hợp lệ/);
+        assert.equal((await c.send('post', '/api/spending', spending(w, 1, { date: '2000-01-01', desc: 'x'.repeat(200), category: 'x'.repeat(50) }))).status, 201);
+
+        // Giao dịch có từ trước giới hạn: đổi số tiền được, đổi chính trường quá dài sang giá trị quá dài khác thì không.
+        const old = { desc: 'd'.repeat(300), category: 'c'.repeat(60), date: '1990-05-05' };
+        const legacy = await Transaction.create({ userId: c.userId, type: 'expense', walletId: w, amount: 5, ...old });
+        assert.equal((await c.send('put', '/api/spending/' + legacy.id, spending(w, 6, old))).status, 200);
+        for (const change of [{ desc: 'e'.repeat(300) }, { category: 'e'.repeat(60) }, { date: '1990-05-06' }]) {
+            assert.equal((await c.send('put', '/api/spending/' + legacy.id, spending(w, 6, { ...old, ...change }))).status, 400, Object.keys(change)[0]);
+        }
+
+        const names = Array.from({ length: 100 }, (_, i) => 'Nhóm ' + i);
+        assert.equal((await c.send('put', put, { categories: names })).status, 200);
+        await refused('put', put, { categories: [...names, 'Nữa'] }, /Tối đa 100/);
+        await refused('post', '/api/spending', spending(w, 1, { category: 'Nữa' }), /Tối đa 100/);
+        await refused('post', '/api/spending/import', { walletId: w, rows: [{ date, type: 'expense', amount: 1, category: 'Nữa', desc: '' }] }, /Tối đa 100/);
+        await refused('put', '/api/spending/budget?month=2099-01', { 'Nữa': 1 }, /Tối đa 100/);
+        assert.equal(await Transaction.countDocuments({ userId: c.userId, category: 'Nữa' }), 0);
+        assert.equal((await c.send('post', '/api/spending', spending(w, 1, { category: 'nhóm 5' }))).status, 201);
+        assert.equal((await c.send('post', '/api/spending', spending(w, 1, { type: 'income', category: 'Nữa' }))).status, 201);
+        // Tài khoản đã vượt mức từ trước vẫn bớt được từng danh mục.
+        await User.updateOne({ _id: c.userId }, { $set: { customCategories: [...names, 'A1', 'A2'] } });
+        assert.equal((await c.send('put', put, { categories: [...names, 'A1'] })).status, 200);
+    });
+
     it('legacy object receipts replay without migration or a second ledger write', async () => {
         const c = await client(), w = await wallet(c), key = crypto.randomUUID();
         const body = spending(w, 100);
@@ -151,6 +296,24 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.deepEqual(replay.body, first.body);
         assert.equal(await Transaction.countDocuments({ userId: c.userId }), 1);
         assert.equal((await getAllWalletBalances(c.userId))[w], 900);
+    });
+
+    it('long answers are stored compressed, replay byte for byte, never expire, and older receipts still replay', async () => {
+        const c = await client(), w = await wallet(c, 100000), j = await jar(c), url = '/api/jars/' + j + '/deposit';
+        const body = { amount: 10, walletId: w, reason: 'để dành tuần này' };
+        let key, first;
+        for (let i = 0; i < 25; i += 1) { key = crypto.randomUUID(); first = await c.send('patch', url, body, key); assert.equal(first.status, 200); }
+        assert.ok(first.text.length > 2048);
+        const stored = await Receipt.collection.findOne({ key });
+        assert.equal(stored.body, undefined);
+        assert.ok(stored.bodyGzip.length() < first.text.length / 3, `${stored.bodyGzip.length()} of ${first.text.length}`);
+        assert.equal((await c.send('patch', url, body, key)).text, first.text);
+        assert.equal((await Jar.findById(j)).current, 250);
+        // Biên nhận dài do bản trước ghi: nằm nguyên trong body.
+        await Receipt.collection.updateOne({ key }, { $set: { body: JSON.parse(first.text) }, $unset: { bodyGzip: 1 } });
+        assert.equal((await c.send('patch', url, body, key)).text, first.text);
+        assert.equal((await Jar.findById(j)).current, 250);
+        assert.ok(Receipt.schema.indexes().every(([, options]) => options.expireAfterSeconds === undefined));
     });
 
     it('concurrent default selection leaves exactly one default wallet', async () => {
@@ -338,7 +501,7 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(paid.body.data.nextDueDate, '2026-05-31');
         assert.equal((await Installment.findById(paidNow)).dueDay, 31);
 
-        assert.equal((await c.send('post', '/api/spending/reset-data', {})).status, 200);
+        assert.equal((await c.send('post', '/api/spending/reset-data', { confirm: 'RESET' })).status, 200);
         const kept = await Installment.findById(resetFirst);
         assert.deepEqual([kept.dueDay, kept.history.length, kept.totalPaid], [31, 0, 0]);
         assert.equal((await Installment.findById(paidNow)).dueDay, 31);
@@ -469,6 +632,28 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(tx.systemGenerated, true);
         assert.equal((await c.send('delete', '/api/spending/' + tx.id)).status, 400);
         assert.equal((await getAllWalletBalances(c.userId))[w], 90);
+    });
+
+    it('a refused edit or delete names the feature that owns the transaction', async () => {
+        const c = await client(), w = await wallet(c), target = await wallet(c, 0), j = await jar(c), gone = await jar(c), bill = await installment(c, w);
+        assert.equal((await c.send('patch', '/api/jars/' + j + '/deposit', { amount: 10, walletId: w })).status, 200);
+        assert.equal((await c.send('patch', '/api/jars/' + gone + '/deposit', { amount: 11, walletId: w })).status, 200);
+        assert.equal((await c.send('patch', '/api/jars/' + gone + '/withdraw', { amount: 11, walletId: w })).status, 200);
+        assert.equal((await c.send('delete', '/api/jars/' + gone)).status, 200);
+        assert.equal((await c.send('patch', '/api/jars/installments/' + bill + '/pay', { period: date, walletId: w })).status, 200);
+        assert.equal((await c.send('put', '/api/jars/installments/' + bill, { walletId: target })).status, 200);
+        assert.equal((await c.send('post', '/api/wallets/' + w + '/archive', { transferToWalletId: target })).status, 200);
+        for (const [filter, expected] of [
+            [{ jarId: j }, /Hũ tiết kiệm/], [{ installmentId: bill }, /Khoản định kỳ.*⋮.*"Hoàn tác lần trả gần nhất"/],
+            [{ toWalletId: target, walletId: w }, /khi đóng ví/], [{ amount: 11, walletId: w }, /ứng dụng tự tạo/]
+        ]) {
+            const tx = await Transaction.findOne({ userId: c.userId, ...filter });
+            for (const [method, body] of [['put', spending(target, 1)], ['delete', undefined]]) {
+                const response = await c.send(method, '/api/spending/' + tx.id, body);
+                assert.equal(response.status, 400);
+                assert.match(response.body.message, expected);
+            }
+        }
     });
 
     it('rejects unsafe sum across wallets and jars without committing the new jar', async () => {
@@ -618,6 +803,22 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         const imported = await Transaction.findOne({ userId: c.userId, desc: 'Coffee' });
         assert.equal(imported.date.toISOString().slice(0, 10), date);
         assert.equal(imported.systemGenerated, false);
+
+        // Cả file là một lệnh ghi, nhưng schema và hook của Transaction vẫn được chạy cho từng dòng.
+        const inserts = [], record = event => { if (event.commandName === 'insert') inserts.push(event.command.insert); };
+        const mongo = mongoose.connection.getClient();
+        mongo.on('commandStarted', record);
+        try {
+            const many = Array.from({ length: 200 }, (_, i) => ({ date, type: 'expense', amount: 1, category: 'Food', desc: 'Row ' + i }));
+            assert.equal((await c.send('post', '/api/spending/import', { walletId: w, rows: many })).body.data.imported, 200);
+        } finally { mongo.off('commandStarted', record); }
+        assert.equal(inserts.filter(name => name === 'transactions').length, 1);
+        const row = { userId: c.userId, walletId: w, type: 'transfer', amount: 1, category: 'Jar', date: new Date(date) };
+        const [linked] = await Transaction.insertMany([{ ...row, jarId: new mongoose.Types.ObjectId() }]);
+        assert.equal(linked.systemGenerated, true);
+        const total = await count();
+        await assert.rejects(Transaction.insertMany([row, { ...row, amount: 1.5 }]), { name: 'ValidationError' });
+        assert.equal(await count(), total);
     });
 
 
@@ -698,7 +899,7 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
     // Mọi route GET đi qua financialRequest; thêm route đọc mới thì thêm vào đây.
     const reads = (walletId, transactionId) => ['/api/spending?range=1', `/api/spending/${transactionId}/history`,
         '/api/spending/budget', '/api/spending/categories', '/api/wallets?includeArchived=true', '/api/wallets/balances',
-        `/api/wallets/${walletId}/pre-archive`, '/api/jars', '/api/jars/installments'];
+        `/api/wallets/${walletId}/pre-archive`, '/api/jars', '/api/jars/installments', '/api/spending/export'];
 
     it('reads answer from the last committed ledger while a write still holds the money fence', async () => {
         const c = await client(), w = await wallet(c, 1000);
@@ -835,6 +1036,51 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal((await c.send('post', '/api/spending', spending(w, 1000000))).status, 409);
     });
 
+    it('a write that meets an account being deleted is refused and leaves nothing behind; a first write still creates its fence', async () => {
+        const { runWithMoneyLock } = require('../utils/financialRequest');
+        for (const [url, body, model] of [
+            ['/api/wallets', { name: 'Late', initialBalance: 5 }, Wallet],
+            ['/api/jars', { name: 'Late', target: 100, current: 0 }, Jar],
+            ['/api/debts', { direction: 'lent', person: 'An', amount: 5, startDate: date }, mongoose.models.Debt]
+        ]) {
+            const c = await client(); await wallet(c);
+            const userId = new mongoose.Types.ObjectId(c.userId), session = await mongoose.startSession();
+            const key = crypto.randomUUID();
+            let pending;
+            try {
+                // Lệnh xóa tài khoản đã cầm khoá và xóa xong nhưng chưa commit, thì lệnh tạo tới.
+                session.startTransaction();
+                await MoneyLock.updateOne({ _id: userId }, { $set: { token: crypto.randomUUID() } }, { session });
+                await Wallet.deleteMany({ userId }, { session });
+                await MoneyLock.deleteOne({ _id: userId }, { session });
+                await User.deleteOne({ _id: userId }, { session });
+                pending = c.send('post', url, body, key).then(response => response);
+                await new Promise(resolve => setTimeout(resolve, 200));
+                await session.commitTransaction();
+            } finally { await session.endSession(); }
+            const response = await pending;
+            assert.equal(await model.countDocuments({ userId }), 0, url + ' left an orphan');
+            assert.equal(await MoneyLock.countDocuments({ _id: userId }), 0, url + ' recreated the fence');
+            assert.equal(await Receipt.countDocuments({ key }), 0);
+            assert.equal(response.status, 401, url + ' ' + JSON.stringify(response.body));
+        }
+        // Lệnh đã qua bước đăng nhập nhưng tới khoá sau khi tài khoản mất hẳn.
+        const gone = new mongoose.Types.ObjectId();
+        let ran = false;
+        await assert.rejects(runWithMoneyLock(gone, async () => { ran = true; }));
+        assert.equal(ran, false);
+        assert.equal(await MoneyLock.countDocuments({ _id: gone }), 0);
+
+        // Tài khoản chưa có khoá: nhiều lệnh ghi đầu tiên cùng lúc đều được, và chỉ một khoá được tạo.
+        const fresh = await client();
+        assert.equal(await MoneyLock.countDocuments({ _id: fresh.userId }), 0);
+        const first = await Promise.all(Array.from({ length: 6 }, (_, i) => fresh.send('post', '/api/wallets', { name: 'W' + i, initialBalance: i })));
+        assert.deepEqual(first.map(response => response.status), first.map(() => 201), JSON.stringify(first.map(response => response.body)));
+        assert.deepEqual((await Wallet.find({ userId: fresh.userId, name: /^W/ }).lean()).map(item => item.name).sort(), ['W0', 'W1', 'W2', 'W3', 'W4', 'W5']);
+        assert.deepEqual((await Wallet.find({ userId: fresh.userId, name: /^[^W]/ }).lean()).map(item => item.name), ['Tiền mặt'], 'the wallet made at sign-up');
+        assert.equal(await MoneyLock.countDocuments({ _id: fresh.userId }), 1);
+    });
+
     it('opening the app in several tabs at once creates exactly one starting wallet', async () => {
         for (let round = 0; round < 5; round += 1) {
             const c = await client();
@@ -876,6 +1122,17 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
             await new Promise(resolve => server.close(resolve));
         }
         assert.ok(seen.size >= 2, 'the reads overlapped the transfers');
+    });
+
+    it('paging a limit above the maximum still reaches every transaction once', async () => {
+        const c = await client(), w = await wallet(c);
+        await Transaction.insertMany(Array.from({ length: 620 }, (_, i) => ({ userId: c.userId, walletId: w, type: 'income', amount: 1,
+            category: 'Salary', date: new Date(Date.UTC(2020, 0, 1 + i)) })));
+        const pages = [];
+        for (const page of [1, 2, 3]) pages.push((await c.agent.get('/api/spending?limit=600&page=' + page)).body);
+        assert.deepEqual(pages.map(({ data }) => data.length), [500, 120, 0]);
+        assert.equal(new Set(pages.flatMap(({ data }) => data.map(({ id }) => id))).size, 620);
+        assert.deepEqual(pages[1].pagination, { total: 620, page: 2, limit: 500, totalPages: 2 });
     });
 
     it('the transaction list loads a date window and reports where the whole ledger starts', async () => {

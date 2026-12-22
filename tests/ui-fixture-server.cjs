@@ -252,10 +252,18 @@ function handleApi(req, res, db, body = '') {
       // Như server thật: nhận cả { budgets: {...} } lẫn bảng hạn mức gửi thẳng.
       const payload = JSON.parse(body);
       db.budgets = Object.fromEntries(Object.entries(payload.budgets || payload).filter(([, limit]) => Number(limit) > 0));
+      if (payload.budgets && payload.categories) {
+        db.categories = payload.categories;
+        return ok(db.budgets, { categories: db.categories });
+      }
     }
     return ok(db.budgets);
   }
-  if (p === '/api/spending/categories') return ok([]);
+  if (p === '/api/spending/categories') {
+    // Như server thật: chưa tự lập danh sách thì `configured: false`, giao diện gộp thêm bộ mặc định.
+    if (req.method === 'PUT') db.categories = JSON.parse(body || '{}').categories || [];
+    return ok(db.categories || [], { configured: Boolean(db.categories?.length) });
+  }
   if (p === '/api/spending/expected-days') return ok([]);
   if (p === '/api/debts' || p.startsWith('/api/debts/')) return handleDebts(req, res, db, p, body);
   if (p === '/api/health') return json(res, 200, { ok: true });
