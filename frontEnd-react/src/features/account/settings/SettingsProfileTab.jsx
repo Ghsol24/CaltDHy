@@ -3,8 +3,13 @@ import { Button } from '../../../components/ui/Button';
 import { CheckOutlineIcon } from '../../../components/ui/AppIcons';
 import { AVATAR_PRESETS } from './avatarPresets';
 import { PendingEmailNotice } from './SecurityExtras';
+import { getSecurityCopy } from './securityCopy';
+import { useTranslation } from '../../../i18n/useTranslation';
+
+const UNVERIFIED_STYLE = { color: 'var(--color-warning)', background: 'var(--color-warning-bg)' };
 
 export function SettingsProfileTab({ activeTab, avatar, currentPassword, email, fileInputRef, handleCancelProfile, handleFileChange, handleSaveProfile, isProfileDirty, isProfileSaving, name, profileMsg, setAvatar, setCurrentPassword, setEmail, setName, setShowPresetPicker, showPresetPicker, user, userInitials }) {
+  const { lang } = useTranslation();
   return (activeTab === 'profile' && (
     <form onSubmit={handleSaveProfile} className="account-tab-pane">
       <div className="account-tab-intro">
@@ -51,7 +56,7 @@ export function SettingsProfileTab({ activeTab, avatar, currentPassword, email, 
               </button>
             )}
           </div>
-          <p className="account-avatar-hint">Định dạng JPG, PNG hoặc WebP. Tối đa 1MB.</p>
+          <p className="account-avatar-hint">{getSecurityCopy(lang).avatarHint}</p>
         </div>
         <input className="account-avatar-card__input--layout"
           type="file"
@@ -105,7 +110,7 @@ export function SettingsProfileTab({ activeTab, avatar, currentPassword, email, 
       <div className="account-form-group">
         <label htmlFor="acc-email" className="account-label">
           <span>Địa chỉ Email</span>
-          <span className="account-verified-badge account-verified-badge--layout">
+          <span className="account-verified-badge account-verified-badge--layout" style={user?.emailVerified ? undefined : UNVERIFIED_STYLE}>
             {user?.emailVerified ? <><CheckOutlineIcon size={12} /> Đã xác minh</> : 'Chưa xác minh'}
           </span>
         </label>
