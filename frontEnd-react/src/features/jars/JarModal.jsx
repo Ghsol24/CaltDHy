@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import { Button } from '../../components/ui/Button';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useJarStore } from '../../stores/useJarStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { useTranslation } from '../../i18n/useTranslation';
@@ -166,7 +167,7 @@ export function JarModal({ isOpen, onClose, jarToEdit = null, returnFocusRef }) 
           <div className="jm-remaining" aria-live="polite"><span>{text('remaining')}</span><strong>{formatCurrency(remaining, { locale: lang })}</strong></div>
         )}
         {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
-        {error?.field === 'save' && <p className="jm-error" role="alert">{error.message}</p>}
+        <FormErrorBanner as="p" className="jm-error" message={error?.field === 'save' ? error.message : ''} />
       </form>
       {targetField.keypad}
       {initialField.keypad}

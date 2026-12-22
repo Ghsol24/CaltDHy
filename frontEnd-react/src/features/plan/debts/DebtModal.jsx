@@ -6,6 +6,7 @@ import { useToastStore } from '../../../stores/useToastStore';
 import { FormDialog, DialogBody, DialogFooter } from '../../../components/ui/FormDialog';
 import { FormField } from '../../../components/ui/FormField';
 import { Button } from '../../../components/ui/Button';
+import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
 import { Icon, ArrowUpRightOutlineIcon, ArrowDownLeftOutlineIcon } from '../../../components/ui/AppIcons';
 import { CustomDatePicker } from '../../../components/ui/CustomDatePicker';
 import { formatCurrency, formatInputNumber, getLocalDateString } from '../../../utils/formatters';
@@ -220,12 +221,7 @@ export function DebtModal({ debt, presetPerson = '', personNames, onClose, onSav
             )}
           </FormField>
 
-          {saveError && (
-            <div className="txn-error-banner" role="alert">
-              <Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              <span>{saveError}</span>
-            </div>
-          )}
+          <FormErrorBanner message={saveError} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
         </DialogBody>
         <DialogFooter>
           <Button variant="secondary" size="lg" className="txn-btn-cancel" onClick={onClose} disabled={saving}>

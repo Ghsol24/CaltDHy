@@ -240,6 +240,57 @@ function daysAgo(days) {
     await expect(editor.locator('.blimit-foot')).toBeVisible();
   });
 
+  await check('a save that fails offline shows its reason on screen, above the pad, on every retry', async () => {
+    const offline = (route) => (route.request().method() === 'GET' ? route.continue() : route.abort('internetdisconnected'));
+    // Đủ cả dòng (mép trên lẫn mép dưới) không bị bàn phím, chân form hay mép màn hình che.
+    const expectInView = async (dialog, selector) => {
+      const banner = dialog.locator(selector);
+      await expect(banner).toBeVisible();
+      await expect.poll(() => banner.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const pad = el.closest('[role=dialog]').querySelector('.money-keypad')?.getBoundingClientRect();
+        const painted = (y) => el.contains(document.elementFromPoint(box.x + box.width / 2, y));
+        return box.top >= 0 && box.bottom <= (pad ? pad.top + 1 : innerHeight) && painted(box.top + 2) && painted(box.bottom - 2)
+          ? 'in view' : `${Math.round(box.top)}–${Math.round(box.bottom)}, pad from ${pad ? Math.round(pad.top) : '-'}`;
+      }), { message: `${selector} is fully in view` }).toBe('in view');
+    };
+    const tapKeys = async (dialog, ...names) => { for (const name of names) await dialog.locator(`.money-keypad [data-key="${name}"]`).tap(); };
+    await mutate('post', '/api/jars', { name: 'Hũ kiểm thử', target: 2000000, color: '#078A59', category: 'Mục tiêu chung', current: 0 });
+    await page.route('**/api/**', offline);
+    try {
+      await openAdd();
+      await press('5', '000', 'action');
+      await expectInView(sheet, '.txn-error-banner');
+      // Cùng một câu lỗi lần thứ hai, sau khi người dùng đã cuộn đi chỗ khác.
+      await sheet.locator('.txn-modal-body').evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      await press('action');
+      await expectInView(sheet, '.txn-error-banner');
+      await sheet.locator('.txn-modal-close-btn').tap();
+
+      await page.goto('/spending/plan/wallets');
+      await page.getByRole('button', { name: 'Chuyển tiền', exact: true }).first().tap();
+      const transfer = page.getByRole('dialog', { name: 'Chuyển tiền giữa các ví', exact: true });
+      await tapKeys(transfer, '5', '000', 'action');
+      await expectInView(transfer, '.txn-error-banner');
+      await transfer.locator('.txn-modal-close-btn').tap();
+
+      await page.goto('/spending/plan/budgets');
+      await page.getByRole('button', { name: /Sửa hạn mức/ }).first().tap();
+      const editor = page.locator('.blimit-dialog');
+      await editor.locator('.blimit-amount__input').first().tap();
+      await tapKeys(editor, '000', 'action');
+      await editor.locator('button[type=submit]').tap();
+      await expectInView(editor, '.blimit-error');
+
+      await page.goto('/spending/jars');
+      await page.getByRole('button', { name: /Nạp tiền/ }).first().tap();
+      const jar = page.locator('.jar-transaction-dialog');
+      await tapKeys(jar, '5', '000', 'action');
+      await expectInView(jar, '.jar-transfer-server-error');
+    } finally { await page.unroute('**/api/**', offline); }
+    assert.equal((await ledger()).filter((txn) => txn.amount === 5000).length, 0, 'nothing was saved while offline');
+  });
+
   await check('the Settings switch goes back to the phone keyboard', async () => {
     await page.evaluate(() => localStorage.setItem('caltdhy_money_keypad', 'off'));
     await openAdd();

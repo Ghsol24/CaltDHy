@@ -14,6 +14,7 @@ import { historicalImpactMessage } from '../../utils/transactionMessages';
 import { useToastStore } from '../../stores/useToastStore';
 import { FormDialog, DialogBody } from '../../components/ui/FormDialog';
 import { FormField } from '../../components/ui/FormField';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { DEFAULT_INCOME_CATEGORIES } from '../../utils/categories';
 import { ArrowUpRightOutlineIcon, ArrowDownLeftOutlineIcon } from '../../utils/categoryIcons';
 import { formatCurrency, formatInputNumber, formatDate, getLocalDateString, getLocalMonthString } from '../../utils/formatters';
@@ -602,12 +603,7 @@ export function TransactionModal() {
               transactionId={editingTransaction.id} wallets={[...wallets, ...archivedWallets]} />}
 
             {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
-            {errorMsg && (
-              <div className="txn-error-banner" role="alert">
-                <Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            <FormErrorBanner message={errorMsg} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
           </>) : (<>
             {/* Máy tính, "Phương án 3": số tiền lớn → chip nhanh → danh sách nhóm. Điện thoại giữ bố cục cũ. */}
             <div className="txn-type-toggle txn-type-toggle--segmented" role="group" aria-label={t('transaction.type')}>
@@ -677,12 +673,7 @@ export function TransactionModal() {
             {isEditing && <TransactionRevisionHistory key={editingTransaction.id}
               transactionId={editingTransaction.id} wallets={[...wallets, ...archivedWallets]} />}
 
-            {errorMsg && (
-              <div className="txn-error-banner" role="alert">
-                <Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            <FormErrorBanner message={errorMsg} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
           </>)}
           </DialogBody>
 

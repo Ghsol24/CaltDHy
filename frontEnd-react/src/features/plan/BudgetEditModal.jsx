@@ -2,6 +2,7 @@ import { getUserErrorMessage } from '../../utils/userErrors';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { CategoryMark } from '../../components/ui/CategoryMark';
 import { Button } from '../../components/ui/Button';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useToastStore } from '../../stores/useToastStore';
@@ -613,12 +614,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
               </button>
             )}
 
-            {errorMsg && (
-              <div className="blimit-error" role="alert">
-                <AlertTriangleOutlineIcon size={14} color="currentColor" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            <FormErrorBanner className="blimit-error" message={errorMsg} icon={<AlertTriangleOutlineIcon size={14} color="currentColor" />} />
           </div>
 
           <footer className="blimit-foot">

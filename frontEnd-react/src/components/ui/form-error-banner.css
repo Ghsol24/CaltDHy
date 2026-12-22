@@ -1,0 +1,2 @@
+/* Cuộn tới dòng lỗi thì chừa một khoảng, không dính sát mép bàn phím số hay chân form. */
+.form-error-banner { flex-shrink: 0; scroll-margin-block: 12px; }
