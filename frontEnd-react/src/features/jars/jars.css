@@ -11,10 +11,6 @@
   padding-bottom: 60px;
 }
 
-.jars-first-run-card {
-  min-height: min(560px, calc(100dvh - 210px));
-}
-
 .jars-first-run-state {
   min-height: 360px;
   display: flex;
@@ -875,8 +871,10 @@
 .jar-btn-withdraw {
   flex: 1;
   background: var(--field-bg);
-  color: var(--btn-secondary-text);
-  border: 1px solid var(--field-border);
+  /* Chữ đậm và viền rõ: màu chữ phụ làm nút trông như đang khóa ở giao diện tối. Vẫn là nút viền,
+     không tranh với "Nạp tiền" tô đặc. */
+  color: var(--color-text);
+  border: 1px solid var(--color-border-strong);
   border-radius: 8px;
   padding: 8px 12px;
   font-size: var(--font-sm);
@@ -890,8 +888,7 @@
 
 .jar-btn-withdraw:hover:not(:disabled) {
   background: var(--control-muted-bg);
-  border-color: var(--btn-secondary-hover-border);
-  color: var(--color-text);
+  border-color: var(--color-text-muted);
 }
 
 .jar-btn-withdraw:disabled {

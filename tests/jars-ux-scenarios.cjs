@@ -263,6 +263,22 @@ module.exports = async function runJarsUxScenarios({ page, check, backend, user,
     }
   });
 
+  await check('jars UX first-run card ends right after its empty state', async () => {
+    const list = url => url.pathname === '/api/jars';
+    await page.route(list, route => route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: [] }) }));
+    try {
+      for (const [width, height] of [[1440, 900], [390, 844]]) {
+        await configure('light', 'vi', width, height);
+        await page.goto('/spending/jars');
+        await expect(page.locator('.jars-first-run-state')).toBeVisible();
+        const spare = await page.locator('.jars-first-run-card').evaluate(card =>
+          card.getBoundingClientRect().bottom - card.querySelector('.jars-first-run-state').getBoundingClientRect().bottom);
+        assert.ok(spare <= 32, `${width}px: blank space below the empty state is ${Math.round(spare)}px`);
+      }
+    } finally { await page.unroute(list); }
+  });
+
   await check('jars UX history filters and three languages fit phones landscape and enlarged text', async () => {
     const titles = {
       // Hai hộp thoại, rồi tiêu đề H1 của trang lịch sử (đúng tên mục menu).
