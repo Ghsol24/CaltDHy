@@ -1,6 +1,6 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import React, { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useSignatureLoginStore } from '../stores/useSignatureLoginStore';
 import { IndustrialPanel } from '../components/ui/IndustrialPanel';
@@ -13,6 +13,7 @@ import { OAuthConfirm } from '../components/auth/OAuthConfirm';
 import { getSocialCopy, socialErrorText } from '../components/auth/socialLoginCopy';
 import { getConnectionCopy } from '../components/auth/connectionLostCopy';
 import { getCachedOAuthProviders, hasFreshOAuthProviders, loadOAuthProviders } from '../services/oauthFlow';
+import { heldReturnPath, holdReturnPath, safeReturnPath } from '../services/sessionRuntime';
 import { prefetchSignupRoute } from '../services/authBootstrap';
 import { PublicPageShell } from '../components/layout/PublicPageShell';
 import { getPublicNavCopy } from '../components/layout/publicNavCopy';
@@ -46,7 +47,30 @@ export const LoginPage = () => {
   const socialCopy = getSocialCopy(lang);
   const oauthStep = searchParams.get('oauth');
   const oauthErrorCode = searchParams.get('oauth_error');
+  const oauthKind = searchParams.get('new') === '1' ? 'signup' : 'login';
   const authStatus = useAuthStore((state) => state.status);
+  // Trang đang xem lúc hết phiên (ProtectedRoute gửi kèm). Sang Google/Facebook rồi về thì trang này tải lại từ
+  // đầu, nên đường dẫn được giữ thêm trong sessionStorage.
+  const { state: cameWith } = useLocation();
+  const [cameFrom] = useState(() => ({
+    path: safeReturnPath(cameWith?.from?.pathname) || (oauthStep || oauthErrorCode ? heldReturnPath() : ''),
+    search: cameWith?.from?.search || '',
+    userId: cameWith?.userId || null,
+  }));
+  useEffect(() => { holdReturnPath(cameFrom.path); }, [cameFrom]);
+  const planReturn = useEffectEvent(() => {
+    const { path, search, userId } = cameFrom;
+    // Tài khoản mới, hoặc vốn ở Trang chủ: cứ vào Trang chủ. Bộ lọc trên địa chỉ có thể chứa tên người, nên
+    // người khác đăng nhập thì chỉ mở đúng trang, không kèm bộ lọc.
+    if (!path || path === '/spending/home' || oauthKind === 'signup') return;
+    const sameUser = !userId || userId === useAuthStore.getState().user?.id;
+    useAuthStore.setState({ returnTo: safeReturnPath(path, sameUser ? search : '') });
+  });
+  useEffect(() => {
+    if (authStatus !== 'authenticated') return;
+    planReturn();
+    holdReturnPath('');
+  }, [authStatus]);
   const leaveOAuthStep = () => setSearchParams({}, { replace: true });
 
   const [email, setEmail] = useState('');
@@ -70,7 +94,6 @@ export const LoginPage = () => {
   const attemptRef = useRef(null);
   // Màn chào của lượt Google/Facebook vừa quay về (?oauth=done); 0 khi chưa mở.
   const oauthSignatureRef = useRef(0);
-  const oauthKind = searchParams.get('new') === '1' ? 'signup' : 'login';
 
   useEffect(() => {
     if (oauthStep === 'link' || oauthStep === 'verify' || oauthStep === 'done') return undefined;
@@ -129,6 +152,7 @@ export const LoginPage = () => {
       // Đăng nhập đã xong ở máy chủ, chỉ là chưa hỏi lại được: vào app, màn mất kết nối ở đó lo phần còn lại.
       oauthSignatureRef.current = 0;
       failSignature(id);
+      planReturn();
       navigate('/spending/home', { replace: true });
     }
   }, [oauthStep, oauthKind, authStatus, beginSignature, succeedSignature, failSignature, setSearchParams, navigate]);

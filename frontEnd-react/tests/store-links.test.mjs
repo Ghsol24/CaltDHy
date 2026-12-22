@@ -157,3 +157,26 @@ test('only a 401 means signed out; every other session failure waits for the con
   assert.equal(auth().status, 'anonymous');
   assert.equal(kept.get('caltdhy_logout_pending'), '1');
 });
+
+test('a session that runs out is told apart from signing out, in this tab or another one', async (t) => {
+  const { useAuthStore, auth, kept } = await withAuthStore(t);
+  setup(t, { 'POST /api/auth/logout': () => ({ success: true }) });
+  const signedIn = { user: account, isAuthenticated: true, status: 'authenticated', ended: null, returnTo: '/spending/jars' };
+  useAuthStore.setState(signedIn);
+  auth().expire({ expired: true });
+  assert.deepEqual([auth().status, auth().ended, auth().returnTo], ['anonymous', { reason: 'expired', userId: account.id }, '']);
+
+  // Khách trên trang công khai nhận 401 thì không có phiên nào để hết hạn.
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
+  auth().expire({ expired: true });
+  assert.equal(auth().ended, null);
+
+  useAuthStore.setState(signedIn);
+  await auth().logout();
+  assert.equal(auth().ended.reason, 'logout');
+  assert.equal(kept.get('caltdhy_logout_pending'), '1');
+  // Tab khác thấy rào đăng xuất; một lời gọi 401 tới muộn cũng không biến nó thành "hết hạn".
+  useAuthStore.setState(signedIn);
+  auth().expire({ expired: true });
+  assert.equal(auth().ended.reason, 'logout');
+});

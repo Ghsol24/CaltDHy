@@ -873,6 +873,55 @@ function blendCssColor(color, background) {
       await expect(slowPage.getByRole('heading', { name: 'Chưa kết nối được' })).toBeVisible();
     } finally { await slowContext.close(); }
   });
+  await check('a session that ends mid-use says so and returns to the same page, signing out does not', async () => {
+    const endedContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const endedPage = await endedContext.newPage();
+    endedPage.on('pageerror', error => errors.push(error.message));
+    const email = 'ended-' + crypto.randomUUID() + '@example.test';
+    const target = '/spending/plan/recurring';
+    const notice = endedPage.getByRole('status').filter({ hasText: 'Phiên đăng nhập đã hết hạn' });
+    const at = path => endedPage.waitForURL(url => url.pathname + url.search === path);
+    const loginHere = async () => {
+      await endedPage.locator('#emailIn').fill(email);
+      await endedPage.locator('#pwIn').fill(password);
+      await endedPage.locator('#loginForm button[type=submit]').click();
+    };
+    try {
+      await signup(endedPage, 'Ended Session Audit', email);
+      const user = await backend('./models/User').findOne({ email });
+      const endSession = async () => {
+        await endedPage.goto(target);
+        await endedPage.getByRole('button', { name: 'Thêm giao dịch', exact: true }).click();
+        await endedPage.locator('#txn-amount-input').fill('5000');
+        await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });
+        await endedPage.locator('.txn-btn-submit').click();
+        await at('/login?expired=1');
+        await expect(notice).toBeVisible();
+      };
+      await endSession();
+      await loginHere();
+      await at(target);
+      await expect(endedPage.locator('.user-chip-name')).toHaveText('Ended Session Audit');
+      await expect(endedPage.locator('.signature-login')).toHaveCount(0);
+
+      // Quay về bằng Google/Facebook: trang tải lại từ đầu nhưng vẫn nhớ chỗ cũ.
+      await endSession();
+      const { csrfToken } = await (await endedContext.request.get('/api/auth/csrf')).json();
+      const login = await endedContext.request.post('/api/auth/login', { headers: { 'X-CSRF-Token': csrfToken }, data: { email, password } });
+      assert.equal(login.status(), 200);
+      await endedPage.goto('/login?oauth=done');
+      await at(target);
+      await expect(endedPage.locator('.signature-login')).toHaveCount(0);
+
+      // Tự đăng xuất: không có dòng hết hạn, và lần đăng nhập sau bắt đầu ở Trang chủ.
+      await logout(endedPage);
+      assert.equal(new URL(endedPage.url()).search, '');
+      await expect(notice).toHaveCount(0);
+      await loginHere();
+      await at('/spending/home');
+      await expect(endedPage.locator('.user-chip-name')).toHaveText('Ended Session Audit');
+    } finally { await endedContext.close(); }
+  });
   await check('expired session is rejected on reload before private pages render', async () => {
     const user = await backend('./models/User').findOne({ email: emailB });
     await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });

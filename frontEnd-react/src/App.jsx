@@ -30,20 +30,13 @@ function RedirectWithQuery({ to }) {
 }
 
 function AuthExpirationListener() {
-  const navigate = useNavigate();
-  const location = useLocation();
-
   useEffect(() => {
-    const handleAuthExpired = () => {
-      useAuthStore.getState().expire();
-      if (location.pathname.startsWith('/spending')) {
-        navigate('/login?expired=1', { replace: true });
-      }
-    };
+    // Chỉ đổi trạng thái: ProtectedRoute thấy hết phiên thì tự chuyển sang /login?expired=1.
+    const handleAuthExpired = () => useAuthStore.getState().expire({ expired: true });
 
     window.addEventListener('caltdhy:auth-expired', handleAuthExpired);
     return () => window.removeEventListener('caltdhy:auth-expired', handleAuthExpired);
-  }, [navigate, location]);
+  }, []);
 
   return null;
 }

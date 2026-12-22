@@ -52,6 +52,11 @@ export const useAuthStore = create((set, get) => ({
   // status: checking | authenticated | anonymous | unavailable. `unavailable` = chưa hỏi được máy chủ là phiên
   // còn hạn hay không (mất mạng, hết giờ, 5xx, 429); chỉ câu trả lời 401 mới có nghĩa là chưa đăng nhập.
   user: null, isAuthenticated: false, isLoading: false, status: 'checking', error: null,
+  // Phiên trong trang này vừa kết thúc vì sao: { reason: 'expired' | 'logout', userId }. Chỉ 'expired' mới có
+  // dòng "Phiên đã hết hạn" và được quay lại trang cũ (ProtectedRoute, LoginPage).
+  ended: null,
+  // Nơi cần tới sau khi đăng nhập, thay cho Trang chủ. ProtectedRoute đọc rồi xóa.
+  returnTo: '',
   initialize: async () => {
     const epoch = sessionEpoch();
     if (initialization?.epoch === epoch) return initialization.promise;
@@ -71,7 +76,7 @@ export const useAuthStore = create((set, get) => ({
         const data = await apiFetch('/api/auth/session');
         assertSession(epoch);
         hydrateUserPreferences(data.user);
-        set({ user: data.user, isAuthenticated: true, status: 'authenticated', error: null });
+        set({ user: data.user, isAuthenticated: true, status: 'authenticated', error: null, ended: null });
         if (signedInElsewhere) broadcast();
       } catch (error) {
         if (sessionEpoch() !== epoch) return;
@@ -100,7 +105,7 @@ export const useAuthStore = create((set, get) => ({
   signIn: async (request, signal) => {
     clearPrivateState();
     const epoch = sessionEpoch();
-    set({ user: null, isAuthenticated: false, status: 'checking', isLoading: true, error: null });
+    set({ user: null, isAuthenticated: false, status: 'checking', isLoading: true, error: null, ended: null, returnTo: '' });
     try {
       const data = await request();
       assertSession(epoch);
@@ -118,7 +123,7 @@ export const useAuthStore = create((set, get) => ({
   register: async (name, email, password, inviteToken, locale) => {
     clearPrivateState();
     const epoch = sessionEpoch();
-    set({ user: null, isAuthenticated: false, status: 'checking', isLoading: true });
+    set({ user: null, isAuthenticated: false, status: 'checking', isLoading: true, ended: null, returnTo: '' });
     try {
       const data = await authService.register({ name, email, password, inviteToken, locale });
       assertSession(epoch);
@@ -137,7 +142,8 @@ export const useAuthStore = create((set, get) => ({
     clearPrivateState();
     initialization = null;
     const epoch = sessionEpoch();
-    set({ user: null, isAuthenticated: false, status: 'anonymous', isLoading: false, error: null });
+    set({ user: null, isAuthenticated: false, status: 'anonymous', isLoading: false, error: null,
+      ended: { reason: 'logout', userId: null }, returnTo: '' });
     broadcast();
     try { await apiFetch('/api/auth/logout', { method: 'POST' }); }
     catch {
@@ -147,10 +153,18 @@ export const useAuthStore = create((set, get) => ({
     }
     // Keep the local logout barrier until a deliberate, successful login.
   },
-  expire: () => {
+  /**
+   * Bỏ phiên đang có ở tab này. `expired`: máy chủ vừa trả 401 giữa chừng. Đăng xuất (kể cả ở tab khác) thì
+   * rào LOGOUT_KEY đã dựng, nên không bao giờ bị báo nhầm là hết hạn.
+   * @param {{ expired?: boolean }} [options]
+   */
+  expire: ({ expired = false } = {}) => {
+    const userId = get().user?.id;
+    const reason = storage.get(LOGOUT_KEY) ? 'logout' : expired && userId ? 'expired' : null;
     clearPrivateState();
     initialization = null;
-    set({ user: null, isAuthenticated: false, status: 'anonymous', isLoading: false });
+    set({ user: null, isAuthenticated: false, status: 'anonymous', isLoading: false,
+      ended: reason && { reason, userId }, returnTo: '' });
   },
   updateProfile: async profileData => {
     const epoch = sessionEpoch();
