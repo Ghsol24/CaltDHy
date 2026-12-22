@@ -286,6 +286,21 @@ const digits = (text) => String(text || '').replace(/\D/g, '');
     await expect(page.locator('.bdash-hero__limit-value')).toContainText('600.000');
   });
 
+  await check('a limit removed from a month that inherits it stays removed after a reload', async () => {
+    await page.getByRole('button', { name: 'Sửa hạn mức', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Hạn mức cho Ăn uống', exact: true }).nth(0).fill('');
+    await page.getByRole('textbox', { name: 'Hạn mức cho Mua sắm', exact: true }).fill('200000');
+    await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
+    await expect(page.locator('.blimit-dialog')).toHaveCount(0);
+    await expect(page.locator('.bdash-hero__limit-value')).toContainText('200.000');
+    await page.reload();
+    if ((await page.locator('.month-name-text').textContent()) !== monthLabel(next)) {
+      await page.getByRole('button', { name: 'Xem tháng sau', exact: true }).click();
+    }
+    await expect(page.locator('.month-name-text')).toHaveText(monthLabel(next));
+    await expect(page.locator('.bdash-hero__limit-value')).toHaveText(/^\D*200\.000\D*$/);
+  });
+
   assert.deepEqual(errors, []);
   console.log(`PASS ${passed} budget month scenarios; screenshots: ${evidenceDir}`);
   await context.close();
