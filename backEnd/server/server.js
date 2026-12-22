@@ -8,6 +8,7 @@ if (process.env.NODE_ENV !== 'test') {
 }
 const express = require('express');
 const cors = require('cors');
+const compression = require('compression');
 const mongoose = require('mongoose');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
@@ -200,7 +201,12 @@ app.use('/api', (req, res) => {
     res.status(404).json({ success: false, message: 'API không tồn tại.' });
 });
 
-const reactDistPath = path.join(__dirname, '..', '..', 'frontEnd-react', 'dist');
+// Test dựng bản build giả ở thư mục tạm; ngoài test luôn là bản build của frontend.
+const reactDistPath = (process.env.NODE_ENV === 'test' && process.env.TEST_CLIENT_DIST) ||
+    path.join(__dirname, '..', '..', 'frontEnd-react', 'dist');
+// Nén đặt SAU khối /api (đã kết thúc ở trên) nên chỉ chạm file tĩnh và trang HTML. Không nén phản hồi API:
+// chúng mang token CSRF cạnh dữ liệu người dùng nhập, và kích thước sau nén có thể làm lộ token.
+app.use(compression());
 const reactIndexPath = path.join(reactDistPath, 'index.html');
 // Do not publish dotfiles, source maps or configuration accidentally in dist.
 app.use((req, res, next) => {
@@ -210,12 +216,29 @@ app.use((req, res, next) => {
     }
     if (pathname.split('/').some(segment => segment.startsWith('.')) ||
         /\.(?:map|pem|key|p12|pfx|zip|sql|bak)$/i.test(pathname)) {
+        res.set('Cache-Control', 'no-store');
         return res.status(404).end();
     }
     return next();
 });
 if (fs.existsSync(reactIndexPath)) {
-    app.use(express.static(reactDistPath, { dotfiles: 'deny', index: false }));
+    // Vite đặt mã băm vào tên mọi file trong assets/, nên nội dung của một tên không bao giờ đổi. Các file
+    // còn lại giữ nguyên tên qua mỗi bản (index.html, sw.js, manifest...) phải luôn hỏi lại server.
+    const assetsPath = path.join(reactDistPath, 'assets') + path.sep;
+    app.use(express.static(reactDistPath, {
+        dotfiles: 'deny',
+        index: false,
+        setHeaders(res, filePath) {
+            res.setHeader('Cache-Control', filePath.startsWith(assetsPath)
+                ? 'public, max-age=31536000, immutable' : 'no-cache');
+        }
+    }));
+    // File trong assets/ không còn (bản cũ sau khi deploy): trả 404 thật, không lưu đệm và không trả
+    // index.html thay cho một file JavaScript.
+    app.use('/assets', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        res.status(404).end();
+    });
     app.get('*', (req, res, next) => {
         if (!req.accepts('html')) return next();
         res.set('Cache-Control', 'no-store');
