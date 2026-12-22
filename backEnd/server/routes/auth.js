@@ -6,6 +6,7 @@ const User = require('../models/User');
 const Invitation = require('../models/Invitation');
 const Wallet = require('../models/Wallet');
 const AuthSession = require('../models/AuthSession');
+const AuthThrottle = require('../models/AuthThrottle');
 const { protect } = require('../middleware/authMiddleware');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { issueCsrf, createSession, setSession, sendSessionCookie, revokeSession, clearSession } = require('../utils/sessionSecurity');
@@ -64,17 +65,35 @@ async function sendLink(user, link, verification) {
  * gửi hỏng thì tài khoản giữ nguyên. `change=1` để trang xác minh hỏi lại trước khi đổi thay vì tự chạy.
  */
 async function sendPendingEmailLink(user, address) {
+    const accountId = user.id || user._id;
+    const allowed = await AuthThrottle.take('emailChange', accountId);
+    if (!allowed || !await AuthThrottle.take('changeMail', address)) {
+        if (allowed) await AuthThrottle.giveBack('emailChange', accountId);
+        const error = new Error('Too many emails.'); error.code = 'MAIL_LIMIT'; throw error;
+    }
     const token = crypto.randomBytes(32).toString('hex');
-    const link = new URL(buildAccountLink('verify-email', token, address));
-    link.searchParams.set('change', '1');
-    await sendAccountMail('confirmEmail', { to: address, from: user.email, link: link.toString(),
-        locale: user.preferences?.notifications?.locale });
+    try {
+        const link = new URL(buildAccountLink('verify-email', token, address));
+        link.searchParams.set('change', '1');
+        await sendAccountMail('confirmEmail', { to: address, from: user.email, link: link.toString(),
+            locale: user.preferences?.notifications?.locale });
+    } catch (error) {
+        await AuthThrottle.giveBack('emailChange', accountId);
+        await AuthThrottle.giveBack('changeMail', address);
+        throw error;
+    }
     return { pendingEmail: address, pendingEmailToken: hash(token), pendingEmailExpiry: new Date(Date.now() + VERIFY_LIFETIME) };
 }
 const PENDING_EMAIL_CLEARED = { pendingEmail: '', pendingEmailToken: '', pendingEmailExpiry: '' };
 const EMAIL_TAKEN = 'Email này đã được dùng cho một tài khoản khác.';
 const emailTaken = res => res.status(409).json({ success: false, code: 'EMAIL_TAKEN', message: EMAIL_TAKEN });
-const EMAIL_NOT_SENT = 'Chưa gửi được thư tới email mới nên email đăng nhập chưa thay đổi. Vui lòng thử lại sau.';
+function pendingEmailNotSent(res, error) {
+    if (error?.code === 'MAIL_LIMIT') return res.status(429).json({ success: false, code: 'TOO_MANY_ATTEMPTS',
+        message: 'Vừa gửi thư tới địa chỉ này. Hãy đợi một phút rồi thử lại; mỗi ngày gửi được tối đa 5 thư.' });
+    console.error('[auth] email_delivery_failed');
+    return res.status(503).json({ success: false,
+        message: 'Chưa gửi được thư tới email mới nên email đăng nhập chưa thay đổi. Vui lòng thử lại sau.' });
+}
 
 function failure(res, event, error) {
     console.error('[auth] ' + event);
@@ -108,6 +127,17 @@ async function consumeSecondFactor(user, supplied) {
         { $pull: { 'twoFactor.recoveryCodes': hashed } });
     return updated.modifiedCount === 1;
 }
+/** consumeSecondFactor kèm giới hạn lần thử theo tài khoản. @returns {Promise<'ok' | 'invalid' | 'limited'>} */
+async function checkSecondFactor(user, supplied) {
+    if (!await AuthThrottle.take('totp', user._id)) return 'limited';
+    if (!await consumeSecondFactor(user, supplied)) return 'invalid';
+    await AuthThrottle.clear('totp', user._id);
+    return 'ok';
+}
+const tooManyLogins = res => res.status(429).json({ success: false, code: 'TOO_MANY_ATTEMPTS',
+    message: 'Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc đặt lại mật khẩu.' });
+const tooManyCodes = res => res.status(429).json({ success: false, code: 'TOO_MANY_ATTEMPTS',
+    message: 'Nhập sai mã xác thực quá nhiều lần. Vui lòng thử lại sau 15 phút.' });
 async function passwordMatches(userId, supplied) {
     if (typeof supplied !== 'string' || !supplied || Buffer.byteLength(supplied, 'utf8') > 72) return null;
     const user = await User.findById(userId).select('+password ' + TWO_FACTOR_FIELDS);
@@ -119,7 +149,7 @@ const WRONG_PASSWORD = 'Mật khẩu hiện tại không đúng.';
 const PASSWORD_NOT_SET = 'Tài khoản này chưa có mật khẩu. Hãy tạo mật khẩu qua email trước.';
 const passwordNotSet = res => res.status(400).json({ success: false, code: 'PASSWORD_NOT_SET', message: PASSWORD_NOT_SET });
 
-router.use('/oauth', require('./oauth')({ consumeSecondFactor, TWO_FACTOR_FIELDS }));
+router.use('/oauth', require('./oauth')({ checkSecondFactor, tooManyLogins, tooManyCodes, TWO_FACTOR_FIELDS }));
 router.get('/csrf', (req, res) => res.json({ success: true, csrfToken: issueCsrf(req, res) }));
 router.get('/registration', (req, res) => res.json({
     success: true, inviteOnly: req.app.locals.registrationMode === 'invite'
@@ -194,18 +224,23 @@ router.post('/login', async (req, res) => {
             Buffer.byteLength(password, 'utf8') > 72) {
             return res.status(400).json({ success: false, message: 'Email hoặc mật khẩu không hợp lệ.' });
         }
+        // Giữ lượt trước khi tìm tài khoản: email không tồn tại cũng bị đếm, nên câu trả lời không lộ điều gì.
+        if (!await AuthThrottle.take('login', normalizeEmail(email))) return tooManyLogins(res);
         const user = await User.findOne({ email: normalizeEmail(email) }).select('+password +authVersion ' + OAUTH_FIELDS + ' ' + TWO_FACTOR_FIELDS);
         // Tài khoản chỉ có Google/Facebook không có mật khẩu: trả cùng một lỗi, không lộ cách đăng nhập của email đó.
         if (!user || !user.password || !await bcrypt.compare(password, user.password)) {
             return res.status(401).json({ success: false, message: 'Email hoặc mật khẩu không đúng.' });
         }
+        await AuthThrottle.clear('login', user.email);
         // Lớp thứ hai chỉ được hỏi sau khi mật khẩu đúng, nên không lộ tài khoản nào đang bật 2FA.
         if (user.twoFactor?.enabled) {
             if (totpCode === undefined || totpCode === null || totpCode === '') {
                 return res.status(401).json({ success: false, code: 'TOTP_REQUIRED',
                     message: 'Nhập mã 6 số từ ứng dụng xác thực để tiếp tục.' });
             }
-            if (!await consumeSecondFactor(user, totpCode)) {
+            const second = await checkSecondFactor(user, totpCode);
+            if (second === 'limited') return tooManyCodes(res);
+            if (second !== 'ok') {
                 return res.status(401).json({ success: false, code: 'TOTP_INVALID',
                     message: 'Mã xác thực không đúng hoặc đã hết hạn.' });
             }
@@ -261,6 +296,8 @@ async function requestEmail(req, res, verification) {
         const user = await User.findOne({ email: normalizeEmail(email) }).select('+authVersion').lean();
         if (!user && verification && validToken(req.body.token)) await renewPendingEmail(normalizeEmail(email), hash(req.body.token));
         if (!user || (verification && user.emailVerified)) return res.json(generic);
+        const mailKind = verification ? 'verifyMail' : 'resetMail';
+        if (!await AuthThrottle.take(mailKind, user.email)) return res.json(generic);
         const token = crypto.randomBytes(32).toString('hex');
         const link = buildAccountLink(verification ? 'verify-email' : 'reset-password', token, user.email);
         const tokenField = verification ? 'emailVerificationToken' : 'resetPasswordToken';
@@ -274,11 +311,15 @@ async function requestEmail(req, res, verification) {
         }, { $set: {
             [tokenField]: hash(token), [expiryField]: new Date(Date.now() + (verification ? VERIFY_LIFETIME : RESET_LIFETIME))
         } });
-        if (!updated.matchedCount) return res.json(generic);
+        if (!updated.matchedCount) {
+            await AuthThrottle.giveBack(mailKind, user.email);
+            return res.json(generic);
+        }
         try { await sendLink(user, link, verification); } catch {
             console.error('[auth] email_delivery_failed');
             await User.updateOne({ _id: user._id, [tokenField]: hash(token) },
                 { $unset: { [tokenField]: '', [expiryField]: '' } });
+            await AuthThrottle.giveBack(mailKind, user.email);
         }
     } catch { console.error('[auth] email_request_failed'); }
     return res.json(generic);
@@ -326,6 +367,8 @@ router.post('/reset-password', async (req, res) => {
             return { cleared: Boolean(before.oauth?.googleId || before.oauth?.facebookId || before.twoFactor?.enabled) };
         });
         if (!result) return res.status(400).json({ success: false, message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
+        // Chủ hộp thư không phải chờ hết 15 phút do người khác dò mật khẩu gây ra.
+        await AuthThrottle.clear('login', normalizeEmail(email));
         return res.json({ success: true, message: result.cleared
             ? 'Đã đặt lại mật khẩu. Email này trước đó chưa được xác minh nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Vui lòng đăng nhập lại.'
             : 'Đã đặt lại mật khẩu. Vui lòng đăng nhập lại.' });
@@ -473,7 +516,9 @@ router.post('/2fa/disable', protect, async (req, res) => {
             await User.updateOne({ _id: user._id }, { $unset: { 'twoFactor.pendingSecret': '' } });
             return res.json({ success: true, message: 'Đã tắt xác thực hai lớp.' });
         }
-        if (!await consumeSecondFactor(user, req.body?.code)) {
+        const second = await checkSecondFactor(user, req.body?.code);
+        if (second === 'limited') return tooManyCodes(res);
+        if (second !== 'ok') {
             return res.status(400).json({ success: false, message: 'Mã xác thực không đúng hoặc đã hết hạn.' });
         }
         await User.updateOne({ _id: user._id }, { $set: { 'twoFactor.enabled': false, 'twoFactor.lastStep': 0 },
@@ -490,10 +535,7 @@ router.post('/email-change/resend', protect, async (req, res) => {
         const address = user?.pendingEmail;
         if (!address) return res.status(400).json({ success: false, message: 'Không có email nào đang chờ xác minh.' });
         let pending;
-        try { pending = await sendPendingEmailLink(user, address); } catch {
-            console.error('[auth] email_delivery_failed');
-            return res.status(503).json({ success: false, message: EMAIL_NOT_SENT });
-        }
+        try { pending = await sendPendingEmailLink(user, address); } catch (error) { return pendingEmailNotSent(res, error); }
         await User.updateOne({ _id: user._id, pendingEmail: address }, { $set: pending });
         return res.json({ success: true, message: 'Đã gửi lại liên kết xác minh.' });
     } catch (error) { return failure(res, 'email_change_resend_failed', error); }
@@ -533,10 +575,7 @@ router.put('/profile', protect, async (req, res) => {
         if (changedEmail) {
             if (!mailReady()) return mailUnavailable(res);
             if (await User.exists({ email: requestedEmail })) return emailTaken(res);
-            try { pending = await sendPendingEmailLink(req.user, requestedEmail); } catch {
-                console.error('[auth] email_delivery_failed');
-                return res.status(503).json({ success: false, message: EMAIL_NOT_SENT });
-            }
+            try { pending = await sendPendingEmailLink(req.user, requestedEmail); } catch (error) { return pendingEmailNotSent(res, error); }
         }
         const result = await runWithTransaction(async session => {
             const user = await User.findById(req.user.id).select('+password +authVersion ' + OAUTH_FIELDS).session(session);

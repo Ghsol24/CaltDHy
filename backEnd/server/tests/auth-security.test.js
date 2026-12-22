@@ -16,6 +16,7 @@ for (const key of ['MONGODB_URI', 'GMAIL_USER', 'GMAIL_PASS', 'BREVO_API_KEY', '
 const app = require('../server');
 const User = require('../models/User');
 const AuthSession = require('../models/AuthSession');
+const AuthThrottle = require('../models/AuthThrottle');
 const security = require('../utils/sessionSecurity');
 const password = 'Synthetic-password-1234';
 const defaultNotifications = { dueEmail: false, inactivityEmail: false, dailyReminder: { enabled: false, hour: 21 },
@@ -66,6 +67,9 @@ function lastToken(mails, to, path) {
     assert.equal(links.at(-1).searchParams.get('email'), to);
     return links.at(-1).searchParams.get('token');
 }
+
+/** As if the pause required between two emails to the same address had passed. */
+const afterMailPause = () => AuthThrottle.updateMany({}, { $set: { nextAt: new Date(0) } });
 
 describe('Account security regressions', { concurrency: false }, () => {
     let db;
@@ -147,7 +151,10 @@ describe('Account security regressions', { concurrency: false }, () => {
         const taken = await c.send('put', 'profile', { email: other.email, currentPassword: password });
         assert.deepEqual([taken.status, taken.body.code], [409, 'EMAIL_TAKEN']);
         const email = crypto.randomUUID() + '@example.test';
-        for (const client of [c, rival]) assert.equal((await client.send('put', 'profile', { email, currentPassword: password })).status, 200);
+        for (const client of [c, rival]) {
+            await afterMailPause();
+            assert.equal((await client.send('put', 'profile', { email, currentPassword: password })).status, 200);
+        }
         const [first, second] = mails.filter(mail => mail.to === email)
             .map(mail => new URL(/href="([^"]+)"/.exec(mail.html)[1].replaceAll('&amp;', '&')).searchParams.get('token'));
         assert.equal((await rival.send('post', 'verify-email', { email, token: second })).status, 200);
@@ -162,11 +169,16 @@ describe('Account security regressions', { concurrency: false }, () => {
         assert.equal((await c.send('post', 'email-change/resend', {})).status, 400);
         assert.equal((await c.send('put', 'profile', { email, currentPassword: password })).status, 200);
         const original = lastToken(mails, email, '/verify-email');
+        // Signed in, so a refusal is said out loud; nothing about the waiting address changes.
+        assert.equal((await c.send('post', 'email-change/resend', {})).status, 429);
+        assert.equal(lastToken(mails, email, '/verify-email'), original);
+        await afterMailPause();
         assert.equal((await c.send('post', 'email-change/resend', {})).status, 200);
         const resent = lastToken(mails, email, '/verify-email');
         assert.equal((await c.send('post', 'verify-email', { email, token: original })).status, 400);
 
         await User.updateOne({ _id: c.userId }, { $set: { pendingEmailExpiry: new Date(Date.now() - 1000) } });
+        await afterMailPause();
         const visitor = await anonymous();
         assert.equal((await visitor.send('post', 'verify-email', { email, token: resent })).status, 400);
         const before = mails.length;
@@ -181,6 +193,7 @@ describe('Account security regressions', { concurrency: false }, () => {
         assert.equal((await visitor.send('post', 'verify-email', { email, token: renewed })).status, 400);
 
         // Changing the password is how a compromised account is recovered: it drops a waiting address too.
+        await afterMailPause();
         assert.equal((await c.send('put', 'profile', { email, currentPassword: password })).status, 200);
         assert.equal((await c.send('put', 'profile', { currentPassword: password, newPassword: password + '-new' })).status, 200);
         assert.equal((await visitor.send('post', 'verify-email', { email, token: lastToken(mails, email, '/verify-email') })).status, 400);
@@ -640,6 +653,69 @@ describe('Account security regressions', { concurrency: false }, () => {
         await place({ createdAt: new Date(), expiresAt: new Date(Date.now() - 1000) });
         assert.equal((await c.agent.get('/api/auth/session')).status, 401);
     });
+
+    it('P2-16: wrong passwords are counted per email from any address, known or not, and a correct one starts over', async () => {
+        const c = await account(), unknown = crypto.randomUUID() + '@example.test';
+        const guess = async (email, value = 'wrong-password-1234') => (await anonymous()).send('post', 'login', { email, password: value });
+        for (let i = 0; i < 5; i += 1) assert.equal((await guess(c.email)).status, 401);
+        assert.equal((await guess(c.email, password)).status, 200);
+        const blocked = {};
+        for (const email of [c.email.toUpperCase(), unknown]) {
+            // Sent together: the count is taken before the password is checked, so none slips through.
+            const statuses = (await Promise.all(Array.from({ length: 25 }, () => guess(email)))).map(response => response.status);
+            assert.deepEqual([statuses.filter(status => status === 401).length, statuses.filter(status => status === 429).length], [20, 5]);
+            const next = await guess(email, password);
+            assert.equal(next.status, 429);
+            blocked[email] = next.body;
+        }
+        assert.deepEqual(...Object.values(blocked), 'the answer does not tell which email has an account');
+        assert.equal((await c.agent.get('/api/auth/session')).status, 200, 'people already signed in are not affected');
+        const stored = JSON.stringify(await AuthThrottle.find().lean());
+        assert.equal(stored.includes(c.email) || stored.includes(unknown), false);
+
+        // The count ends with its window, without waiting for the TTL job; recovering by email ends it at once.
+        await AuthThrottle.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+        assert.equal((await guess(c.email)).status, 401);
+        await Promise.all(Array.from({ length: 20 }, () => guess(c.email)));
+        assert.equal((await guess(c.email, password)).status, 429);
+        await withMailbox(async mails => {
+            const visitor = await anonymous();
+            await visitor.send('post', 'forgot-password', { email: c.email });
+            assert.equal((await visitor.send('post', 'reset-password', { email: c.email,
+                token: lastToken(mails, c.email, '/reset-password'), newPassword: password + '-new' })).status, 200);
+        });
+        assert.equal((await guess(c.email, password + '-new')).status, 200);
+    });
+
+    it('P2-16: at most one email a minute and five a day per address, with the same answer every time', () => withMailbox(async mails => {
+        const c = await account(), visitor = await anonymous();
+        const ask = path => visitor.send('post', path, { email: c.email });
+        const sent = () => mails.filter(mail => mail.to === c.email).length;
+        const answers = [await ask('forgot-password'), await ask('forgot-password')];
+        assert.equal(sent(), 1);
+        const first = lastToken(mails, c.email, '/reset-password');
+        // A verification email must not swallow the recovery email someone is waiting for, or the other way round.
+        answers.push(await ask('resend-verification'));
+        assert.equal(sent(), 2);
+        for (let i = 0; i < 7; i += 1) { await afterMailPause(); answers.push(await ask('forgot-password')); }
+        assert.equal(sent(), 6, 'five recovery emails and one verification email');
+        answers.push(await visitor.send('post', 'forgot-password', { email: crypto.randomUUID() + '@example.test' }));
+        for (const answer of answers) assert.deepEqual([answer.status, answer.body], [200, answers[0].body]);
+        // Refused requests leave the newest link that was really delivered usable.
+        assert.notEqual(lastToken(mails, c.email, '/reset-password'), first);
+        assert.equal((await visitor.send('post', 'reset-password', { email: c.email,
+            token: lastToken(mails, c.email, '/reset-password'), newPassword: password + '-new' })).status, 200);
+    }));
+
+    it('P2-16: an email that could not be delivered does not use up a turn', () => withMailbox(async mails => {
+        const c = await account(), working = nodemailer.createTransport, log = console.error;
+        nodemailer.createTransport = () => ({ async sendMail() { throw new Error('Synthetic delivery failure'); } });
+        console.error = () => {};
+        try { assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200); }
+        finally { nodemailer.createTransport = working; console.error = log; }
+        assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200);
+        assert.equal(mails.length, 1);
+    }));
 
     it('rotating the session key invalidates copied cookies immediately', async () => {
         const c = await account();

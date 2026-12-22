@@ -1178,5 +1178,20 @@ export const apiMessages = {
     "Đã đặt lại mật khẩu. Email này trước đó chưa được xác minh nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Vui lòng đăng nhập lại.",
     "Your password has been reset. This email had never been verified, so linked Google/Facebook sign-in and two-factor sign-in were removed. Please sign in again.",
     "密码已重置。此邮箱此前从未验证，因此已移除关联的 Google/Facebook 登录和两步验证。请重新登录。"
+  ],
+  "Vừa gửi thư tới địa chỉ này. Hãy đợi một phút rồi thử lại; mỗi ngày gửi được tối đa 5 thư.": [
+    "Vừa gửi thư tới địa chỉ này. Hãy đợi một phút rồi thử lại; mỗi ngày gửi được tối đa 5 thư.",
+    "An email was just sent to this address. Wait a minute and try again; at most 5 emails can be sent per day.",
+    "刚刚已向此地址发送邮件。请等待一分钟后重试；每天最多可发送 5 封邮件。"
+  ],
+  "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc đặt lại mật khẩu.": [
+    "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc đặt lại mật khẩu.",
+    "Too many failed sign-in attempts. Try again in 15 minutes or reset your password.",
+    "登录失败次数过多。请 15 分钟后重试，或重置密码。"
+  ],
+  "Nhập sai mã xác thực quá nhiều lần. Vui lòng thử lại sau 15 phút.": [
+    "Nhập sai mã xác thực quá nhiều lần. Vui lòng thử lại sau 15 phút.",
+    "Too many wrong verification codes. Please try again in 15 minutes.",
+    "验证码错误次数过多。请 15 分钟后重试。"
   ]
 };

@@ -10,7 +10,7 @@ import { getSecurityCopy } from './securityCopy';
 import { SettingsGroup, SettingsRow, SettingsRowPanel } from './SettingsRow';
 import './security-extras.css';
 
-const problem = (error, copy) => ([400, 404, 409].includes(error?.status) ? getUserErrorMessage(error) : copy.failed);
+const problem = (error, copy) => ([400, 404, 409, 429].includes(error?.status) ? getUserErrorMessage(error) : copy.failed);
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
@@ -248,7 +248,7 @@ export function PendingEmailNotice() {
   const run = async (key, action) => {
     setBusy(key); setMessage(null);
     try { await action(); } catch (cause) {
-      setMessage({ type: 'error', text: [429, 503].includes(cause?.status) ? getUserErrorMessage(cause) : problem(cause, copy) });
+      setMessage({ type: 'error', text: cause?.status === 503 ? getUserErrorMessage(cause) : problem(cause, copy) });
     } finally { setBusy(''); }
   };
   const resend = () => run('resend', async () => {

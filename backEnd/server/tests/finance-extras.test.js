@@ -15,6 +15,7 @@ const Transaction = require('../models/Transaction');
 const TransactionRevision = require('../models/TransactionRevision');
 const FinanceSetting = require('../models/FinanceSetting');
 const User = require('../models/User');
+const AuthThrottle = require('../models/AuthThrottle');
 const totp = require('../utils/totp');
 const { getAllWalletBalances } = require('../utils/walletBalance');
 
@@ -363,6 +364,14 @@ describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency:
         assert.equal((await signIn(c.email, { totpCode: recovery.toUpperCase() })).response.status, 200);
         assert.equal((await signIn(c.email, { totpCode: recovery })).response.body.code, 'TOTP_INVALID');
         assert.equal((await signIn(c.email, { totpCode: 'x' })).response.body.code, 'TOTP_INVALID');
+
+        // P2-16: guesses are counted per account, whichever screen they are made on. The right password alone
+        // does not reset them, and neither does a code entered while the account is locked.
+        for (let i = 0; i < 8; i += 1) assert.equal((await signIn(c.email, { totpCode: wrong })).response.body.code, 'TOTP_INVALID');
+        for (const totpCode of [wrong, spare]) assert.equal((await signIn(c.email, { totpCode })).response.status, 429);
+        assert.equal((await signIn(c.email)).response.body.code, 'TOTP_REQUIRED');
+        assert.equal((await c.send('post', '/api/auth/2fa/disable', { currentPassword: PASSWORD, code: spare })).status, 429);
+        await AuthThrottle.deleteMany({});
 
         assert.equal((await c.send('post', '/api/auth/2fa/setup', { currentPassword: PASSWORD })).status, 409);
         assert.equal((await c.send('post', '/api/auth/2fa/disable', { currentPassword: PASSWORD, code: wrong })).status, 400);

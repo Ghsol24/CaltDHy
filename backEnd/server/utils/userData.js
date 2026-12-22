@@ -57,7 +57,8 @@ const ACCOUNT_DATA = Object.freeze([
  */
 const SHARED_DATA = Object.freeze([
     { model: asModel(require('../models/ExchangeRate')), reason: 'Tỷ giá tham chiếu dùng chung cho mọi tài khoản.' },
-    { model: asModel(require('../models/Invitation')), reason: 'Lời mời gắn với email, có trước khi tài khoản được tạo.' }
+    { model: asModel(require('../models/Invitation')), reason: 'Lời mời gắn với email, có trước khi tài khoản được tạo.' },
+    { model: asModel(require('../models/AuthThrottle')), reason: 'Bộ đếm chống dò theo email đã băm, kể cả email không có tài khoản; tự xóa sau tối đa một ngày.' }
 ]);
 
 module.exports = { FINANCIAL_DATA, ACCOUNT_DATA, SHARED_DATA };
