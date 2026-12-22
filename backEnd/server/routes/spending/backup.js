@@ -21,19 +21,20 @@ const BACKUP_LISTS = FINANCIAL_DATA.filter(({ limit }) => limit !== null);
 
 // Export every persisted financial record for the signed-in account, including
 // archived wallets and budgets outside the month currently shown in the UI.
-router.get('/export', async (req, res) => {
+// financialRequest đọc mọi bảng trong cùng một snapshot: một lệnh ghi xen giữa (nạp hũ, đóng ví…) không thể làm file
+// có giao dịch mà thiếu số dư hũ tương ứng, tức một file không khôi phục lại được.
+router.get('/export', financialRequest(async (req, res) => {
     try {
         const userId = req.user.id;
-        const [user, financeSetting, ...records] = await Promise.all([
-            User.findById(userId).select('_id name email customCategories').lean(),
-            FinanceSetting.findOne({ userId }).select('-_id savedFilters').lean(),
-            ...BACKUP_LISTS.map(({ model }) => model.find({ userId }).lean())
-        ]);
+        const user = await User.findById(userId).select('_id name email customCategories').lean();
         if (!user) {
             return res.status(404).json({ success: false, message: 'Không tìm thấy tài khoản.' });
         }
+        const financeSetting = await FinanceSetting.findOne({ userId }).select('-_id savedFilters').lean();
+        // Lần lượt, không Promise.all: MongoDB không hỗ trợ chạy song song trong cùng một transaction.
+        const lists = {};
+        for (const { model, backupKey } of BACKUP_LISTS) lists[backupKey] = await model.find({ userId }).lean();
 
-        res.set('Cache-Control', 'no-store');
         return res.json({
             success: true,
             data: {
@@ -41,15 +42,16 @@ router.get('/export', async (req, res) => {
                 exportedAt: new Date().toISOString(),
                 user: { id: user._id.toString(), name: user.name, email: user.email },
                 customCategories: user.customCategories || [],
-                ...Object.fromEntries(BACKUP_LISTS.map(({ backupKey }, index) => [backupKey, records[index]])),
+                ...lists,
                 savedFilters: financeSetting?.savedFilters || []
             }
         });
-    } catch {
+    } catch (error) {
+        if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
         console.error('[finance] export_failed');
         return res.status(500).json({ success: false, message: 'Không thể sao lưu dữ liệu.' });
     }
-});
+}));
 
 // =============================================
 // POST /api/spending/restore-backup – Khôi phục từ file "Xuất JSON"

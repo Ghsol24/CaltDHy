@@ -175,6 +175,27 @@ describe('Security and financial invariants on a real replica set', { concurrenc
         assert.ok(response.body.data.budgets.some(budget => budget._id === currentBudget._id.toString()));
         assert.ok(response.body.data.wallets.some(walletRecord => walletRecord.name === 'Archived wallet' && walletRecord.archived));
     });
+    it('a deposit that lands while a backup is being read never splits it: jars and ledger come from one moment', async () => {
+        const c = await client('export-snapshot'), id = await wallet(c, 1000);
+        const jar = (await c.send('post', '/api/jars', { name: 'Save', target: 1000, current: 0 })).body.data;
+        const original = Jar.find;
+        let deposit;
+        // Chen một lần nạp hũ vào giữa: sau khi đã đọc sổ giao dịch, trước khi đọc hũ.
+        Jar.find = function (...args) {
+            Jar.find = original;
+            return { lean: async () => {
+                await new Promise(resolve => setTimeout(resolve, 100));
+                deposit = await c.send('patch', '/api/jars/' + jar.id + '/deposit', { amount: 300, walletId: id });
+                return original.apply(Jar, args).lean();
+            } };
+        };
+        let backup;
+        try { backup = (await c.agent.get('/api/spending/export')).body.data; } finally { Jar.find = original; }
+        assert.equal(deposit.status, 200, JSON.stringify(deposit.body));
+        const inLedger = backup.transactions.reduce((sum, item) => sum + item.amount, 0);
+        assert.equal(backup.jars[0].current, inLedger);
+        assert.equal((await Jar.findById(jar.id)).current, 300);
+    });
     it('rejects decimal, coercible and unsafe money without persisting a write', async () => {
         const c = await client('money'); const id = await wallet(c);
         for (const amount of [0.1, 1.005, '100', null, true, Number.MAX_SAFE_INTEGER + 1]) {

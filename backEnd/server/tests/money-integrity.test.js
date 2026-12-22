@@ -884,7 +884,7 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
     // Mọi route GET đi qua financialRequest; thêm route đọc mới thì thêm vào đây.
     const reads = (walletId, transactionId) => ['/api/spending?range=1', `/api/spending/${transactionId}/history`,
         '/api/spending/budget', '/api/spending/categories', '/api/wallets?includeArchived=true', '/api/wallets/balances',
-        `/api/wallets/${walletId}/pre-archive`, '/api/jars', '/api/jars/installments'];
+        `/api/wallets/${walletId}/pre-archive`, '/api/jars', '/api/jars/installments', '/api/spending/export'];
 
     it('reads answer from the last committed ledger while a write still holds the money fence', async () => {
         const c = await client(), w = await wallet(c, 1000);
