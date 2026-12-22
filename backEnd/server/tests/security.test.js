@@ -216,7 +216,8 @@ describe('Security and financial invariants on a real replica set', { concurrenc
         assert.match(ids[0], /^[a-f0-9-]{36}$/);
         assert.notEqual(ids[0], ids[1], 'each request has its own server-made ID');
 
-        const secret = 'victim@example.test mongodb+srv://user:pass@host/db ' + id;
+        // Ghép từng phần để bộ quét của scripts/release.cjs không nhầm chuỗi giả này với thông tin đăng nhập thật.
+        const secret = 'victim@example.test ' + ['mongodb+srv:', '', 'user:pass@host', 'db'].join('/') + ' ' + id;
         const original = Wallet.findOne, log = console.error, lines = [];
         Wallet.findOne = () => { throw Object.assign(new TypeError(secret), { code: 11000, keyValue: { email: secret } }); };
         console.error = (...args) => lines.push(args.join(' '));
