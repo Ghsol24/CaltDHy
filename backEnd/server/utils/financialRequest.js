@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const zlib = require('node:zlib');
 const MoneyLock = require('../models/MoneyLock');
 const Receipt = require('../models/IdempotencyReceipt');
+const User = require('../models/User');
 const Wallet = require('../models/Wallet');
 const Jar = require('../models/Jar');
 const Installment = require('../models/Installment');
@@ -99,16 +100,31 @@ function replayBody({ body, bodyJson, bodyGzip }) {
 /**
  * Lệnh ghi tiền của một tài khoản chạy lần lượt: ai cũng phải đổi cùng một bản ghi MoneyLock trước khi
  * đọc sổ, nên hai lệnh chồng nhau thì MongoDB huỷ một lệnh và chạy lại sau khi lệnh kia xong.
+ *
+ * Xóa tài khoản cũng cầm khoá này rồi xóa luôn nó. Lệnh ghi bị chạy lại sau đó không còn thấy khoá, nên phải
+ * dừng, nếu không nó để lại ví/hũ/khoản nợ không của ai. Chưa có khoá còn có thể là lần ghi đầu tiên của tài
+ * khoản mới: phân biệt bằng User. Khoá được tạo ngay trong transaction (không tạo trước ở ngoài), để lệnh tới
+ * muộn không dựng lại khoá của tài khoản đã mất.
  */
 async function runWithMoneyLock(userId, work) {
-    // Bootstrap only the serialization fence outside the money transaction.
-    try { await MoneyLock.updateOne({ _id: userId }, { $setOnInsert: { token: crypto.randomUUID() } }, { upsert: true }); }
-    catch (error) { if (error.code !== 11000) throw error; }
     return runWithTransaction(async () => {
         // All wallet/jar/ledger writes acquire the same fence before reading.
         // A random token always writes, even after arbitrarily many requests.
         // A numeric revision could eventually round to an unchanged value.
-        await MoneyLock.updateOne({ _id: userId }, { $set: { token: crypto.randomUUID() } });
+        const token = crypto.randomUUID();
+        const lock = await MoneyLock.updateOne({ _id: userId }, { $set: { token } });
+        if (lock.matchedCount === 0) {
+            if (!await User.exists({ _id: userId })) {
+                throw new Rejected(401, { success: false, code: 'SESSION_EXPIRED',
+                    message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.' });
+            }
+            try { await MoneyLock.create({ _id: userId, token }); }
+            catch (error) {
+                // Một lệnh ghi đầu tiên khác vừa tạo khoá xong: chạy lại từ đầu để xếp hàng sau nó.
+                if (error?.code === 11000) error.addErrorLabel?.('TransientTransactionError');
+                throw error;
+            }
+        }
         return work();
     });
 }

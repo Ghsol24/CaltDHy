@@ -1021,6 +1021,51 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal((await c.send('post', '/api/spending', spending(w, 1000000))).status, 409);
     });
 
+    it('a write that meets an account being deleted is refused and leaves nothing behind; a first write still creates its fence', async () => {
+        const { runWithMoneyLock } = require('../utils/financialRequest');
+        for (const [url, body, model] of [
+            ['/api/wallets', { name: 'Late', initialBalance: 5 }, Wallet],
+            ['/api/jars', { name: 'Late', target: 100, current: 0 }, Jar],
+            ['/api/debts', { direction: 'lent', person: 'An', amount: 5, startDate: date }, mongoose.models.Debt]
+        ]) {
+            const c = await client(); await wallet(c);
+            const userId = new mongoose.Types.ObjectId(c.userId), session = await mongoose.startSession();
+            const key = crypto.randomUUID();
+            let pending;
+            try {
+                // Lệnh xóa tài khoản đã cầm khoá và xóa xong nhưng chưa commit, thì lệnh tạo tới.
+                session.startTransaction();
+                await MoneyLock.updateOne({ _id: userId }, { $set: { token: crypto.randomUUID() } }, { session });
+                await Wallet.deleteMany({ userId }, { session });
+                await MoneyLock.deleteOne({ _id: userId }, { session });
+                await User.deleteOne({ _id: userId }, { session });
+                pending = c.send('post', url, body, key).then(response => response);
+                await new Promise(resolve => setTimeout(resolve, 200));
+                await session.commitTransaction();
+            } finally { await session.endSession(); }
+            const response = await pending;
+            assert.equal(await model.countDocuments({ userId }), 0, url + ' left an orphan');
+            assert.equal(await MoneyLock.countDocuments({ _id: userId }), 0, url + ' recreated the fence');
+            assert.equal(await Receipt.countDocuments({ key }), 0);
+            assert.equal(response.status, 401, url + ' ' + JSON.stringify(response.body));
+        }
+        // Lệnh đã qua bước đăng nhập nhưng tới khoá sau khi tài khoản mất hẳn.
+        const gone = new mongoose.Types.ObjectId();
+        let ran = false;
+        await assert.rejects(runWithMoneyLock(gone, async () => { ran = true; }));
+        assert.equal(ran, false);
+        assert.equal(await MoneyLock.countDocuments({ _id: gone }), 0);
+
+        // Tài khoản chưa có khoá: nhiều lệnh ghi đầu tiên cùng lúc đều được, và chỉ một khoá được tạo.
+        const fresh = await client();
+        assert.equal(await MoneyLock.countDocuments({ _id: fresh.userId }), 0);
+        const first = await Promise.all(Array.from({ length: 6 }, (_, i) => fresh.send('post', '/api/wallets', { name: 'W' + i, initialBalance: i })));
+        assert.deepEqual(first.map(response => response.status), first.map(() => 201), JSON.stringify(first.map(response => response.body)));
+        assert.deepEqual((await Wallet.find({ userId: fresh.userId, name: /^W/ }).lean()).map(item => item.name).sort(), ['W0', 'W1', 'W2', 'W3', 'W4', 'W5']);
+        assert.deepEqual((await Wallet.find({ userId: fresh.userId, name: /^[^W]/ }).lean()).map(item => item.name), ['Tiền mặt'], 'the wallet made at sign-up');
+        assert.equal(await MoneyLock.countDocuments({ _id: fresh.userId }), 1);
+    });
+
     it('opening the app in several tabs at once creates exactly one starting wallet', async () => {
         for (let round = 0; round < 5; round += 1) {
             const c = await client();
