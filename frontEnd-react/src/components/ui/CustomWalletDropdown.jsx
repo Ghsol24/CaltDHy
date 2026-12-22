@@ -93,6 +93,12 @@ export function CustomWalletDropdown({
     triggerRef.current?.focus();
   };
 
+  // Chỉ nghe chuột khi nó thật sự di chuyển. Mở menu bằng phím mà con trỏ đang nằm sẵn tại đó thì trình duyệt vẫn báo
+  // "chuột vào mục này", và mục đó sẽ giành mất lựa chọn vừa đi tới bằng phím.
+  const handlePointer = (event, index) => {
+    if (event.movementX || event.movementY) setHighlightedIndex(index);
+  };
+
   const handleSelect = (walletId) => {
     onChange?.(walletId);
     setIsOpen(false);
@@ -235,7 +241,7 @@ export function CustomWalletDropdown({
                   role="option"
                   aria-selected={isSelected}
                   onClick={() => handleSelect('')}
-                  onMouseEnter={() => setHighlightedIndex(idx)}
+                  onMouseMove={(e) => handlePointer(e, idx)}
                 >
                   <div className="custom-wallet-item-content">
                     <span className="custom-wallet-item-none-title">{noneLabel}</span>
@@ -259,7 +265,7 @@ export function CustomWalletDropdown({
                 role="option"
                 aria-selected={isSelected}
                 onClick={() => handleSelect(item.id)}
-                onMouseEnter={() => setHighlightedIndex(idx)}
+                onMouseMove={(e) => handlePointer(e, idx)}
               >
                 <div className="custom-wallet-item-left">
                   <span className="custom-wallet-item-icon" aria-hidden="true">
