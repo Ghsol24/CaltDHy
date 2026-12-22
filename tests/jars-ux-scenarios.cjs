@@ -150,6 +150,9 @@ module.exports = async function runJarsUxScenarios({ page, check, backend, user,
     await configure('green', 'vi', 1440, 1000);
     await page.goto('/spending/jars');
     await expect(page.locator('.jar-next-strip')).toHaveAttribute('data-suggestion-amount', '250000');
+    // Nhãn tiến độ chỉ dành cho hũ có ngày hạn.
+    await expect(card().locator('.jar-status-badge')).toHaveText('Đúng tiến độ');
+    await expect(page.locator('.jar-premium-card').filter({ hasText: 'UX Mục tiêu có tên dài' }).locator('.jar-status-badge')).toHaveCount(0);
     const beforeJar = await Jar.findById(health._id).lean();
     const beforeWallet = await getWalletBalance(user._id, wallet._id);
     await page.locator('.jar-next-strip-cta').click();

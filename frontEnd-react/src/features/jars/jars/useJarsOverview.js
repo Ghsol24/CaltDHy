@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import { collectJarEvents, monthOf, monthTotals, summariseDays } from '../jarActivity';
 import { buildJarSuggestions, getJarSuggestionCopy } from '../jarSuggestionCopy';
 import { formatCurrency } from '../../../utils/formatters';
+import { jarsManagementText } from '../jarsManagementCopy';
+import { jarPace } from './jarPace';
 
 export const JARS_PER_PAGE = 12;
 
@@ -58,61 +60,43 @@ export function useJarsOverview({ currentPage, jars, lang, recomIndex, sortBy, t
       return { closest: null, onTrack: [], needsAttention: [] };
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
     const needsAttention = [];
     const onTrack = [];
 
     jars.forEach((j) => {
       const cur = Number(j.current) || 0;
       const tgt = Number(j.target) || 1;
-      const pct = cur / tgt;
+      const attention = (key) => needsAttention.push({
+        jar: j,
+        reason: jarsManagementText(lang, key),
+        missing: Math.max(0, tgt - cur)
+      });
 
-      if (cur === 0 && tgt > 0) {
-        needsAttention.push({
-          jar: j,
-          reason: 'Chưa nạp lần nào',
-          missing: tgt
-        });
-      } else if (j.targetDate) {
-        const targetD = new Date(j.targetDate);
-        targetD.setHours(0, 0, 0, 0);
-        const diffDays = Math.ceil((targetD.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-        if (targetD < today && cur < tgt) {
-          needsAttention.push({
-            jar: j,
-            reason: 'Đã quá hạn mục tiêu',
-            missing: Math.max(0, tgt - cur)
-          });
-        } else if (diffDays <= 45 && pct < 0.4) {
-          needsAttention.push({
-            jar: j,
-            reason: `Còn ${diffDays} ngày (${Math.round(pct * 100)}%)`,
-            missing: Math.max(0, tgt - cur)
-          });
-        } else {
-          onTrack.push(j);
-        }
-      } else if (cur > 0) {
-        onTrack.push(j);
+      if (cur === 0) {
+        attention('paceNeverFunded');
+        return;
       }
+      const pace = jarPace(j, today);
+      if (pace === 'overdue') attention('paceOverdue');
+      else if (pace === 'behind') attention('paceBehind');
+      else onTrack.push(j);
     });
 
     // Mỗi hũ chỉ thuộc một nhóm: "Gần đạt nhất" lấy hũ đúng tiến độ có % cao nhất và không lặp lại ở nhóm bên dưới.
     const ratio = (jar) => Number(jar.current || 0) / Number(jar.target || 1);
     const closest = [...onTrack].sort((a, b) => ratio(b) - ratio(a))[0] || null;
     return { closest, onTrack: onTrack.filter((jar) => jar !== closest), needsAttention };
-  }, [jars]);
+  }, [jars, lang, today]);
 
   // Trạng thái hiện thành huy hiệu ngay trên thẻ hũ: mỗi hũ chỉ thuộc một nhóm.
   const jarStatuses = useMemo(() => {
     const map = new Map();
-    [progressOverview.closest, ...progressOverview.onTrack].filter(Boolean)
-      .forEach((jar) => map.set(jar.id, { tone: 'ontrack', label: 'Đúng tiến độ' }));
+    // Hũ không đặt hạn thì không có gì để so tiến độ: không gắn nhãn.
+    [progressOverview.closest, ...progressOverview.onTrack].filter((jar) => jar && jarPace(jar, today) === 'ontrack')
+      .forEach((jar) => map.set(jar.id, { tone: 'ontrack', label: jarsManagementText(lang, 'paceOnTrack') }));
     progressOverview.needsAttention.forEach(({ jar, reason }) => map.set(jar.id, { tone: 'attention', label: reason }));
     return map;
-  }, [progressOverview]);
+  }, [progressOverview, lang, today]);
 
   // ── 5. Sorted Jars for List Section ──
   const sortedJars = useMemo(() => {

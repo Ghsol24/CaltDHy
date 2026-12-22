@@ -4,6 +4,7 @@ import {
   collectJarEvents, summariseDays, monthTotals, compareWithPreviousMonth, savingStreak,
   monthWeeks, yearColumns, intensityLevel, elapsedDays, shiftMonth
 } from '../src/features/jars/jarActivity.js';
+import { jarPace } from '../src/features/jars/jars/jarPace.js';
 
 // Mirrors the October data in the screenshots: 4 active days, +2,000,000 net.
 const jars = [
@@ -90,4 +91,17 @@ test('old date-only withdrawals and timestamped entries land on the same Vietnam
   } finally {
     if (previousZone === undefined) delete process.env.TZ; else process.env.TZ = previousZone;
   }
+});
+
+test('pace compares what is saved with the time already gone', () => {
+  const jar = (current, extra = {}) => ({ target: 1000, current, createdAt: '2026-01-01', targetDate: '2026-04-11', ...extra });
+  // Ngày 2026-02-20 là đúng nửa quãng 100 ngày.
+  assert.equal(jarPace(jar(400), '2026-02-20'), 'ontrack');
+  assert.equal(jarPace(jar(399), '2026-02-20'), 'behind');
+  assert.equal(jarPace(jar(40), '2026-02-20'), 'behind');
+  assert.equal(jarPace(jar(40), '2026-01-05'), 'ontrack');
+  assert.equal(jarPace(jar(999), '2026-04-12'), 'overdue');
+  assert.equal(jarPace(jar(1000), '2026-04-12'), 'ontrack');
+  assert.equal(jarPace(jar(40, { targetDate: null }), '2026-02-20'), null);
+  assert.equal(jarPace(jar(40, { createdAt: undefined }), '2026-02-20'), null);
 });
