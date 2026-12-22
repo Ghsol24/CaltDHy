@@ -22,6 +22,7 @@ Claude outputs/
 /docs/PREDEPLOY-VALIDATION-*.md
 /docs/REMEDIATION-STATUS.md
 /docs/*-evidence/
+/.audit-screenshots/
 
 # Generated release inventory and unused scaffold documentation
 /RELEASE-MANIFEST.json
