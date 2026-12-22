@@ -11,7 +11,7 @@ const { protect } = require('../middleware/authMiddleware');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { issueCsrf, createSession, setSession, sendSessionCookie, revokeSession, clearSession } = require('../utils/sessionSecurity');
 const { validEmail, normalizeEmail } = require('../utils/emailAddress');
-const { configuredProvider, sendAccountEmail, sendAccountMail, escapeHtml } = require('../utils/accountEmail');
+const { configuredProvider, sendAccountEmail, sendAccountMail, notifyAccountChange, escapeHtml } = require('../utils/accountEmail');
 const { PUBLIC_USER_FIELDS, publicPreferences, publicUser } = require('../utils/publicUser');
 const { DEFAULT_SIDEBAR_PINNED_GROUPS, validPreferencesUpdate, preferenceUpdateFields } = require('../utils/cashFlowPreferences');
 const PushSubscription = require('../models/PushSubscription');
@@ -77,7 +77,7 @@ async function sendPendingEmailLink(user, address) {
     try {
         const link = new URL(buildAccountLink('verify-email', token, address));
         link.searchParams.set('change', '1');
-        await sendAccountMail('confirmEmail', { to: address, from: user.email, link: link.toString(),
+        await sendAccountMail('confirmEmail', { to: address, mention: user.email, link: link.toString(),
             locale: user.preferences?.notifications?.locale });
     } catch (error) {
         await AuthThrottle.giveBack('emailChange', accountId);
@@ -298,6 +298,8 @@ async function confirmPendingEmail(res, email, tokenHash) {
             $unset: { ...PENDING_EMAIL_CLEARED, emailVerificationToken: '', emailVerificationExpiry: '',
                 resetPasswordToken: '', resetPasswordExpiry: '' } });
         if (!user) return res.status(400).json({ success: false, message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
+        // `user` là bản trước khi đổi, nên thư tới đúng địa chỉ cũ.
+        notifyAccountChange('emailChanged', user, { mention: email });
         return res.json({ success: true, message: 'Đã đổi email đăng nhập. Từ giờ hãy đăng nhập bằng email mới.' });
     } catch (error) {
         if (error?.code !== 11000) throw error;
@@ -377,18 +379,19 @@ router.post('/reset-password', async (req, res) => {
                     emailVerificationExpiry: '', ...PENDING_EMAIL_CLEARED }
             }, { session, returnDocument: 'before' }).select(OAUTH_FIELDS).lean();
             if (!before) return null;
-            if (before.emailVerified === true) return { cleared: false };
+            if (before.emailVerified === true) return { user: before, cleared: false };
             // Email chưa từng được xác minh: người tạo tài khoản có thể không phải chủ hộp thư. Gỡ mọi đường
             // vào và thiết bị họ đã cài sẵn, nếu không họ vẫn đăng nhập được sau khi chủ thật đặt mật khẩu.
             await User.updateOne({ _id: before._id }, { $set: { 'twoFactor.enabled': false, 'twoFactor.lastStep': 0 },
                 $unset: { 'oauth.googleId': '', 'oauth.facebookId': '', 'twoFactor.secret': '',
                     'twoFactor.pendingSecret': '', 'twoFactor.recoveryCodes': '' } }, { session });
             await PushSubscription.deleteMany({ userId: before._id }, { session });
-            return { cleared: Boolean(before.oauth?.googleId || before.oauth?.facebookId || before.twoFactor?.enabled) };
+            return { user: before, cleared: Boolean(before.oauth?.googleId || before.oauth?.facebookId || before.twoFactor?.enabled) };
         });
         if (!result) return res.status(400).json({ success: false, message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
         // Chủ hộp thư không phải chờ hết 15 phút do người khác dò mật khẩu gây ra.
         await AuthThrottle.clear('login', normalizeEmail(email));
+        notifyAccountChange('passwordChanged', result.user, { unlinked: result.cleared });
         return res.json({ success: true, message: result.cleared
             ? 'Đã đặt lại mật khẩu. Email này trước đó chưa được xác minh nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Vui lòng đăng nhập lại.'
             : 'Đã đặt lại mật khẩu. Vui lòng đăng nhập lại.' });
@@ -540,6 +543,7 @@ router.post('/2fa/disable', protect, async (req, res) => {
         }
         await User.updateOne({ _id: user._id }, { $set: { 'twoFactor.enabled': false, 'twoFactor.lastStep': 0 },
             $unset: { 'twoFactor.secret': '', 'twoFactor.pendingSecret': '', 'twoFactor.recoveryCodes': '' } });
+        notifyAccountChange('twoFactorDisabled', user);
         return res.json({ success: true, message: 'Đã tắt xác thực hai lớp.' });
     } catch (error) { return failure(res, 'two_factor_disable_failed', error); }
 });
@@ -623,6 +627,7 @@ router.put('/profile', protect, async (req, res) => {
             }
             return { user };
         });
+        if (newPassword) notifyAccountChange('passwordChanged', result.user);
         return res.json({ success: true, message: 'Cập nhật tài khoản thành công!',
             user: publicUser(result.user),
             csrfToken: result.issued ? setSession(req, res, result.issued) : issueCsrf(req, res) });

@@ -19,6 +19,7 @@ const User = require('../models/User');
 const AuthSession = require('../models/AuthSession');
 const AuthThrottle = require('../models/AuthThrottle');
 const security = require('../utils/sessionSecurity');
+const totp = require('../utils/totp');
 const password = 'Synthetic-password-1234';
 const defaultNotifications = { dueEmail: false, inactivityEmail: false, dailyReminder: { enabled: false, hour: 21 },
     locale: 'vi', emailPausedUntil: null, promptDismissed: false };
@@ -292,8 +293,8 @@ describe('Account security regressions', { concurrency: false }, () => {
                     assert.equal(result.status, 200);
                     assert.equal(interleaved, true);
                     assert.equal(changeResponse?.status, 200);
-                    // An email change sends its own link, to the new address.
-                    assert.equal(delivered.filter(mail => mail.to === c.email).length, 0, 'a stale token request must not send a link');
+                    // An email change sends its own link to the new address; a password change sends a notice without one.
+                    assert.equal(delivered.filter(mail => mail.to === c.email && mail.html.includes('href=')).length, 0, 'a stale token request must not send a link');
                     const stored = await User.findById(c.userId).select('+' + tokenField);
                     assert.equal(stored[tokenField], undefined);
                 }
@@ -710,6 +711,42 @@ describe('Account security regressions', { concurrency: false }, () => {
         });
         assert.equal((await guess(c.email, password + '-new')).status, 200);
     });
+
+    it('P3-2: tells the owner when the password, the email or 2FA changes, and never fails the change itself', () => withMailbox(async mails => {
+        const c = await account(), email = crypto.randomUUID() + '@example.test';
+        const notices = to => mails.filter(mail => mail.to === to && !mail.html.includes('href=')).map(mail => mail.subject);
+        await c.send('put', 'preferences', { notifications: { locale: 'en' } });
+        assert.equal((await c.send('put', 'profile', { name: 'Only a name' })).status, 200);
+        assert.equal(mails.length, 0);
+
+        assert.equal((await c.send('put', 'profile', { currentPassword: password, newPassword: password + '-2' })).status, 200);
+        assert.deepEqual(notices(c.email), ['Your CaltDHy password was changed']);
+        await c.send('post', 'forgot-password', { email: c.email });
+        assert.equal((await c.send('post', 'reset-password', { email: c.email, token: lastToken(mails, c.email, '/reset-password'), newPassword: password })).status, 200);
+        assert.deepEqual(notices(c.email), ['Your CaltDHy password was changed', 'Your CaltDHy password was changed']);
+
+        // The old address hears about a new sign-in email, once it has really changed.
+        assert.equal((await c.send('post', 'login', { email: c.email, password })).status, 200);
+        assert.equal((await c.send('put', 'profile', { email, currentPassword: password })).status, 200);
+        assert.equal(notices(c.email).length, 2);
+        assert.equal((await c.send('post', 'verify-email', { email, token: lastToken(mails, email, '/verify-email') })).status, 200);
+        assert.equal(notices(c.email).at(-1), 'Your CaltDHy sign-in email was changed');
+        assert.equal(mails.at(-1).text.includes(email), false, 'the new address stays masked');
+        assert.deepEqual(notices(email), []);
+
+        // 2FA switched off, with a mail provider that is down: the change still succeeds and nothing leaks into the log.
+        await User.updateOne({ _id: c.userId }, { $set: { 'twoFactor.enabled': true, 'twoFactor.secret': totp.encryptSecret(totp.generateSecret()),
+            'twoFactor.recoveryCodes': ['ABCDE-FGHJK', 'KKKKK-22222'].map(totp.hashRecoveryCode) } });
+        assert.equal((await c.send('post', '2fa/disable', { currentPassword: password, code: 'ABCDE-FGHJK' })).status, 200);
+        assert.deepEqual(notices(email), ['Two-factor sign-in was turned off']);
+        const log = console.error, logs = [];
+        nodemailer.createTransport = () => ({ async sendMail() { throw new Error('SENSITIVE_SENTINEL ' + email); } });
+        console.error = (...args) => logs.push(args.join(' '));
+        try { assert.equal((await c.send('put', 'profile', { currentPassword: password, newPassword: password + '-3' })).status, 200); }
+        finally { console.error = log; }
+        assert.deepEqual(logs, ['[auth] notice_delivery_failed']);
+        assert.equal((await (await anonymous()).send('post', 'login', { email, password: password + '-3' })).status, 200);
+    }));
 
     it('P3-11: a sign-in that cannot succeed still pays for one password check of the same cost', async () => {
         const c = await account(), passwordless = await account(), original = bcrypt.compare;
