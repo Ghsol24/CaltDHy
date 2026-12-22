@@ -248,6 +248,50 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         }
     });
 
+    it('deleting a wallet records a revision for every transaction it changes or removes', async () => {
+        const Revision = mongoose.model('TransactionRevision');
+        const c = await client();
+        const keep = (await Wallet.findOne({ userId: c.userId, isDefault: true })).id;
+        assert.equal((await c.send('put', '/api/wallets/' + keep, { initialBalance: 500 })).status, 200);
+        const gone = await wallet(c, 300), third = await wallet(c, 0);
+        const add = async (walletId, amount, extra) => {
+            const response = await c.send('post', '/api/spending', spending(walletId, amount, extra));
+            assert.equal(response.status, 201, JSON.stringify(response.body));
+            return response.body.data.id;
+        };
+        const moved = await add(gone, 40);
+        const incoming = await add(keep, 10, { type: 'transfer', toWalletId: third });
+        const outgoing = await add(third, 5, { type: 'transfer', toWalletId: gone });
+        const withFee = await add(gone, 50, { type: 'transfer', toWalletId: keep, fee: 7 });
+        const plain = await add(keep, 20, { type: 'transfer', toWalletId: gone });
+        const untouched = await add(keep, 15);
+        const total = async () => Object.values(await getAllWalletBalances(c.userId)).reduce((a, b) => a + b, 0);
+        const before = await total();
+
+        const original = Revision.insertMany;
+        Revision.insertMany = async () => { throw new Error('Injected audit failure'); };
+        try { assert.equal((await c.send('delete', '/api/wallets/' + gone)).status, 500); }
+        finally { Revision.insertMany = original; }
+        assert.ok(await Wallet.findById(gone), 'ghi nhật ký hỏng thì không được xóa ví');
+        assert.equal(await Transaction.countDocuments({ userId: c.userId, walletId: gone }), 2);
+
+        assert.equal((await c.send('delete', '/api/wallets/' + gone)).status, 200);
+        assert.equal(await total(), before);
+        const revisions = await Revision.find({ userId: c.userId }).lean();
+        const byId = Object.fromEntries(revisions.map(r => [r.transactionId.toString(), r]));
+        assert.equal(revisions.length, 4);
+        assert.equal(byId[untouched], undefined);
+        assert.equal(byId[incoming], undefined);
+        assert.deepEqual([byId[moved].action, byId[moved].changedFields], ['update', ['walletId']]);
+        assert.deepEqual([byId[moved].before.walletId, byId[moved].after.walletId], [gone, keep]);
+        assert.deepEqual([byId[outgoing].action, byId[outgoing].changedFields], ['update', ['toWalletId']]);
+        assert.deepEqual([byId[withFee].action, byId[withFee].before.type, byId[withFee].after.type,
+            byId[withFee].after.amount], ['update', 'transfer', 'expense', 7]);
+        assert.deepEqual([byId[plain].action, byId[plain].before.toWalletId, byId[plain].after], ['delete', gone, null]);
+        const history = await c.agent.get('/api/spending/' + moved + '/history');
+        assert.equal(history.status, 200, JSON.stringify(history.body));
+    });
+
     it('archive failure after settlement creation rolls back ledger, balance and receipt', async () => {
         const c = await client(), source = await wallet(c, 200), target = await wallet(c, 0);
         const key = crypto.randomUUID(), original = Wallet.prototype.save;

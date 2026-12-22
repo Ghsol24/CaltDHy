@@ -7,6 +7,8 @@ const Wallet = require('../models/Wallet');
 const WalletActivity = require('../models/WalletActivity');
 const Transaction = require('../models/Transaction');
 const Installment = require('../models/Installment');
+const TransactionRevision = require('../models/TransactionRevision');
+const { transactionSnapshot } = require('../utils/transactionRevision');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { getWalletBalance, getAllWalletBalances } = require('../utils/walletBalance');
 const { isValidVNDAmount, isFiniteInteger } = require('../utils/money');
@@ -51,6 +53,26 @@ const linkedActiveInstallmentFilter = (userId, walletId) => ({
         ] }
     ]
 });
+
+/**
+ * Nhật ký cho các giao dịch vừa bị đổi hoặc xóa hàng loạt, cùng dạng với recordTransactionRevision nhưng
+ * ghi một lượt: ví có hàng nghìn giao dịch mà ghi từng dòng thì giữ khoá tiền quá lâu.
+ */
+async function recordBulkRevisions(req, befores, opts) {
+    const rows = await Transaction.find({ _id: { $in: befores.map(b => b.id) }, userId: req.user.id }, null, opts);
+    const afters = new Map(rows.map(row => [row._id.toString(), transactionSnapshot(row)]));
+    const revisions = [];
+    for (const before of befores) {
+        const after = afters.get(before.id) || null;
+        const changedFields = Object.keys(before).filter(field => field !== 'id' && (!after || before[field] !== after[field]));
+        if (!changedFields.length) continue;
+        revisions.push({
+            userId: req.user.id, transactionId: before.id, action: after ? 'update' : 'delete',
+            actorId: req.user.id, actorName: req.user.name, changedFields, before, after
+        });
+    }
+    if (revisions.length) await TransactionRevision.insertMany(revisions, opts);
+}
 
 /**
  * Tài khoản chưa có ví nào thì tạo ví mặc định "Tiền mặt" trước khi đọc danh sách. Lệnh đọc không được
@@ -523,6 +545,16 @@ router.delete('/:id', financialRequest(async (req, res) => {
             }
             // A. Chuyển toàn bộ giao dịch từ ví bị xóa sang ví mặc định
             const updateOpts = session ? { session } : {};
+            // Chụp trước mọi giao dịch sắp bị đụng tới, kể cả chuyển khoản tự thân đã có sẵn ở ví nhận
+            // (các lệnh dọn bên dưới cũng quét trúng), để ghi nhật ký trong cùng transaction.
+            const befores = (await Transaction.find({
+                userId: req.user.id,
+                $or: [
+                    { walletId: id },
+                    { toWalletId: id },
+                    { type: 'transfer', walletId: defaultWallet._id, toWalletId: defaultWallet._id }
+                ]
+            }, null, updateOpts)).map(transactionSnapshot);
             await Transaction.updateMany(
                 { walletId: id, userId: req.user.id },
                 { $set: { walletId: defaultWallet._id } },
@@ -580,6 +612,8 @@ router.delete('/:id', financialRequest(async (req, res) => {
                     updateOpts
                 );
             }
+
+            await recordBulkRevisions(req, befores, updateOpts);
 
             // B. Bảo toàn 100% initialBalance: cộng dồn vào ví mặc định (Zero Data Loss thực sự)
             const transferInitialBalance = Number(walletToDelete.initialBalance) || 0;
