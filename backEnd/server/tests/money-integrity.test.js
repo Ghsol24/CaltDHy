@@ -19,6 +19,7 @@ const Transaction = require('../models/Transaction');
 const Receipt = require('../models/IdempotencyReceipt');
 const MoneyLock = require('../models/MoneyLock');
 const Category = require('../models/Category');
+const Budget = require('../models/Budget');
 const User = require('../models/User');
 const { getAllWalletBalances } = require('../utils/walletBalance');
 const date = '2026-09-21';
@@ -173,6 +174,31 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(typeof stored.bodyJson, 'string');
         assert.equal(stored.body.success, true);
         assert.equal(stored.body.data.Food, 500);
+    });
+
+    it('a removed limit stays removed after a reload and is not inherited by later months', async () => {
+        const c = await client();
+        const load = async month => (await c.agent.get('/api/spending/budget?month=' + month)).body.data;
+        const save = async (month, budgets) => {
+            const response = await c.send('put', '/api/spending/budget?month=' + month, budgets);
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+            assert.deepEqual(response.body.data, budgets);
+        };
+        await save('2099-01', { Food: 500, Coffee: 300 });
+        await save('2099-02', { Food: 500, Gym: 90 });
+        assert.deepEqual(await load('2099-02'), { Food: 500, Gym: 90 }, 'Coffee must not come back from January');
+        assert.deepEqual(await load('2099-03'), { Food: 500, Gym: 90 });
+        assert.deepEqual(await load('2099-01'), { Food: 500, Coffee: 300 });
+        // Mức không kế thừa thì xóa hẳn; mức kế thừa thì để lại bản ghi 0.
+        await save('2099-02', { Food: 500 });
+        assert.deepEqual((await Budget.find({ userId: c.userId, month: '2099-02' }).sort({ category: 1 }).lean())
+            .map(({ category, limit }) => [category, limit]), [['Coffee', 0], ['Food', 500]]);
+        // Bỏ hết trong một tháng: tháng sau trống, không quay về tháng xưa hơn.
+        await save('2099-02', {});
+        assert.deepEqual(await load('2099-02'), {});
+        assert.deepEqual(await load('2099-03'), {});
+        await save('2099-02', { Coffee: 70 });
+        assert.deepEqual(await load('2099-03'), { Coffee: 70 });
     });
 
     it('legacy object receipts replay without migration or a second ledger write', async () => {
