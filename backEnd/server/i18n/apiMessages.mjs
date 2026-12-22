@@ -609,6 +609,11 @@ export const apiMessages = {
     "This transaction was just edited somewhere else. Reopen it to see the latest version.",
     "该交易刚在其他地方被修改。请重新打开以查看最新版本。"
   ],
+  "Cần xác nhận trước khi đặt lại dữ liệu. Hãy tải lại trang rồi thử lại.": [
+    "Cần xác nhận trước khi đặt lại dữ liệu. Hãy tải lại trang rồi thử lại.",
+    "Resetting your data needs confirmation. Reload the page and try again.",
+    "重置数据前需要确认。请刷新页面后重试。"
+  ],
   "Mô tả tối đa 200 ký tự.": [
     "Mô tả tối đa 200 ký tự.",
     "The description can have at most 200 characters.",

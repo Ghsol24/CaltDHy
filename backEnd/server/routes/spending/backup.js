@@ -182,9 +182,13 @@ router.post('/restore-backup', financialRequest(async (req, res) => {
 
 // =============================================
 // POST /api/spending/reset-data – Xóa toàn bộ giao dịch & ngân sách và đặt lại số dư Hũ, Trả góp
+// Phải gửi confirm: 'RESET', như khôi phục cần 'RESTORE'. Tab mở từ bản cũ không gửi nên bị từ chối và không mất gì.
 // =============================================
 router.post('/reset-data', financialRequest(async (req, res) => {
     try {
+        if (req.body?.confirm !== 'RESET') {
+            return res.status(400).json({ success: false, message: 'Cần xác nhận trước khi đặt lại dữ liệu. Hãy tải lại trang rồi thử lại.' });
+        }
         const userId = req.user.id;
 
         // Khoản định kỳ cũ chưa lưu ngày gốc chỉ suy ra được từ lịch sử, nên lưu lại trước khi lịch sử bị xóa.

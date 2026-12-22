@@ -486,7 +486,7 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(paid.body.data.nextDueDate, '2026-05-31');
         assert.equal((await Installment.findById(paidNow)).dueDay, 31);
 
-        assert.equal((await c.send('post', '/api/spending/reset-data', {})).status, 200);
+        assert.equal((await c.send('post', '/api/spending/reset-data', { confirm: 'RESET' })).status, 200);
         const kept = await Installment.findById(resetFirst);
         assert.deepEqual([kept.dueDay, kept.history.length, kept.totalPaid], [31, 0, 0]);
         assert.equal((await Installment.findById(paidNow)).dueDay, 31);

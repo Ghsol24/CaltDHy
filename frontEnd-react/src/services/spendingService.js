@@ -52,6 +52,6 @@ export const spendingService = {
   },
 
   resetFinancialData: async () => {
-    return await api.post('/api/spending/reset-data');
+    return await api.post('/api/spending/reset-data', { confirm: 'RESET' });
   }
 };

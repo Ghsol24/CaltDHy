@@ -347,7 +347,11 @@ describe('Transaction change history on a temporary replica set', { concurrency:
         assert.equal(exported.body.data.walletHistory.length, 1);
         assert.equal(exported.body.data.walletHistory[0].walletId, ow);
         assert.ok(!exported.text.includes(foreign.id));
-        assert.equal((await owner.send('post', '/api/spending/reset-data', {})).status, 200);
+        for (const body of [{}, undefined, { confirm: 'reset' }, { confirm: true }]) {
+            assert.equal((await owner.send('post', '/api/spending/reset-data', body)).status, 400, JSON.stringify(body));
+        }
+        assert.equal(await Transaction.countDocuments({ userId: owner.userId }), 1, 'nothing is deleted without confirmation');
+        assert.equal((await owner.send('post', '/api/spending/reset-data', { confirm: 'RESET' })).status, 200);
         assert.equal(await TransactionRevision.countDocuments({ userId: owner.userId }), 0);
         assert.equal(await Transaction.countDocuments({ userId: owner.userId }), 0);
         assert.equal(await WalletActivity.countDocuments({ userId: owner.userId }), 0);

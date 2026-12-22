@@ -261,7 +261,7 @@ test('undoing an add deletes it and tells the person; without an id it does noth
 });
 
 test('resetting financial data empties the ledger and limits, and wallets return to their opening balance', async (t) => {
-  setup(t, {
+  const api = setup(t, {
     'GET /api/spending': () => ok([ledger[0], ledger[1]]),
     'GET /api/wallets': () => ok([{ _id: 'w1', initialBalance: 500_000 }], { history: [{ id: 'h1' }] }),
     'GET /api/spending/budget': () => ok({ Shopping: 1_000_000 }),
@@ -274,6 +274,7 @@ test('resetting financial data empties the ledger and limits, and wallets return
   const version = store().financialResetVersion;
 
   await store().resetAllFinancialData();
+  assert.deepEqual(api.sent('POST /api/spending/reset-data')[0].body, { confirm: 'RESET' });
 
   assert.deepEqual(store().transactions, []);
   assert.deepEqual(store().budgets, {});

@@ -131,7 +131,7 @@ describe('Security and financial invariants on a real replica set', { concurrenc
         assert.equal((await owner.send('put', url, { expected: 'yes' })).status, 400);
         assert.equal((await owner.agent.get('/api/spending/expected-days?month=2026-13')).status, 400);
         assert.equal((await owner.send('put', url, { expected: true })).status, 200);
-        assert.equal((await owner.send('post', '/api/spending/reset-data', {})).status, 200);
+        assert.equal((await owner.send('post', '/api/spending/reset-data', { confirm: 'RESET' })).status, 200);
         assert.deepEqual((await owner.agent.get('/api/spending/expected-days?month=2026-09')).body.data, []);
         assert.deepEqual((await other.agent.get('/api/spending/expected-days?month=2026-09')).body.data, ['2026-09-03']);
     });
