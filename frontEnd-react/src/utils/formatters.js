@@ -1,5 +1,6 @@
 import { getIntlLocale, normalizeLocale, translate } from '../i18n/translations.js';
 import { getActiveUsdRate, hasUsableUsdRate } from './exchangeRate.js';
+import { getRecurringStatus } from './recurringPeriod.js';
 
 const LANG_KEY = 'caltdhy_lang';
 const CURRENCY_KEY = 'caltdhy_curr';
@@ -336,10 +337,7 @@ export function getRecurringTier(item, currentMonthStr = getLocalMonthString(), 
     tier: 'normal', isPaidThisMonth: false, isOverdue: false, isToday: false,
     text: translate(locale, 'date.noDate'), shortText: translate(locale, 'date.noDate'), diffDays: null,
   };
-  const isPaidThisMonth = Array.isArray(item.history) && item.history.some(
-    (entry) => entry && typeof entry.paidDate === 'string' && entry.paidDate.startsWith(currentMonthStr),
-  );
-  if (isPaidThisMonth) return {
+  if (getRecurringStatus(item, currentMonthStr) === 'paid') return {
     tier: 'paid', isPaidThisMonth: true, isOverdue: false, isToday: false,
     text: translate(locale, 'date.paidThisMonth'), shortText: translate(locale, 'date.paid'), diffDays: null,
   };

@@ -1,15 +1,16 @@
 import { getUserErrorMessage } from '../../utils/userErrors';
-import React, { useState, useMemo, useRef, useEffect } from 'react';
+import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { useJarStore } from '../../stores/useJarStore';
 import { useWalletStore } from '../../stores/useWalletStore';
 import { useConfirmStore } from '../../stores/useConfirmStore';
 import { useToastStore } from '../../stores/useToastStore';
-import { useSpendingStore } from '../../stores/useSpendingStore';
 import { RecurringModal } from './RecurringModal';
 import { formatCurrency, getRecurringTier, getLocalMonthString } from '../../utils/formatters';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useTranslation } from '../../i18n/useTranslation';
 import { isInstallmentEnded, isRecurringIncome } from '../../utils/installmentTerm';
+import { summarizeRecurringMonth } from '../../utils/recurringPeriod';
+import { getPlanCopy } from './planCopy';
 import { PageHeader } from '../../components/ui/PageHeader';
 
 import { Icon } from '../../components/ui/AppIcons';
@@ -19,12 +20,12 @@ import { RecurringFilterBar } from './recurring/RecurringFilterBar';
 import { RecurringHeaderCard } from './recurring/RecurringHeaderCard';
 import './recurring.css';
 export function RecurringTab() {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
+  const copy = getPlanCopy(lang);
   const { installments, payInstallment, toggleInstallment, deleteInstallment, isLoading } = useJarStore();
   const { wallets } = useWalletStore();
   const { confirm } = useConfirmStore();
   const { addToast } = useToastStore();
-  const selectedMonth = useSpendingStore((s) => s.selectedMonth);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [itemToEdit, setItemToEdit] = useState(null);
@@ -76,8 +77,9 @@ export function RecurringTab() {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
-  // Current month string
-  const currentMonthStr = selectedMonth || getLocalMonthString();
+  // Trang này không có nút đổi tháng và mọi nhãn đều nói "tháng này", nên luôn là tháng hiện tại như Tổng quan,
+  // không theo tháng đang chọn ở Phân tích hay Ngân sách.
+  const currentMonthStr = getLocalMonthString();
 
   // Active items
   const activeItems = useMemo(() => {
@@ -94,63 +96,27 @@ export function RecurringTab() {
     }, 0);
   }, [activeItems]);
 
-  // Counts for filter pills
+  // Nhóm của từng khoản, dùng cho cả số trên nút lọc lẫn danh sách nên hai nơi không lệch nhau.
+  const groupOf = useCallback((item) => {
+    if (isInstallmentEnded(item)) return 'ended';
+    if (item.active === false) return 'other';
+    const tierInfo = getRecurringTier(item, currentMonthStr);
+    if (tierInfo.isPaidThisMonth) return 'other';
+    if (tierInfo.isOverdue) return 'overdue';
+    if (tierInfo.isToday) return 'today';
+    return tierInfo.tier === 'danger' || tierInfo.tier === 'warning' ? 'soon' : 'other';
+  }, [currentMonthStr]);
+
   const counts = useMemo(() => {
-    let overdue = 0;
-    let today = 0;
-    let soon = 0;
-
-    activeItems.forEach((item) => {
-      const tierInfo = getRecurringTier(item, currentMonthStr);
-      // Nếu đã thanh toán trong tháng này thì không tính vào nhắc nhở
-      if (tierInfo.isPaidThisMonth) return;
-
-      if (tierInfo.isOverdue) overdue++;
-      else if (tierInfo.isToday) today++;
-      else if (tierInfo.tier === 'danger' || tierInfo.tier === 'warning') soon++;
-    });
-
-    const ended = installments.filter((item) => isInstallmentEnded(item)).length;
-    return {
-      all: installments.length - ended,
-      soon,
-      today,
-      overdue,
-      ended
-    };
-  }, [installments, activeItems, currentMonthStr]);
+    const byGroup = { soon: 0, today: 0, overdue: 0, ended: 0, other: 0 };
+    installments.forEach((item) => { byGroup[groupOf(item)] += 1; });
+    return { ...byGroup, all: installments.length - byGroup.ended };
+  }, [installments, groupOf]);
 
   // Filtered and Sorted list
   const displayItems = useMemo(() => {
-    let list = [...installments];
-
-    // Filter: ended items only show under their own chip (REC-05).
-    if (filterTab === 'ended') {
-      list = list.filter((item) => isInstallmentEnded(item));
-    } else if (filterTab === 'all') {
-      list = list.filter((item) => !isInstallmentEnded(item));
-    } else if (filterTab === 'soon') {
-      list = list.filter((item) => {
-        if (isInstallmentEnded(item)) return false;
-        const tierInfo = getRecurringTier(item, currentMonthStr);
-        if (tierInfo.isPaidThisMonth) return false;
-        return tierInfo.tier === 'danger' || tierInfo.tier === 'warning';
-      });
-    } else if (filterTab === 'today') {
-      list = list.filter((item) => {
-        if (isInstallmentEnded(item)) return false;
-        const tierInfo = getRecurringTier(item, currentMonthStr);
-        if (tierInfo.isPaidThisMonth) return false;
-        return tierInfo.isToday;
-      });
-    } else if (filterTab === 'overdue') {
-      list = list.filter((item) => {
-        if (isInstallmentEnded(item)) return false;
-        const tierInfo = getRecurringTier(item, currentMonthStr);
-        if (tierInfo.isPaidThisMonth) return false;
-        return tierInfo.isOverdue;
-      });
-    }
+    // Ended items only show under their own chip (REC-05).
+    const list = installments.filter((item) => (filterTab === 'all' ? groupOf(item) !== 'ended' : groupOf(item) === filterTab));
 
     // Sort
     list.sort((a, b) => {
@@ -178,57 +144,9 @@ export function RecurringTab() {
     });
 
     return list;
-  }, [installments, filterTab, sortBy, currentMonthStr]);
+  }, [installments, filterTab, sortBy, currentMonthStr, groupOf]);
 
-  // Monthly breakdown statistics for the summary card
-  const monthlyBreakdown = useMemo(() => {
-    let paidAmount = 0;
-    let paidCount = 0;
-    let remainingAmount = 0;
-    let remainingCount = 0;
-
-    const targetMonth = currentMonthStr || getLocalMonthString();
-
-    // 1. Tính các khoản đã thanh toán trong tháng mục tiêu từ lịch sử
-    installments.forEach((item) => {
-      if (isRecurringIncome(item)) return;
-      if (Array.isArray(item.history)) {
-        item.history.forEach((h) => {
-          if (h && typeof h.paidDate === 'string' && h.paidDate.startsWith(targetMonth)) {
-            paidAmount += Number(h.amount) || 0;
-            paidCount++;
-          }
-        });
-      }
-    });
-
-    // 2. Phân loại các khoản chưa thanh toán trong tháng mục tiêu
-    activeItems.forEach((item) => {
-      if (isRecurringIncome(item)) return;
-      const isPaidInMonth = Array.isArray(item.history) && item.history.some(
-        (h) => h && typeof h.paidDate === 'string' && h.paidDate.startsWith(targetMonth)
-      );
-
-      // Nếu đã thanh toán trong tháng này thì không còn là khoản cần trả trong tháng
-      if (isPaidInMonth) return;
-
-      const dueMonth = item.nextDueDate ? item.nextDueDate.slice(0, 7) : '';
-      // Khoản định kỳ đến hạn trong tháng này hoặc đã quá hạn từ trước
-      const isDueThisMonth = dueMonth ? dueMonth <= targetMonth : true;
-      if (!isDueThisMonth) return;
-
-      // Cộng dồn vào các khoản còn phải trả trong tháng
-      remainingAmount += Number(item.amount) || 0;
-      remainingCount++;
-    });
-
-    return {
-      paidAmount,
-      paidCount,
-      remainingAmount,
-      remainingCount
-    };
-  }, [installments, activeItems, currentMonthStr]);
+  const monthSummary = useMemo(() => summarizeRecurringMonth(installments, currentMonthStr), [installments, currentMonthStr]);
 
   // Actions
   const handleOpenCreate = () => {
@@ -335,7 +253,7 @@ export function RecurringTab() {
         )}
       />
       {/* ── 1. Three numbers for the month (REC-01) ── */}
-      <RecurringHeaderCard monthlyBreakdown={monthlyBreakdown} monthlyEstimatedCost={monthlyEstimatedCost} />
+      <RecurringHeaderCard copy={copy} monthSummary={monthSummary} monthlyEstimatedCost={monthlyEstimatedCost} />
 
       {/* ── 2. Filter Pills & Custom Themed Sort Dropdown ── */}
       <RecurringFilterBar counts={counts} currentSortLabel={currentSortLabel} filterTab={filterTab} isSortDropdownOpen={isSortDropdownOpen} setFilterTab={setFilterTab} setIsSortDropdownOpen={setIsSortDropdownOpen} setSortBy={setSortBy} sortBy={sortBy} sortRef={sortRef} />
@@ -362,7 +280,7 @@ export function RecurringTab() {
       )}
 
       {/* ── 5. List of Recurring Cards ── */}
-      {<RecurringList currentMonthStr={currentMonthStr} displayItems={displayItems} handleDelete={handleDelete} handleOpenEdit={handleOpenEdit} handlePay={handlePay} handleToggle={handleToggle} isLoading={isLoading} menuRef={menuRef} menuTriggerRef={menuTriggerRef} openActionMenuId={openActionMenuId} pendingActions={pendingActions} setOpenActionMenuId={setOpenActionMenuId} wallets={wallets} />}
+      {<RecurringList copy={copy} currentMonthStr={currentMonthStr} displayItems={displayItems} handleDelete={handleDelete} handleOpenEdit={handleOpenEdit} handlePay={handlePay} handleToggle={handleToggle} isLoading={isLoading} menuRef={menuRef} menuTriggerRef={menuTriggerRef} openActionMenuId={openActionMenuId} pendingActions={pendingActions} setOpenActionMenuId={setOpenActionMenuId} wallets={wallets} />}
 
       {/* ── Modal Add / Edit Recurring Item ── */}
       {isModalOpen && (
