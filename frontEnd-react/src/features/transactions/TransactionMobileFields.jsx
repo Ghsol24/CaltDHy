@@ -13,6 +13,7 @@ import { relativeDayLabel, shiftIsoDays } from './modal/relativeDay';
 
 import { Icon } from '../../components/ui/AppIcons';
 import { CategoryMark } from '../../components/ui/CategoryMark';
+import { MIN_TRANSACTION_DATE } from './modal/dateLimits';
 /*
  * Phone-only pieces of the transaction dialog. On narrow screens the category grid and
  * the anchored calendar popover do not fit, so both become rows that open a sheet
@@ -232,6 +233,7 @@ export function DateSheetContent({ value, todayIso, onPick, onEscape }) {
       </div>
       <CalendarPanel
         value={value}
+        min={MIN_TRANSACTION_DATE}
         max={todayIso}
         onSelect={(iso) => { if (iso) onPick(iso); }}
         onEscape={onEscape}

@@ -387,6 +387,35 @@ function daysAgo(days) {
     } finally { await desk.close(); }
   });
 
+  await check('no date picker offers a day before 2000, typed or picked', async () => {
+    // Điện thoại: lịch trong tờ chọn ngày, lùi hai mươi mấy năm bằng bàn phím.
+    await openAdd();
+    await sheet.locator('#txn-date-input').tap();
+    await page.locator('.txn-sheet-calendar [role=gridcell][tabindex="0"]').focus();
+    for (let step = 0; step < 30; step++) await page.keyboard.press('Shift+PageUp');
+    await expect(page.locator('.txn-sheet-calendar [role=gridcell][data-iso^="19"]:not([disabled])')).toHaveCount(0);
+    await page.goto('/spending/home');
+
+    const desk = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block', timezoneId: 'Asia/Ho_Chi_Minh',
+      viewport: { width: 1280, height: 900 }, storageState: await phone.storageState() });
+    try {
+      const deskPage = await desk.newPage();
+      deskPage.on('pageerror', error => errors.push(error.message));
+      const refuses = async (input) => {
+        const before = await input.inputValue();
+        await input.fill('31/12/1999');
+        await input.press('Tab');
+        await expect(input).toHaveValue(before);
+      };
+      await deskPage.goto('/spending/home');
+      await deskPage.getByRole('button', { name: 'Thêm giao dịch', exact: true }).first().click();
+      await refuses(deskPage.getByRole('dialog').locator('#txn-date-input'));
+      await deskPage.goto('/spending/plan/wallets');
+      await deskPage.getByRole('button', { name: /Chuyển tiền/ }).first().click();
+      await refuses(deskPage.getByRole('dialog').locator('#transfer-date'));
+    } finally { await desk.close(); }
+  });
+
   assert.deepEqual(errors, []);
   console.log(`PASS ${passed} money keypad scenarios${saveEvidence ? `; screenshots: ${evidenceDir}` : ''}`);
   await phone.close();

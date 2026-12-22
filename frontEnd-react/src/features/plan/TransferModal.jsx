@@ -10,6 +10,7 @@ import { formatCurrency, getLocalDateString } from '../../utils/formatters';
 import { WalletOutlineIcon } from './WalletsTab';
 import { CustomWalletDropdown } from '../../components/ui/CustomWalletDropdown';
 import { CustomDatePicker } from '../../components/ui/CustomDatePicker';
+import { MIN_TRANSACTION_DATE } from '../transactions/modal/dateLimits';
 import { sortWalletsByBalance } from '../../utils/walletSort';
 
 import { Icon } from '../../components/ui/AppIcons';
@@ -294,6 +295,7 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
                 inputClassName="modal-pro-input"
                 value={date}
                 onChange={setDate}
+                min={MIN_TRANSACTION_DATE}
                 max={getLocalDateString()}
                 required
               />
