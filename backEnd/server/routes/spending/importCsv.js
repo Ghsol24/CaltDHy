@@ -60,7 +60,9 @@ router.post('/import', financialRequest(async (req, res) => {
         }
 
         if (accepted.length) {
-            await Transaction.create(accepted.map(row => ({
+            // Một lệnh ghi cho cả file (P2-14). insertMany vẫn kiểm schema và chạy hook pre('validate') của từng giao
+            // dịch trước khi ghi, và tự dùng phiên transaction của financialRequest.
+            await Transaction.insertMany(accepted.map(row => ({
                 userId: req.user.id, walletId, type: row.type, amount: row.amount, fee: 0,
                 category: row.category, desc: row.desc, date: parseTransactionDate(row.date)
             })), { ordered: true });

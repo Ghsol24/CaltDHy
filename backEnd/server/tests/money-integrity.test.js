@@ -766,6 +766,22 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         const imported = await Transaction.findOne({ userId: c.userId, desc: 'Coffee' });
         assert.equal(imported.date.toISOString().slice(0, 10), date);
         assert.equal(imported.systemGenerated, false);
+
+        // Cả file là một lệnh ghi, nhưng schema và hook của Transaction vẫn được chạy cho từng dòng.
+        const inserts = [], record = event => { if (event.commandName === 'insert') inserts.push(event.command.insert); };
+        const mongo = mongoose.connection.getClient();
+        mongo.on('commandStarted', record);
+        try {
+            const many = Array.from({ length: 200 }, (_, i) => ({ date, type: 'expense', amount: 1, category: 'Food', desc: 'Row ' + i }));
+            assert.equal((await c.send('post', '/api/spending/import', { walletId: w, rows: many })).body.data.imported, 200);
+        } finally { mongo.off('commandStarted', record); }
+        assert.equal(inserts.filter(name => name === 'transactions').length, 1);
+        const row = { userId: c.userId, walletId: w, type: 'transfer', amount: 1, category: 'Jar', date: new Date(date) };
+        const [linked] = await Transaction.insertMany([{ ...row, jarId: new mongoose.Types.ObjectId() }]);
+        assert.equal(linked.systemGenerated, true);
+        const total = await count();
+        await assert.rejects(Transaction.insertMany([row, { ...row, amount: 1.5 }]), { name: 'ValidationError' });
+        assert.equal(await count(), total);
     });
 
 
