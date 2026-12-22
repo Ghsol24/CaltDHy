@@ -4,6 +4,7 @@ import {
   collectJarEvents, summariseDays, monthTotals, compareWithPreviousMonth, savingStreak,
   monthWeeks, yearColumns, intensityLevel, elapsedDays, shiftMonth
 } from '../src/features/jars/jarActivity.js';
+import { jarPace } from '../src/features/jars/jars/jarPace.js';
 
 // Mirrors the October data in the screenshots: 4 active days, +2,000,000 net.
 const jars = [
@@ -74,4 +75,33 @@ test('helpers for averages, months and intensity', () => {
   assert.equal(intensityLevel(-5, 100), 0);
   assert.equal(intensityLevel(100, 100), 4);
   assert.equal(intensityLevel(10, 100), 1);
+});
+
+test('old date-only withdrawals and timestamped entries land on the same Vietnam day', () => {
+  const previousZone = process.env.TZ;
+  process.env.TZ = 'Asia/Ho_Chi_Minh';
+  try {
+    const events = collectJarEvents([{ id: 'j', name: 'J', history: [
+      // Ghi ở 01:00 ngày 23 giờ Việt Nam (còn là ngày 22 theo UTC).
+      { id: 'new', type: 'withdraw', amount: 10, date: '2026-12-22T18:00:00.000Z' },
+      // Dữ liệu cũ: lần rút chỉ lưu mốc ngày.
+      { id: 'old', type: 'withdraw', amount: 20, date: '2026-12-23T00:00:00.000Z' }
+    ] }]);
+    assert.deepEqual(events.map((event) => event.day), ['2026-12-23', '2026-12-23']);
+  } finally {
+    if (previousZone === undefined) delete process.env.TZ; else process.env.TZ = previousZone;
+  }
+});
+
+test('pace compares what is saved with the time already gone', () => {
+  const jar = (current, extra = {}) => ({ target: 1000, current, createdAt: '2026-01-01', targetDate: '2026-04-11', ...extra });
+  // Ngày 2026-02-20 là đúng nửa quãng 100 ngày.
+  assert.equal(jarPace(jar(400), '2026-02-20'), 'ontrack');
+  assert.equal(jarPace(jar(399), '2026-02-20'), 'behind');
+  assert.equal(jarPace(jar(40), '2026-02-20'), 'behind');
+  assert.equal(jarPace(jar(40), '2026-01-05'), 'ontrack');
+  assert.equal(jarPace(jar(999), '2026-04-12'), 'overdue');
+  assert.equal(jarPace(jar(1000), '2026-04-12'), 'ontrack');
+  assert.equal(jarPace(jar(40, { targetDate: null }), '2026-02-20'), null);
+  assert.equal(jarPace(jar(40, { createdAt: undefined }), '2026-02-20'), null);
 });

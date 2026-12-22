@@ -338,6 +338,142 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal(fees.length, 1); assert.equal(fees[0].amount, 7); assert.equal(fees[0].type, 'expense');
     });
 
+    it('closing a wallet at 01:00 Vietnam time dates the settlement on the Vietnam day', async (t) => {
+        // 01:00 giờ Việt Nam ngày mai = 18:00 UTC hôm nay; ngày mai để phiên đăng nhập vẫn còn hạn.
+        const day = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+        t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T01:00:00+07:00') });
+        const c = await client(), source = await wallet(c, 200), target = await wallet(c, 0);
+        const response = await c.send('post', '/api/wallets/' + source + '/archive', { transferToWalletId: target });
+        assert.equal(response.status, 200, JSON.stringify(response.body));
+        const settlement = await Transaction.findOne({ userId: c.userId });
+        assert.equal(settlement.toJSON().date, day);
+        // Cụm sổ nhận ra khoản tất toán theo đúng hình dạng này.
+        assert.equal(settlement.systemGenerated, true);
+        assert.equal(settlement.type, 'transfer');
+        assert.ok(settlement.walletId && settlement.toWalletId && !settlement.jarId && !settlement.installmentId);
+    });
+
+    it('invalid wallet and jar input is rejected with a 400 that names the reason', async () => {
+        const c = await client(), w = await wallet(c, 1000), j = await jar(c, 100);
+        const wallets = [
+            [{ name: 'x'.repeat(51) }, 'Tên ví không được vượt quá 50 ký tự.'],
+            [{ name: 123 }, 'Tên ví phải là chữ.'],
+            [{ name: '   ' }, 'Tên ví không được để trống.'],
+            [{ name: 'A', icon: 'x'.repeat(9) }, 'Biểu tượng không hợp lệ.'],
+            [{ name: 'A', icon: 7 }, 'Biểu tượng không hợp lệ.'],
+            [{ name: 'A', color: 'red; }' }, 'Màu không hợp lệ.'],
+            [{ name: 'A', color: { $ne: 1 } }, 'Màu không hợp lệ.'],
+            [{ name: 'A', type: 'crypto' }, 'Loại ví không hợp lệ.']
+        ];
+        for (const [body, message] of wallets) {
+            for (const [method, url] of [['post', '/api/wallets'], ['put', '/api/wallets/' + w]]) {
+                if (method === 'put' && body.name?.trim?.() === '') continue;
+                const response = await c.send(method, url, body);
+                assert.deepEqual([response.status, response.body.message], [400, message], method + ' ' + JSON.stringify(body));
+            }
+        }
+        const jars = [
+            [{ name: 'x'.repeat(51) }, 'Tên hũ không được vượt quá 50 ký tự.'],
+            [{ name: ['a'] }, 'Tên hũ phải là chữ.'],
+            [{ name: '   ' }, 'Tên hũ không được để trống.'],
+            [{ category: 'x'.repeat(51) }, 'Phân loại hũ phải là chữ, tối đa 50 ký tự.'],
+            [{ category: 5 }, 'Phân loại hũ phải là chữ, tối đa 50 ký tự.'],
+            [{ icon: 'x'.repeat(9) }, 'Biểu tượng không hợp lệ.'],
+            [{ color: 'blue' }, 'Màu không hợp lệ.'],
+            [{ target: 0 }, 'Mục tiêu phải là số nguyên lớn hơn 0 (VNĐ không có phần thập phân).']
+        ];
+        for (const [body, message] of jars) {
+            for (const [method, url, base] of [['post', '/api/jars', { name: 'Jar', target: 1000 }], ['put', '/api/jars/' + j, {}]]) {
+                const response = await c.send(method, url, { ...base, ...body });
+                assert.deepEqual([response.status, response.body.message], [400, message], method + ' ' + JSON.stringify(body));
+            }
+        }
+        for (const action of ['deposit', 'withdraw']) {
+            const response = await c.send('patch', '/api/jars/' + j + '/' + action, { amount: 1, walletId: w, reason: 5 });
+            assert.deepEqual([response.status, response.body.message], [400, 'Ghi chú phải là chữ.'], action);
+        }
+        // Client cũ không gửi loại ví vẫn tạo được ví tiền mặt.
+        const legacy = await c.send('post', '/api/wallets', { name: 'Cũ' });
+        assert.equal(legacy.status, 201, JSON.stringify(legacy.body));
+        assert.equal(legacy.body.data.type, 'cash');
+        // Màu lỡ lưu từ trước mà gửi lại y nguyên thì không chặn việc sửa trường khác.
+        await Wallet.updateOne({ _id: w }, { $set: { color: 'green' } });
+        assert.equal((await c.send('put', '/api/wallets/' + w, { name: 'Đổi tên', color: 'green' })).status, 200);
+    });
+
+    it('a wallet that is missing or belongs to someone else answers 404 the same way', async () => {
+        const c = await client(), other = await client(), foreign = await wallet(other, 5);
+        const missing = new mongoose.Types.ObjectId().toString();
+        for (const url of [id => '/api/wallets/balances?walletId=' + id, id => '/api/wallets/' + id + '/pre-archive']) {
+            const a = await c.agent.get(url(missing)), b = await c.agent.get(url(foreign));
+            assert.equal(a.status, 404, url(missing) + JSON.stringify(a.body));
+            assert.equal(b.status, 404, url(foreign) + JSON.stringify(b.body));
+            assert.deepEqual(a.body, b.body);
+        }
+    });
+
+    it('deleting a wallet records a revision for every transaction it changes or removes', async () => {
+        const Revision = mongoose.model('TransactionRevision');
+        const c = await client();
+        const keep = (await Wallet.findOne({ userId: c.userId, isDefault: true })).id;
+        assert.equal((await c.send('put', '/api/wallets/' + keep, { initialBalance: 500 })).status, 200);
+        const gone = await wallet(c, 300), third = await wallet(c, 0);
+        const add = async (walletId, amount, extra) => {
+            const response = await c.send('post', '/api/spending', spending(walletId, amount, extra));
+            assert.equal(response.status, 201, JSON.stringify(response.body));
+            return response.body.data.id;
+        };
+        const moved = await add(gone, 40);
+        const incoming = await add(keep, 10, { type: 'transfer', toWalletId: third });
+        const outgoing = await add(third, 5, { type: 'transfer', toWalletId: gone });
+        const withFee = await add(gone, 50, { type: 'transfer', toWalletId: keep, fee: 7 });
+        const plain = await add(keep, 20, { type: 'transfer', toWalletId: gone });
+        const untouched = await add(keep, 15);
+        const total = async () => Object.values(await getAllWalletBalances(c.userId)).reduce((a, b) => a + b, 0);
+        const before = await total();
+
+        const original = Revision.insertMany;
+        Revision.insertMany = async () => { throw new Error('Injected audit failure'); };
+        try { assert.equal((await c.send('delete', '/api/wallets/' + gone)).status, 500); }
+        finally { Revision.insertMany = original; }
+        assert.ok(await Wallet.findById(gone), 'ghi nhật ký hỏng thì không được xóa ví');
+        assert.equal(await Transaction.countDocuments({ userId: c.userId, walletId: gone }), 2);
+
+        assert.equal((await c.send('delete', '/api/wallets/' + gone)).status, 200);
+        assert.equal(await total(), before);
+        const revisions = await Revision.find({ userId: c.userId }).lean();
+        const byId = Object.fromEntries(revisions.map(r => [r.transactionId.toString(), r]));
+        assert.equal(revisions.length, 4);
+        assert.equal(byId[untouched], undefined);
+        assert.equal(byId[incoming], undefined);
+        assert.deepEqual([byId[moved].action, byId[moved].changedFields], ['update', ['walletId']]);
+        assert.deepEqual([byId[moved].before.walletId, byId[moved].after.walletId], [gone, keep]);
+        assert.deepEqual([byId[outgoing].action, byId[outgoing].changedFields], ['update', ['toWalletId']]);
+        assert.deepEqual([byId[withFee].action, byId[withFee].before.type, byId[withFee].after.type,
+            byId[withFee].after.amount], ['update', 'transfer', 'expense', 7]);
+        assert.deepEqual([byId[plain].action, byId[plain].before.toWalletId, byId[plain].after], ['delete', gone, null]);
+        const history = await c.agent.get('/api/spending/' + moved + '/history');
+        assert.equal(history.status, 200, JSON.stringify(history.body));
+    });
+
+    it('jar deposit and withdrawal history keep the order of actions on the Vietnam day', async (t) => {
+        const day = new Date(Date.now() + 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+        t.mock.timers.enable({ apis: ['Date'], now: Date.parse(day + 'T15:00:00+07:00') });
+        const c = await client(), w = await wallet(c, 1000), j = await jar(c);
+        for (const action of ['deposit', 'withdraw']) {
+            t.mock.timers.tick(60000);
+            assert.equal((await c.send('patch', '/api/jars/' + j + '/' + action, { amount: 10, walletId: w })).status, 200);
+        }
+        const [withdraw, deposit] = (await Jar.findById(j)).history;
+        assert.deepEqual([withdraw.type, deposit.type], ['withdraw', 'deposit']);
+        assert.ok(withdraw.date > deposit.date, withdraw.date.toISOString() + ' <= ' + deposit.date.toISOString());
+        for (const entry of [withdraw, deposit]) {
+            assert.equal(entry.date.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }), day);
+        }
+        // Ngày trên sổ giao dịch vẫn là mốc ngày Việt Nam.
+        for (const row of await Transaction.find({ userId: c.userId })) assert.equal(row.toJSON().date, day);
+    });
+
     it('archive failure after settlement creation rolls back ledger, balance and receipt', async () => {
         const c = await client(), source = await wallet(c, 200), target = await wallet(c, 0);
         const key = crypto.randomUUID(), original = Wallet.prototype.save;

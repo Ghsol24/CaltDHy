@@ -944,6 +944,56 @@ export const apiMessages = {
     "Wallet to delete not found.",
     "未找到要删除的钱包。"
   ],
+  "Tên ví không được vượt quá 50 ký tự.": [
+    "Tên ví không được vượt quá 50 ký tự.",
+    "Wallet names can be at most 50 characters.",
+    "钱包名称最多 50 个字符。"
+  ],
+  "Tên ví phải là chữ.": [
+    "Tên ví phải là chữ.",
+    "Wallet name must be text.",
+    "钱包名称必须是文字。"
+  ],
+  "Loại ví không hợp lệ.": [
+    "Loại ví không hợp lệ.",
+    "Invalid wallet type.",
+    "钱包类型无效。"
+  ],
+  "Biểu tượng không hợp lệ.": [
+    "Biểu tượng không hợp lệ.",
+    "Invalid icon.",
+    "图标无效。"
+  ],
+  "Màu không hợp lệ.": [
+    "Màu không hợp lệ.",
+    "Invalid color.",
+    "颜色无效。"
+  ],
+  "Tên hũ không được để trống.": [
+    "Tên hũ không được để trống.",
+    "Jar name is required.",
+    "储蓄罐名称不能为空。"
+  ],
+  "Tên hũ phải là chữ.": [
+    "Tên hũ phải là chữ.",
+    "Jar name must be text.",
+    "储蓄罐名称必须是文字。"
+  ],
+  "Tên hũ không được vượt quá 50 ký tự.": [
+    "Tên hũ không được vượt quá 50 ký tự.",
+    "Jar names can be at most 50 characters.",
+    "储蓄罐名称最多 50 个字符。"
+  ],
+  "Phân loại hũ phải là chữ, tối đa 50 ký tự.": [
+    "Phân loại hũ phải là chữ, tối đa 50 ký tự.",
+    "Jar category must be text of at most 50 characters.",
+    "储蓄罐分类须为文字，且最多 50 个字符。"
+  ],
+  "Ghi chú phải là chữ.": [
+    "Ghi chú phải là chữ.",
+    "Note must be text.",
+    "备注必须是文字。"
+  ],
   "Không tìm thấy ví thay thế hợp lệ.": [
     "Không tìm thấy ví thay thế hợp lệ.",
     "No valid replacement wallet found.",
