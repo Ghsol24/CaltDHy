@@ -189,6 +189,65 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.ok(settlement.walletId && settlement.toWalletId && !settlement.jarId && !settlement.installmentId);
     });
 
+    it('invalid wallet and jar input is rejected with a 400 that names the reason', async () => {
+        const c = await client(), w = await wallet(c, 1000), j = await jar(c, 100);
+        const wallets = [
+            [{ name: 'x'.repeat(51) }, 'Tên ví không được vượt quá 50 ký tự.'],
+            [{ name: 123 }, 'Tên ví phải là chữ.'],
+            [{ name: '   ' }, 'Tên ví không được để trống.'],
+            [{ name: 'A', icon: 'x'.repeat(9) }, 'Biểu tượng không hợp lệ.'],
+            [{ name: 'A', icon: 7 }, 'Biểu tượng không hợp lệ.'],
+            [{ name: 'A', color: 'red; }' }, 'Màu không hợp lệ.'],
+            [{ name: 'A', color: { $ne: 1 } }, 'Màu không hợp lệ.'],
+            [{ name: 'A', type: 'crypto' }, 'Loại ví không hợp lệ.']
+        ];
+        for (const [body, message] of wallets) {
+            for (const [method, url] of [['post', '/api/wallets'], ['put', '/api/wallets/' + w]]) {
+                if (method === 'put' && body.name?.trim?.() === '') continue;
+                const response = await c.send(method, url, body);
+                assert.deepEqual([response.status, response.body.message], [400, message], method + ' ' + JSON.stringify(body));
+            }
+        }
+        const jars = [
+            [{ name: 'x'.repeat(51) }, 'Tên hũ không được vượt quá 50 ký tự.'],
+            [{ name: ['a'] }, 'Tên hũ phải là chữ.'],
+            [{ name: '   ' }, 'Tên hũ không được để trống.'],
+            [{ category: 'x'.repeat(51) }, 'Phân loại hũ phải là chữ, tối đa 50 ký tự.'],
+            [{ category: 5 }, 'Phân loại hũ phải là chữ, tối đa 50 ký tự.'],
+            [{ icon: 'x'.repeat(9) }, 'Biểu tượng không hợp lệ.'],
+            [{ color: 'blue' }, 'Màu không hợp lệ.'],
+            [{ target: 0 }, 'Mục tiêu phải là số nguyên lớn hơn 0 (VNĐ không có phần thập phân).']
+        ];
+        for (const [body, message] of jars) {
+            for (const [method, url, base] of [['post', '/api/jars', { name: 'Jar', target: 1000 }], ['put', '/api/jars/' + j, {}]]) {
+                const response = await c.send(method, url, { ...base, ...body });
+                assert.deepEqual([response.status, response.body.message], [400, message], method + ' ' + JSON.stringify(body));
+            }
+        }
+        for (const action of ['deposit', 'withdraw']) {
+            const response = await c.send('patch', '/api/jars/' + j + '/' + action, { amount: 1, walletId: w, reason: 5 });
+            assert.deepEqual([response.status, response.body.message], [400, 'Ghi chú phải là chữ.'], action);
+        }
+        // Client cũ không gửi loại ví vẫn tạo được ví tiền mặt.
+        const legacy = await c.send('post', '/api/wallets', { name: 'Cũ' });
+        assert.equal(legacy.status, 201, JSON.stringify(legacy.body));
+        assert.equal(legacy.body.data.type, 'cash');
+        // Màu lỡ lưu từ trước mà gửi lại y nguyên thì không chặn việc sửa trường khác.
+        await Wallet.updateOne({ _id: w }, { $set: { color: 'green' } });
+        assert.equal((await c.send('put', '/api/wallets/' + w, { name: 'Đổi tên', color: 'green' })).status, 200);
+    });
+
+    it('a wallet that is missing or belongs to someone else answers 404 the same way', async () => {
+        const c = await client(), other = await client(), foreign = await wallet(other, 5);
+        const missing = new mongoose.Types.ObjectId().toString();
+        for (const url of [id => '/api/wallets/balances?walletId=' + id, id => '/api/wallets/' + id + '/pre-archive']) {
+            const a = await c.agent.get(url(missing)), b = await c.agent.get(url(foreign));
+            assert.equal(a.status, 404, url(missing) + JSON.stringify(a.body));
+            assert.equal(b.status, 404, url(foreign) + JSON.stringify(b.body));
+            assert.deepEqual(a.body, b.body);
+        }
+    });
+
     it('archive failure after settlement creation rolls back ledger, balance and receipt', async () => {
         const c = await client(), source = await wallet(c, 200), target = await wallet(c, 0);
         const key = crypto.randomUUID(), original = Wallet.prototype.save;

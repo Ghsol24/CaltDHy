@@ -18,6 +18,26 @@ router.use(protect);
 
 const isValidObjectId = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) || id instanceof mongoose.Types.ObjectId;
 
+const WALLET_TYPES = ['cash', 'bank', 'e-wallet', 'credit', 'savings'];
+const given = (value) => value !== undefined && value !== null;
+const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+/**
+ * Lý do từ chối phần chữ của ví, hoặc null. `current` là ví đang sửa: màu lỡ lưu từ trước mà
+ * gửi lại y nguyên thì không chặn việc sửa trường khác.
+ */
+function walletInputError({ name, type, icon, color }, current = null) {
+    if (given(name)) {
+        if (typeof name !== 'string') return 'Tên ví phải là chữ.';
+        if (name.trim().length > 50) return 'Tên ví không được vượt quá 50 ký tự.';
+    }
+    if (given(type) && type !== '' && !WALLET_TYPES.includes(type)) return 'Loại ví không hợp lệ.';
+    if (given(icon) && (typeof icon !== 'string' || icon.length > 8)) return 'Biểu tượng không hợp lệ.';
+    if (given(color) && color !== '' && color !== current?.color
+        && (typeof color !== 'string' || !HEX_COLOR.test(color))) return 'Màu không hợp lệ.';
+    return null;
+}
+
 // An installment past its finite term is no longer a future payment obligation.
 // Missing/null endDate preserves the behavior of existing unlimited plans.
 const linkedActiveInstallmentFilter = (userId, walletId) => ({
@@ -324,6 +344,9 @@ router.get('/balances', financialRequest(async (req, res) => {
             if (!isValidObjectId(walletId)) {
                 return res.status(400).json({ success: false, message: 'ID ví không hợp lệ.' });
             }
+            if (!await Wallet.exists({ _id: walletId, userId: req.user.id })) {
+                return res.status(404).json({ success: false, message: 'Không tìm thấy ví.' });
+            }
             const balance = await getWalletBalance(req.user.id, walletId);
             return res.json({
                 success: true,
@@ -352,12 +375,14 @@ router.post('/', financialRequest(async (req, res) => {
     try {
         const { name, type, icon, color, initialBalance, creditLimit, isExcludedFromTotal, isDefault } = req.body;
 
+        const inputError = walletInputError(req.body);
+        if (inputError) return res.status(400).json({ success: false, message: inputError });
         if (!name || !name.trim()) {
             return res.status(400).json({ success: false, message: 'Tên ví không được để trống.' });
         }
 
-        const validTypes = ['cash', 'bank', 'e-wallet', 'credit', 'savings'];
-        const walletType = validTypes.includes(type) ? type : 'cash';
+        // Client cũ không gửi loại ví thì là ví tiền mặt; loại lạ đã bị từ chối ở trên.
+        const walletType = type || 'cash';
 
         if (isDefault) {
             await Wallet.updateMany({ userId: req.user.id }, { isDefault: false });
@@ -414,10 +439,13 @@ router.put('/:id', financialRequest(async (req, res) => {
             return res.status(404).json({ success: false, message: 'Không tìm thấy ví.' });
         }
 
+        const inputError = walletInputError(req.body, wallet);
+        if (inputError) return res.status(400).json({ success: false, message: inputError });
+
         if (name && name.trim()) wallet.name = name.trim();
-        if (type && ['cash', 'bank', 'e-wallet', 'credit', 'savings'].includes(type)) wallet.type = type;
-        if (icon !== undefined) wallet.icon = icon;
-        if (color !== undefined) wallet.color = color;
+        if (type) wallet.type = type;
+        if (given(icon)) wallet.icon = icon;
+        if (given(color) && color !== '') wallet.color = color;
         if (initialBalance !== undefined && isFiniteInteger(initialBalance)) wallet.initialBalance = Number(initialBalance);
         if (creditLimit !== undefined && isValidVNDAmount(creditLimit, { allowZero: true })) wallet.creditLimit = Number(creditLimit);
         if (isExcludedFromTotal !== undefined) wallet.isExcludedFromTotal = Boolean(isExcludedFromTotal);
