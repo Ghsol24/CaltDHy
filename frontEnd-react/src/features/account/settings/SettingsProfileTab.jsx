@@ -6,8 +6,6 @@ import { PendingEmailNotice } from './SecurityExtras';
 import { getSecurityCopy } from './securityCopy';
 import { useTranslation } from '../../../i18n/useTranslation';
 
-const UNVERIFIED_STYLE = { color: 'var(--color-warning)', background: 'var(--color-warning-bg)' };
-
 export function SettingsProfileTab({ activeTab, avatar, currentPassword, email, fileInputRef, handleCancelProfile, handleFileChange, handleSaveProfile, isProfileDirty, isProfileSaving, name, profileMsg, setAvatar, setCurrentPassword, setEmail, setName, setShowPresetPicker, showPresetPicker, user, userInitials }) {
   const { lang } = useTranslation();
   return (activeTab === 'profile' && (
@@ -110,7 +108,7 @@ export function SettingsProfileTab({ activeTab, avatar, currentPassword, email, 
       <div className="account-form-group">
         <label htmlFor="acc-email" className="account-label">
           <span>Địa chỉ Email</span>
-          <span className="account-verified-badge account-verified-badge--layout" style={user?.emailVerified ? undefined : UNVERIFIED_STYLE}>
+          <span className={`account-verified-badge account-verified-badge--layout${user?.emailVerified ? '' : ' is-unverified'}`}>
             {user?.emailVerified ? <><CheckOutlineIcon size={12} /> Đã xác minh</> : 'Chưa xác minh'}
           </span>
         </label>
