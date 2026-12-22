@@ -55,6 +55,17 @@ test('month-end forecast continues the everyday pace and adds only recurring ite
   assert.equal(result.hasData, true);
 });
 
+test('the forecast leaves out finished items and counts every period still to come this month', () => {
+  const ids = (installments) => forecastMonthEnd({ wallets, installments, now }).upcoming.map((item) => [item.id, item.date]);
+  const item = (id, extra) => ({ id, name: id, amount: 100_000, cycle: 'monthly', ...extra });
+  assert.deepEqual(ids([item('finished', { nextDueDate: '2026-09-28', endDate: '2026-09-23' })]), []);
+  assert.deepEqual(ids([item('last period', { nextDueDate: '2026-09-28', endDate: '2026-09-28' })]), [['last period', '2026-09-28']]);
+  // Kỳ 25/8 chưa trả thì kỳ 25/9 vẫn sẽ tới. Kỳ đã quá hạn không nằm trong đường tiền, tờ giấy nhắc riêng.
+  assert.deepEqual(ids([item('late', { nextDueDate: '2026-08-25', dueDay: 25 })]), [['late', '2026-09-25']]);
+  assert.deepEqual(ids([item('late and ending', { nextDueDate: '2026-08-25', endDate: '2026-09-01' })]), []);
+  assert.deepEqual(ids([item('base day 31', { nextDueDate: '2026-08-31', dueDay: 31 })]), [['base day 31', '2026-09-30']]);
+});
+
 test('month-end forecast has no invented numbers without data', () => {
   const empty = forecastMonthEnd({ now });
   assert.equal(empty.hasData, false);

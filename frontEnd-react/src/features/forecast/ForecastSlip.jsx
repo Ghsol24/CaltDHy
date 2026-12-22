@@ -8,7 +8,8 @@ import { spendingService } from '../../services/spendingService';
 import { useTranslation } from '../../i18n/useTranslation';
 import { formatCurrency, formatDate, getLocalDateString, getLocalMonthString } from '../../utils/formatters';
 import { forecastMonthEnd, monthRunway, PACE_FROM_DAY } from '../../utils/forecast';
-import { isInstallmentEnded, isRecurringIncome } from '../../utils/installmentTerm';
+import { isRecurringIncome } from '../../utils/installmentTerm';
+import { unpaidDueDates } from '../../utils/recurringPeriod';
 import { getForecastCopy } from './forecastCopy';
 import { RunwayChart } from './RunwayChart';
 import { markerFits } from './runwayGeometry';
@@ -52,9 +53,8 @@ export function ForecastSlip() {
   }, [transactions, wallets, jars, installments, expectedDays, today]);
 
   // Khoản đã tới hạn mà chưa xác nhận không nằm trong đường tiền (chỉ vẽ từ ngày mai), nên phải nói riêng.
-  const overdueCount = useMemo(() => (installments || []).filter((item) => item.isActive !== false && item.active !== false
-    && item.nextDueDate && item.nextDueDate.slice(0, 10) <= today && !isInstallmentEnded(item) && !isRecurringIncome(item)).length,
-  [installments, today]);
+  const overdueCount = useMemo(() => (installments || [])
+    .filter((item) => !isRecurringIncome(item) && unpaidDueDates(item, today).length > 0).length, [installments, today]);
 
   const { mode, early, paced, points, safePace } = runway;
   const { upcoming } = forecast;
