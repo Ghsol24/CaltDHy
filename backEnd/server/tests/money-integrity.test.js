@@ -246,6 +246,24 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal((await getAllWalletBalances(c.userId))[w], 900);
     });
 
+    it('long answers are stored compressed, replay byte for byte, never expire, and older receipts still replay', async () => {
+        const c = await client(), w = await wallet(c, 100000), j = await jar(c), url = '/api/jars/' + j + '/deposit';
+        const body = { amount: 10, walletId: w, reason: 'để dành tuần này' };
+        let key, first;
+        for (let i = 0; i < 25; i += 1) { key = crypto.randomUUID(); first = await c.send('patch', url, body, key); assert.equal(first.status, 200); }
+        assert.ok(first.text.length > 2048);
+        const stored = await Receipt.collection.findOne({ key });
+        assert.equal(stored.body, undefined);
+        assert.ok(stored.bodyGzip.length() < first.text.length / 3, `${stored.bodyGzip.length()} of ${first.text.length}`);
+        assert.equal((await c.send('patch', url, body, key)).text, first.text);
+        assert.equal((await Jar.findById(j)).current, 250);
+        // Biên nhận dài do bản trước ghi: nằm nguyên trong body.
+        await Receipt.collection.updateOne({ key }, { $set: { body: JSON.parse(first.text) }, $unset: { bodyGzip: 1 } });
+        assert.equal((await c.send('patch', url, body, key)).text, first.text);
+        assert.equal((await Jar.findById(j)).current, 250);
+        assert.ok(Receipt.schema.indexes().every(([, options]) => options.expireAfterSeconds === undefined));
+    });
+
     it('concurrent default selection leaves exactly one default wallet', async () => {
         const c = await client(), a = await wallet(c), b = await wallet(c);
         const results = await Promise.all([a, b].map(id => c.send('put', '/api/wallets/' + id, { isDefault: true })));

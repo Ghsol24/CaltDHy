@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('node:crypto');
+const zlib = require('node:zlib');
 const MoneyLock = require('../models/MoneyLock');
 const Receipt = require('../models/IdempotencyReceipt');
 const Wallet = require('../models/Wallet');
@@ -76,6 +77,22 @@ async function verifyBalances(userId) {
         if (!Number.isSafeInteger(item.amount) || !Number.isSafeInteger(item.totalPaid)) reject('Tổng tiền định kỳ vượt miền chính xác.', 409);
     }
 }
+const RECEIPT_GZIP_BYTES = 2048;
+/** Phần câu trả lời trong biên nhận (xem models/IdempotencyReceipt.js). */
+function receiptBody(body) {
+    let needsExactJson = false;
+    const bodyJson = JSON.stringify(body, (property, value) => {
+        if (['__proto__', 'constructor', 'prototype'].includes(property)) needsExactJson = true;
+        return value;
+    });
+    if (Buffer.byteLength(bodyJson) > RECEIPT_GZIP_BYTES) return { bodyGzip: zlib.gzipSync(bodyJson) };
+    return { body, ...(needsExactJson ? { bodyJson } : {}) };
+}
+/** Đọc biên nhận dạng lean, gồm cả biên nhận tạo từ trước khi có bodyJson hay bodyGzip. */
+function replayBody({ body, bodyJson, bodyGzip }) {
+    if (bodyGzip) return JSON.parse(zlib.gunzipSync(Buffer.isBuffer(bodyGzip) ? bodyGzip : bodyGzip.value()).toString('utf8'));
+    return bodyJson === undefined ? body : JSON.parse(bodyJson);
+}
 /**
  * Lệnh ghi tiền của một tài khoản chạy lần lượt: ai cũng phải đổi cùng một bản ghi MoneyLock trước khi
  * đọc sổ, nên hai lệnh chồng nhau thì MongoDB huỷ một lệnh và chạy lại sau khi lệnh kia xong.
@@ -120,8 +137,7 @@ function financialRequest(handler, { verifyBalances: checkBalances = true } = {}
                     const saved = await Receipt.findOne({ userId: req.user.id, key }).lean();
                     if (saved) {
                         if (saved.fingerprint !== fingerprint) reject('Idempotency-Key đã dùng với nội dung khác.', 409);
-                        return { status: saved.status,
-                            body: saved.bodyJson === undefined ? saved.body : JSON.parse(saved.bodyJson) };
+                        return { status: saved.status, body: replayBody(saved) };
                     }
                 }
                 await validateInput(req);
@@ -136,14 +152,8 @@ function financialRequest(handler, { verifyBalances: checkBalances = true } = {}
                 if (result.status >= 400) throw new Rejected(result.status, result.body);
                 if (write) {
                     if (checkBalances) await verifyBalances(req.user.id);
-                    let needsExactJson = false;
-                    const bodyJson = JSON.stringify(result.body, (property, value) => {
-                        if (['__proto__', 'constructor', 'prototype'].includes(property)) needsExactJson = true;
-                        return value;
-                    });
                     await Receipt.create({ userId: req.user.id, key, fingerprint,
-                        status: result.status, body: result.body,
-                        ...(needsExactJson ? { bodyJson } : {}) });
+                        status: result.status, ...receiptBody(result.body) });
                 }
                 return result;
             };
