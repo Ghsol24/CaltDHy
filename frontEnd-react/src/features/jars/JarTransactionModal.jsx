@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/ui/Button';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { useJarStore } from '../../stores/useJarStore';
 import { useWalletStore } from '../../stores/useWalletStore';
 import { useToastStore } from '../../stores/useToastStore';
@@ -252,7 +253,7 @@ export function JarTransactionModal({ isOpen, onClose, jar, initialAction = 'dep
             placeholder={isDeposit ? copy.depositNotePlaceholder : copy.withdrawNotePlaceholder}
             onChange={(event) => { setReason(event.target.value); setErrorMsg(''); }} />
         </FormField>
-        {errorMsg && <div className="jar-transfer-server-error" role="alert">{errorMsg}</div>}
+        <FormErrorBanner className="jar-transfer-server-error" message={errorMsg} />
       </form>
       {amountField.keypad}
     </JarDialog>

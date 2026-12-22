@@ -56,3 +56,17 @@ test('a month model uses only that month: its spending against its own limits', 
   assert.equal(empty.hasAnyLimit, false);
   assert.equal(empty.isOver, false);
 });
+
+const { budgetsSeenOnOpen } = await import('../src/utils/budgetSeen.js');
+
+test('the limit editor remembers what it opened on, even if the store refreshes underneath', () => {
+  const budgets = { 'Food & Dining': 500000 };
+  const rows = [{ name: 'Food & Dining' }, { name: 'Coffee' }];
+  const seen = budgetsSeenOnOpen(budgets, undefined, rows);
+  budgets['Food & Dining'] = 900000;
+  rows.push({ name: 'Thiết bị khác thêm' });
+  assert.deepEqual(seen, { base: { 'Food & Dining': 500000 }, baseCategories: ['Food & Dining', 'Coffee'] });
+  // Đã có danh sách tự lập trên server thì "đã thấy" là đúng danh sách đó, không kèm tên chỉ có hạn mức.
+  assert.deepEqual(budgetsSeenOnOpen({}, { configured: true, names: ['Coffee'] }, rows).baseCategories, ['Coffee']);
+  assert.deepEqual(budgetsSeenOnOpen(undefined, { configured: false, names: [] }, [{ name: 'A' }]), { base: {}, baseCategories: ['A'] });
+});

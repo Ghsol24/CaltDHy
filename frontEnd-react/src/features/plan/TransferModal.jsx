@@ -5,10 +5,12 @@ import { useToastStore } from '../../stores/useToastStore';
 import { FormDialog, DialogBody, DialogFooter } from '../../components/ui/FormDialog';
 import { FormField } from '../../components/ui/FormField';
 import { Button } from '../../components/ui/Button';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { formatCurrency, getLocalDateString } from '../../utils/formatters';
 import { WalletOutlineIcon } from './WalletsTab';
 import { CustomWalletDropdown } from '../../components/ui/CustomWalletDropdown';
 import { CustomDatePicker } from '../../components/ui/CustomDatePicker';
+import { MIN_TRANSACTION_DATE } from '../transactions/modal/dateLimits';
 import { sortWalletsByBalance } from '../../utils/walletSort';
 
 import { Icon } from '../../components/ui/AppIcons';
@@ -293,6 +295,7 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
                 inputClassName="modal-pro-input"
                 value={date}
                 onChange={setDate}
+                min={MIN_TRANSACTION_DATE}
                 max={getLocalDateString()}
                 required
               />
@@ -319,12 +322,7 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
             </FormField>
 
             {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
-            {errorMsg && (
-              <div className="txn-error-banner" role="alert">
-                <Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            <FormErrorBanner message={errorMsg} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
           </DialogBody>
 
           <DialogFooter>

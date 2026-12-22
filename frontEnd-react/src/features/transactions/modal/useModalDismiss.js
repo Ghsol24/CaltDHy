@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
 import { useSpendingStore } from '../../../stores/useSpendingStore';
 import { useTransactionStore } from '../../../stores/useTransactionStore';
+import { dropTransactionDraft } from '../transactionDraft';
 
 // Các cách đóng hộp thoại giao dịch:
-// - close: nút đóng/Huỷ và sau khi lưu hoặc xoá xong, đóng ngay và xoá lỗi, tờ chọn đang mở;
+// - close: nút đóng/Huỷ và sau khi lưu hoặc xoá xong, đóng ngay và xoá lỗi, tờ chọn, bản nháp;
 // - requestDismiss: bấm ra ngoài hoặc vuốt xuống, bỏ qua khi đang lưu hay đang có hộp xác nhận;
 // - handleEscape: Escape đóng tờ chọn trên điện thoại trước, rồi popover danh mục, rồi mới đóng hộp thoại.
 export function useModalDismiss({
@@ -22,6 +23,7 @@ export function useModalDismiss({
   const closeEditTransaction = useTransactionStore((s) => s.closeEditTransaction);
 
   const close = useCallback(() => {
+    dropTransactionDraft();
     closeAddTxnModal();
     closeEditTransaction();
     setPicker(null);

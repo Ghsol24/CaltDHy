@@ -3,6 +3,9 @@ import test from 'node:test';
 import {
   MAX_MONEY_DIGITS, applyKey, evaluate, expressionFromValue, formatExpression, hasOperator,
 } from '../src/components/ui/money-keypad/moneyKeypadModel.js';
+import {
+  dropTransactionDraft, keepTransactionDraft, takeTransactionDraft,
+} from '../src/features/transactions/transactionDraft.js';
 
 const press = (keys, start = '') => keys.reduce((expr, key) => applyKey(expr, key), start);
 
@@ -75,4 +78,36 @@ test('expressions follow the language separators and use a real minus sign', () 
   assert.equal(formatExpression('100000-5000', { locale: 'vi' }), '100.000 − 5.000');
   assert.equal(formatExpression('35000+', { locale: 'vi' }), '35.000 + ');
   assert.equal(formatExpression('', { locale: 'vi' }), '');
+});
+
+test('a half-typed entry comes back once, only to the account that typed it, and never touches storage', () => {
+  const writes = [];
+  const spy = { getItem: () => null, setItem: (...args) => writes.push(args), removeItem: () => {} };
+  const before = { local: globalThis.localStorage, session: globalThis.sessionStorage };
+  globalThis.localStorage = spy;
+  globalThis.sessionStorage = spy;
+  try {
+    const fields = { type: 'expense', amount: '50000', category: 'Coffee', desc: '' };
+    keepTransactionDraft('user-a', fields);
+    // Phiên vừa mất: chưa biết chủ thì không được đè lên bản đang giữ.
+    keepTransactionDraft(undefined, { amount: '', desc: '' });
+    assert.deepEqual(takeTransactionDraft('user-a'), fields);
+    assert.equal(takeTransactionDraft('user-a'), null);
+
+    keepTransactionDraft('user-a', fields);
+    assert.equal(takeTransactionDraft('user-b'), null);
+    assert.equal(takeTransactionDraft('user-a'), null, 'another account signing in discards it');
+
+    keepTransactionDraft('user-a', fields);
+    dropTransactionDraft();
+    assert.equal(takeTransactionDraft('user-a'), null);
+
+    keepTransactionDraft('user-a', fields);
+    keepTransactionDraft('user-a', { type: 'expense', amount: '', desc: '  ' });
+    assert.equal(takeTransactionDraft('user-a'), null, 'an emptied form leaves nothing behind');
+    assert.deepEqual(writes, []);
+  } finally {
+    globalThis.localStorage = before.local;
+    globalThis.sessionStorage = before.session;
+  }
 });

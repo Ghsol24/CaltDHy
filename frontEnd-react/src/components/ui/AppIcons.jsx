@@ -199,6 +199,17 @@ export function BookOutlineIcon({ size = 18, color = 'currentColor', className =
 export function CategoryOutlineIcon({ name, size = 16, className = '', color = 'currentColor' }) {
   const lower = (name || '').toLowerCase();
 
+  // Coffee: a cup of its own, checked before Food so it is not drawn as a knife and fork
+  if (/^(coffee|cà phê|cafe|café|咖啡)/.test(lower)) {
+    return (
+      <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M5 9h12v5a6 6 0 0 1-12 0V9Z" />
+        <path d="M17 10h1a3 3 0 0 1 0 6h-1.5" />
+        <path d="M8.5 2.5v3M13.5 2.5v3" />
+      </svg>
+    );
+  }
+
   // Food & Dining
   if (lower.includes('food') || lower.includes('dining') || lower.includes('ăn') || lower.includes('uống') || lower.includes('cà phê') || lower.includes('cafe')) {
     return (

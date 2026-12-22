@@ -3,6 +3,7 @@ import { MobileDateField } from '../TransactionMobileFields';
 import { CustomDatePicker } from '../../../components/ui/CustomDatePicker';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { FormField } from '../../../components/ui/FormField';
+import { MIN_TRANSACTION_DATE } from './dateLimits';
 
 export function TransactionDateField({ error, date, isPhone, maxDate, setDate, setPicker }) {
   const { t } = useTranslation();
@@ -22,6 +23,7 @@ export function TransactionDateField({ error, date, isPhone, maxDate, setDate, s
           inputClassName="txn-input"
           value={date}
           onChange={setDate}
+          min={MIN_TRANSACTION_DATE}
           max={maxDate}
           required
         />

@@ -3,6 +3,8 @@ import { useTranslation } from '../../../i18n/useTranslation';
 import { FormDialog, DialogBody, DialogFooter } from '../../../components/ui/FormDialog';
 import { FormField } from '../../../components/ui/FormField';
 import { Button } from '../../../components/ui/Button';
+import { FormErrorBanner } from '../../../components/ui/FormErrorBanner';
+import { Icon } from '../../../components/ui/AppIcons';
 import { CustomDatePicker } from '../../../components/ui/CustomDatePicker';
 import { formatCurrency, formatInputNumber } from '../../../utils/formatters';
 import { givenName } from './debtModel';
@@ -41,6 +43,11 @@ export function DebtPaymentSheet({ person, direction, today, onClose, returnFocu
   const nothingLeft = !pay.debt;
   useEffect(() => { if (nothingLeft) onClose(); }, [nothingLeft, onClose]);
   if (nothingLeft) return null;
+
+  // useDebtPayment trả một chuỗi lỗi cho cả hai việc. Số đang nhập không hợp lệ thì đó là lỗi của ô
+  // Số tiền; số hợp lệ mà vẫn có lỗi thì là lỗi lưu, hiện ở cuối form như các form khác.
+  const value = Number(String(pay.amount).replace(/\D/g, ''));
+  const amountInvalid = value <= 0 || value > pay.debt.remaining;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -86,7 +93,7 @@ export function DebtPaymentSheet({ person, direction, today, onClose, returnFocu
           <FormField
             label={theyPay ? t('debts.sheet.amountTheyPaid') : t('debts.sheet.amountYouPaid')}
             htmlFor={`${baseId}-amount`}
-            error={pay.error}
+            error={amountInvalid ? pay.error : ''}
           >
             {({ describedBy, invalid }) => (
               <div className={`txn-amount-box${invalid ? ' has-error' : ''}`}>
@@ -141,6 +148,7 @@ export function DebtPaymentSheet({ person, direction, today, onClose, returnFocu
               />
             </FormField>
           </div>
+          <FormErrorBanner message={amountInvalid ? '' : pay.error} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
         </DialogBody>
         <DialogFooter>
           <Button variant="secondary" size="lg" className="txn-btn-cancel" onClick={onClose} disabled={pay.submitting}>

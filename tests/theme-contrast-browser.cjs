@@ -43,6 +43,12 @@ const MENUS = [
   { route: '/spending/plan/recurring', open: ['.recurring-add-btn, button:has-text("Thêm khoản định kỳ")', '.modal-custom-dropdown-btn'], menu: '.modal-custom-dropdown-menu', optional: true }
 ];
 
+// Small money text that carries meaning, checked at MENU_MIN on the screens that list it.
+const AMOUNTS = [
+  '/spending/analytics/transactions',
+  '/spending/plan/wallets?wallet=w-mb'
+];
+
 function scanScript({ rootSelector, minimum }) {
   const parse = (value) => {
     // color-mix() resolves to color(srgb r g b / a) with 0–1 channels.
@@ -148,13 +154,19 @@ async function openPage(browser, url, theme, width = 1440) {
 (async () => {
   const server = await startUiFixtureServer();
   const browser = await chromium.launch();
-  const report = { pages: [], menus: [], skipped: [] };
+  const report = { pages: [], menus: [], skipped: [], amounts: [] };
   try {
     for (const theme of THEMES) {
       for (const [route, width] of [...ROUTES.map((r) => [r, 1440]), ['/spending/home', 390], ['/spending/plan/overview', 390], ['/spending/jars', 390], ['/spending/plan/budgets', 390]]) {
         const { context, page } = await openPage(browser, server.url + route, theme, width);
         const result = await page.evaluate(scanScript, { rootSelector: null, minimum: PAGE_MIN });
         report.pages.push({ theme, route, width, checked: result.checked, failures: result.failures });
+        await context.close();
+      }
+      for (const route of AMOUNTS) {
+        const { context, page } = await openPage(browser, server.url + route, theme);
+        const result = await page.evaluate(scanScript, { rootSelector: '.txn-item__amount.is-transfer', minimum: MENU_MIN });
+        report.amounts.push({ theme, route, checked: result.checked, failures: result.failures });
         await context.close();
       }
       for (const scenario of MENUS) {
@@ -187,16 +199,20 @@ async function openPage(browser, url, theme, width = 1440) {
   fs.writeFileSync(out, JSON.stringify(report, null, 2));
   const pageFailures = report.pages.flatMap((p) => p.failures.map((f) => ({ ...f, theme: p.theme, route: `${p.route}@${p.width}` })));
   const menuFailures = report.menus.flatMap((m) => m.failures.map((f) => ({ ...f, theme: m.theme, route: m.menu })));
+  const amountFailures = report.amounts.flatMap((a) => a.failures.map((f) => ({ ...f, theme: a.theme, route: a.route })));
   const requiredSkips = report.skipped.filter((s) => !s.optional);
   const line = (f) => `  [${f.theme}] ${f.route} | ${f.ratio}:1 | "${f.text}" | ${f.where} | ${f.color} on ${f.background}`;
   console.log(`Checked ${report.pages.reduce((n, p) => n + p.checked, 0)} page texts and ${report.menus.reduce((n, m) => n + m.checked, 0)} menu texts across ${THEMES.length} themes.`);
   if (menuFailures.length) console.log(`Menu text below ${MENU_MIN}:1 (${menuFailures.length}):\n${menuFailures.map(line).join('\n')}`);
   if (pageFailures.length) console.log(`Page text below ${PAGE_MIN}:1 (${pageFailures.length}):\n${pageFailures.map(line).join('\n')}`);
   if (report.skipped.length) console.log(`Menus not opened: ${report.skipped.map((s) => `[${s.theme}] ${s.menu}${s.optional ? ' (optional)' : ''}`).join(', ')}`);
+  if (amountFailures.length) console.log(`Transfer amounts below ${MENU_MIN}:1 (${amountFailures.length}):\n${amountFailures.map(line).join('\n')}`);
   console.log(`Full report: ${out}`);
   assert.equal(requiredSkips.length, 0, 'Every required menu should open in every theme.');
   assert.equal(menuFailures.length, 0, 'Menu and popover text must reach 4.5:1 in every theme.');
   assert.equal(pageFailures.length, 0, 'Visible page text must reach 3:1 in every theme.');
+  assert.ok(report.amounts.every((a) => a.checked > 0), 'A transfer amount should be listed on every screen checked.');
+  assert.equal(amountFailures.length, 0, 'Transfer amounts must reach 4.5:1 in every theme.');
   console.log('PASS theme contrast across dark, light, cream and green.');
 })().catch((error) => {
   console.error(error.message);
