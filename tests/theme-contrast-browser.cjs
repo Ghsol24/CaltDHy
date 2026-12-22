@@ -148,13 +148,47 @@ async function openPage(browser, url, theme, width = 1440) {
 (async () => {
   const server = await startUiFixtureServer();
   const browser = await chromium.launch();
-  const report = { pages: [], menus: [], skipped: [] };
+  const report = { pages: [], menus: [], skipped: [], tokens: [] };
   try {
     for (const theme of THEMES) {
       for (const [route, width] of [...ROUTES.map((r) => [r, 1440]), ['/spending/home', 390], ['/spending/plan/overview', 390], ['/spending/jars', 390], ['/spending/plan/budgets', 390]]) {
         const { context, page } = await openPage(browser, server.url + route, theme, width);
         const result = await page.evaluate(scanScript, { rootSelector: null, minimum: PAGE_MIN });
         report.pages.push({ theme, route, width, checked: result.checked, failures: result.failures });
+        await context.close();
+      }
+      {
+        // Màu "info" dùng làm chữ phải đạt 4.5:1 trên nền thẻ và nền nhạt cùng tông; nút phụ "Rút tiền"
+        // của hũ phải sáng rõ để không bị đọc nhầm là đang khóa.
+        const { context, page } = await openPage(browser, server.url + '/spending/jars', theme);
+        const probe = await page.evaluate(() => {
+          // Mỗi token một thẻ mới: đổi màu trên cùng một thẻ sẽ đọc trúng màu cũ khi có transition.
+          const resolve = (value) => {
+            const node = document.body.appendChild(document.createElement('span'));
+            node.style.color = value;
+            const color = getComputedStyle(node).color;
+            node.remove();
+            return color;
+          };
+          const tokens = Object.fromEntries(['info', 'info-bg', 'surface'].map((name) => [name, resolve(`var(--color-${name})`)]));
+          const button = document.querySelector('.jar-btn-withdraw:not(:disabled)');
+          const style = button && getComputedStyle(button);
+          return { tokens, withdraw: style && { color: style.color, background: style.backgroundColor } };
+        });
+        const channels = (value) => value.match(/[\d.]+/g).map(Number);
+        const luminance = ([r, g, b]) => [r, g, b].map((c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+          .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+        const flatten = (top, under) => { const t = channels(top), u = channels(under), a = t[3] ?? 1; return [0, 1, 2].map((i) => t[i] * a + u[i] * (1 - a)); };
+        const ratio = (x, y) => { const [hi, lo] = [luminance(x), luminance(y)].sort((p, q) => q - p); return (hi + 0.05) / (lo + 0.05); };
+        const { tokens, withdraw } = probe;
+        const surface = channels(tokens.surface).slice(0, 3);
+        const info = channels(tokens.info).slice(0, 3);
+        for (const [label, background] of [['surface', surface], ['info-bg', flatten(tokens['info-bg'], tokens.surface)]]) {
+          if (ratio(info, background) < 4.5) report.tokens.push(`[${theme}] --color-info trên ${label}: ${ratio(info, background).toFixed(2)}`);
+        }
+        assert.ok(withdraw, 'The fixture must show an enabled withdraw button.');
+        const value = ratio(channels(withdraw.color).slice(0, 3), flatten(withdraw.background, tokens.surface));
+        if (value < 7) report.tokens.push(`[${theme}] nút Rút tiền: ${value.toFixed(2)}`);
         await context.close();
       }
       for (const scenario of MENUS) {
@@ -194,6 +228,7 @@ async function openPage(browser, url, theme, width = 1440) {
   if (pageFailures.length) console.log(`Page text below ${PAGE_MIN}:1 (${pageFailures.length}):\n${pageFailures.map(line).join('\n')}`);
   if (report.skipped.length) console.log(`Menus not opened: ${report.skipped.map((s) => `[${s.theme}] ${s.menu}${s.optional ? ' (optional)' : ''}`).join(', ')}`);
   console.log(`Full report: ${out}`);
+  assert.deepEqual(report.tokens, [], 'Info colour and the jar withdraw button must stay legible.');
   assert.equal(requiredSkips.length, 0, 'Every required menu should open in every theme.');
   assert.equal(menuFailures.length, 0, 'Menu and popover text must reach 4.5:1 in every theme.');
   assert.equal(pageFailures.length, 0, 'Visible page text must reach 3:1 in every theme.');
