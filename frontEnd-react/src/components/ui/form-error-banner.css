@@ -1,2 +1,16 @@
 /* Cuộn tới dòng lỗi thì chừa một khoảng, không dính sát mép bàn phím số hay chân form. */
 .form-error-banner { flex-shrink: 0; scroll-margin-block: 12px; }
+.form-error-banner__action {
+  flex-shrink: 0;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 12px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.form-error-banner__action:disabled { opacity: 0.6; cursor: default; }

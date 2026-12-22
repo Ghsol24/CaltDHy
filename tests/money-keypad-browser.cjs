@@ -387,6 +387,44 @@ function daysAgo(days) {
     } finally { await desk.close(); }
   });
 
+  await check('an entry another device changed offers the newer version instead of failing forever', async () => {
+    const today = daysAgo(0);
+    const lastMonth = `${new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 15)).toISOString().slice(0, 7)}-15`;
+    // Khoản tháng này lưu thẳng; khoản tháng trước qua hộp xác nhận trước khi lưu. Cả hai phải ra cùng một chỗ.
+    for (const [desc, date] of [['sửa hai nơi', today], ['sửa hai nơi tháng trước', lastMonth]]) {
+      const base = { type: 'expense', category: 'Food & Dining', walletId: primary.id, date, desc };
+      const { data } = await mutate('post', '/api/spending', { ...base, amount: 41000 });
+      const id = data._id || data.id;
+      await page.goto('/spending/analytics/transactions');
+      await page.locator('.txn-item', { has: page.getByText(desc, { exact: true }) }).tap();
+      const form = page.getByRole('dialog').first();
+      await expect(form.locator('#txn-amount-input')).toHaveValue('41.000');
+      await mutate('put', `/api/spending/${id}`, { ...base, amount: 77000 });
+      await page.route(`**/api/spending/${id}`, route => (route.request().method() === 'PUT'
+        ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ success: false,
+          code: 'TRANSACTION_CHANGED', message: 'Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.' }) })
+        : route.continue()), { times: 1 });
+      // Bớt một chữ số rồi lưu bằng phím Cập nhật trên bàn phím số.
+      const trimAndSave = async () => {
+        await form.locator('#txn-amount-input').tap();
+        await form.locator('.money-keypad [data-key="back"]').tap();
+        await form.locator('.money-keypad [data-key="action"]').tap();
+        if (date === lastMonth) await page.getByRole('button', { name: 'Xác nhận và lưu', exact: true }).tap();
+      };
+      await trimAndSave();
+      const banner = form.locator('.txn-error-banner');
+      await expect(banner).toContainText('Giao dịch vừa được sửa ở nơi khác.');
+      await expect(form.locator('#txn-amount-input')).toHaveValue('4.100');
+      await banner.getByRole('button', { name: 'Xem bản mới', exact: true }).tap();
+      await expect(form.locator('#txn-amount-input')).toHaveValue('77.000');
+      await expect(banner).toHaveCount(0);
+      await trimAndSave();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      // 7.700 đi ra từ bản mới 77.000, không phải từ bản cũ 41.000.
+      assert.equal((await backend('./models/Transaction').findById(id)).amount, 7700, 'the edit starts from the newer entry');
+    }
+  });
+
   await check('no date picker offers a day before 2000, typed or picked', async () => {
     // Điện thoại: lịch trong tờ chọn ngày, lùi hai mươi mấy năm bằng bàn phím.
     await openAdd();

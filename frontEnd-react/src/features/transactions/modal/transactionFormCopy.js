@@ -18,7 +18,9 @@ const COPY = {
     runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
     runUndone: 'Đã hoàn tác khoản vừa lưu',
     runSummary: (count) => `Đã thêm ${count} giao dịch.`,
-    draftRestored: 'Đã giữ lại khoản bạn đang nhập dở. Kiểm tra rồi bấm Lưu.'
+    draftRestored: 'Đã giữ lại khoản bạn đang nhập dở. Kiểm tra rồi bấm Lưu.',
+    conflict: 'Giao dịch vừa được sửa ở nơi khác.', viewLatest: 'Xem bản mới',
+    conflictGone: 'Khoản này không còn trong sổ đã tải. Đóng rồi kiểm tra Lịch sử.'
   },
   en: {
     rowCategory: 'Category', rowIncomeSource: 'Source',
@@ -36,7 +38,9 @@ const COPY = {
     runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
     runUndone: 'Last entry undone',
     runSummary: (count) => (count === 1 ? 'Added 1 transaction.' : `Added ${count} transactions.`),
-    draftRestored: 'We kept the entry you were typing. Check it, then save.'
+    draftRestored: 'We kept the entry you were typing. Check it, then save.',
+    conflict: 'This entry was just edited somewhere else.', viewLatest: 'See latest',
+    conflictGone: 'This entry is no longer in the loaded list. Close this and check History.'
   },
   'zh-CN': {
     rowCategory: '分类', rowIncomeSource: '来源',
@@ -54,7 +58,9 @@ const COPY = {
     runLast: ({ category, amount, date }) => `${amount} ${category} · ${date}`,
     runUndone: '已撤销上一笔',
     runSummary: (count) => `已添加 ${count} 笔交易。`,
-    draftRestored: '已保留你刚才未保存的记录，请核对后保存。'
+    draftRestored: '已保留你刚才未保存的记录，请核对后保存。',
+    conflict: '该记录刚在别处被修改。', viewLatest: '查看最新版',
+    conflictGone: '已加载的记录中找不到这一条。请关闭后到历史记录中查看。'
   }
 };
 

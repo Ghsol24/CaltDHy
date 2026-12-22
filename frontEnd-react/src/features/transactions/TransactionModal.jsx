@@ -57,6 +57,7 @@ export function TransactionModal() {
   const undoAddTransaction = useTransactionStore((s) => s.undoAddTransaction);
   const deleteTransaction = useTransactionStore((s) => s.deleteTransaction);
   const editingTransaction = useTransactionStore((s) => s.editingTransaction);
+  const openEditTransaction = useTransactionStore((s) => s.openEditTransaction);
   const expenseCategories = useTransactionStore((s) => s.expenseCategories);
   const incomeCategories = useTransactionStore((s) => s.incomeCategories);
   const transactions = useTransactionStore((s) => s.transactions);
@@ -82,6 +83,9 @@ export function TransactionModal() {
   const [desc, setDesc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  // Câu lỗi nào đang đi kèm nút "Xem bản mới" (thiết bị khác vừa sửa đúng khoản đang mở).
+  const [conflictMsg, setConflictMsg] = useState('');
+  const [isReloading, setIsReloading] = useState(false);
   // Lỗi nhập gắn vào ô (date / category); errorMsg chỉ còn cho lỗi lưu.
   const [fieldErrors, setFieldErrors] = useState({});
   const [amountError, setAmountError] = useState('');
@@ -489,20 +493,60 @@ export function TransactionModal() {
           confirmVariant: 'primary',
           onConfirm: async () => {
             if (!isEditing) confirmedMonthsRef.current.add(month);
-            await persist();
+            try {
+              await persist();
+            } catch (err) {
+              // Khoản đã đổi ở nơi khác thì xác nhận lại cũng vô ích: đóng hộp hỏi, báo ngay trên form.
+              if (err?.code !== 'TRANSACTION_CHANGED') throw err;
+              showSaveError(err);
+            }
           }
         });
       } else {
         await persist();
       }
     } catch (err) {
-      setErrorMsg(getUserErrorMessage(err, 'error.save'));
+      showSaveError(err);
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const showSaveError = (err) => {
+    const changed = isEditing && err?.code === 'TRANSACTION_CHANGED';
+    const message = changed ? formCopy.conflict : getUserErrorMessage(err, 'error.save');
+    setConflictMsg(changed ? message : '');
+    setErrorMsg(message);
+  };
+
+  // Bấm Lưu lại với bản cũ sẽ bị từ chối mãi: nạp bản mới vào form, không tự ghi đè, không tự đóng.
+  const viewLatest = async () => {
+    const id = editingTransaction.id;
+    setIsReloading(true);
+    const result = await useTransactionStore.getState().fetchTransactions();
+    setIsReloading(false);
+    const { editingTransaction: stillOpen, transactions: fresh } = useTransactionStore.getState();
+    if (stillOpen?.id !== id) return;
+    if (!result?.success) {
+      setConflictMsg(result?.error || '');
+      setErrorMsg(result?.error || '');
+      return;
+    }
+    const latest = fresh.find((item) => item.id === id);
+    if (!latest) {
+      setConflictMsg('');
+      setErrorMsg(formCopy.conflictGone);
+      return;
+    }
+    // Cùng id nên form không tự nạp lại: quên id đang giữ rồi mở bản mới.
+    prevEditIdRef.current = null;
+    openEditTransaction(latest);
+  };
+
   const formCopy = getTransactionFormCopy(lang);
+  const errorAction = isEditing && errorMsg && errorMsg === conflictMsg
+    ? { label: formCopy.viewLatest, onClick: viewLatest, disabled: isReloading }
+    : null;
   const quickCategories = useMemo(
     () => pickQuickCategories(type === 'expense' ? sortedCategories : activeIncomeCats, transactions, type, category),
     [type, sortedCategories, activeIncomeCats, transactions, category]
@@ -616,7 +660,7 @@ export function TransactionModal() {
               transactionId={editingTransaction.id} wallets={[...wallets, ...archivedWallets]} />}
 
             {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
-            <FormErrorBanner message={errorMsg} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
+            <FormErrorBanner message={errorMsg} action={errorAction} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
           </>) : (<>
             {/* Máy tính, "Phương án 3": số tiền lớn → chip nhanh → danh sách nhóm. Điện thoại giữ bố cục cũ. */}
             <div className="txn-type-toggle txn-type-toggle--segmented" role="group" aria-label={t('transaction.type')}>
@@ -686,7 +730,7 @@ export function TransactionModal() {
             {isEditing && <TransactionRevisionHistory key={editingTransaction.id}
               transactionId={editingTransaction.id} wallets={[...wallets, ...archivedWallets]} />}
 
-            <FormErrorBanner message={errorMsg} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
+            <FormErrorBanner message={errorMsg} action={errorAction} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
           </>)}
           </DialogBody>
 
