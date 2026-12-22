@@ -8,7 +8,8 @@ const Transaction = require('../models/Transaction');
 const TransactionRevision = require('../models/TransactionRevision');
 const Wallet = require('../models/Wallet');
 const Category = require('../models/Category');
-const { cleanTags, cleanNote, snapshotTags } = require('../utils/transactionExtras');
+const { cleanTags, cleanNote } = require('../utils/transactionExtras');
+const { transactionSnapshot, recordTransactionRevision } = require('../utils/transactionRevision');
 const { isValidVNDAmount } = require('../utils/money');
 const {
     isValidObjectId,
@@ -29,46 +30,6 @@ router.use(require('./spending/expectedDays'));
 router.use(require('./spending/importCsv'));
 router.use(require('./spending/categories'));
 router.use(require('./spending/budget'));
-
-function transactionSnapshot(transaction) {
-    const json = transaction.toJSON();
-    return {
-        id: json.id,
-        type: json.type,
-        desc: json.desc || '',
-        amount: json.amount,
-        category: json.category,
-        date: json.date,
-        walletId: json.walletId || null,
-        toWalletId: json.toWalletId || null,
-        fee: json.fee || 0,
-        jarId: json.jarId || null,
-        installmentId: json.installmentId || null,
-        systemGenerated: Boolean(json.systemGenerated),
-        period: json.period || null,
-        tags: snapshotTags(json.tags),
-        note: json.note || ''
-    };
-}
-
-// before + after = update, before only = delete, after only = restore.
-async function recordTransactionRevision(req, before, after) {
-    const changedFields = Object.keys(before || after).filter(field => field !== 'id' &&
-        (!before || !after || before[field] !== after[field]));
-    if (!changedFields.length) return;
-    // Mongoose's transactionAsyncLocalStorage joins the financialRequest session.
-    // A failed balance check or retry rolls back both this audit and the ledger edit.
-    await TransactionRevision.create({
-        userId: req.user.id,
-        transactionId: (before || after).id,
-        action: !before ? 'restore' : after ? 'update' : 'delete',
-        actorId: req.user.id,
-        actorName: req.user.name,
-        changedFields,
-        before,
-        after
-    });
-}
 
 // =============================================
 // GET /api/spending – Lấy danh sách giao dịch
