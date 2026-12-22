@@ -63,7 +63,7 @@ export function RecurringList({ copy, currentMonthStr, displayItems, handleDelet
         return (
           <div
             key={item.id}
-            className={`recurring-row-card ${isIncome ? 'is-income' : ''} ${!isActive ? 'is-paused' : ''} ${isEnded ? 'is-ended' : ''} ${isMenuOpen ? 'has-open-dropdown' : ''} ${pendingAction ? 'is-processing' : ''}`}
+            className={`recurring-row-card ${isIncome ? 'is-income' : ''} ${!isActive ? 'is-paused' : ''} ${isEnded ? 'is-ended' : ''} ${pendingAction ? 'is-processing' : ''}`}
             aria-busy={Boolean(pendingAction)}
           >
             <div className="recurring-row-logo-col">
