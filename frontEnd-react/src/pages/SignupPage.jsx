@@ -5,10 +5,11 @@ import { useAuthStore } from '../stores/useAuthStore';
 import { useSignatureLoginStore } from '../stores/useSignatureLoginStore';
 import { IndustrialPanel } from '../components/ui/IndustrialPanel';
 import { FloatingInput } from '../components/ui/FloatingInput';
-import { AlertTriangleOutlineIcon } from '../components/ui/AppIcons';
+import { AlertTriangleOutlineIcon, ClockOutlineIcon } from '../components/ui/AppIcons';
 import { useTranslation } from '../i18n/useTranslation';
 import { SocialLogin } from '../components/auth/SocialLogin';
 import { LegalLinks } from '../components/auth/LegalLinks';
+import { getConnectionCopy } from '../components/auth/connectionLostCopy';
 import { getCachedOAuthProviders, hasFreshOAuthProviders, loadOAuthProviders } from '../services/oauthFlow';
 import { getCachedRegistrationStatus, loadRegistrationStatus, prefetchLoginRoute } from '../services/authBootstrap';
 import { PublicPageShell } from '../components/layout/PublicPageShell';
@@ -39,6 +40,7 @@ export const SignupPage = () => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isWaking, setIsWaking] = useState(false);
   const [registrationStatus, setRegistrationStatus] = useState(() => getCachedRegistrationStatus() || 'checking');
   const [socialProviders, setSocialProviders] = useState(() => getCachedOAuthProviders());
   const [ready, setReady] = useState(
@@ -133,7 +135,7 @@ export const SignupPage = () => {
     void import('../features/welcome/WelcomeWallet').catch(() => {});
     // A slow server (cold start) must not keep the full-screen welcome up forever.
     // The request itself is not aborted: the account may already exist server-side.
-    const slow = window.setTimeout(() => failSignature(id), 25000);
+    const slow = window.setTimeout(() => { failSignature(id); setIsWaking(true); }, 25000);
 
     try {
       await register(name.trim(), email.trim(), password, inviteToken, lang);
@@ -144,6 +146,7 @@ export const SignupPage = () => {
     } catch (err) {
       window.clearTimeout(slow);
       failSignature(id);
+      setIsWaking(false);
       setError(getUserErrorMessage(err, 'error.generic'));
       setIsSubmitting(false);
     }
@@ -221,6 +224,12 @@ export const SignupPage = () => {
                 <span className="pw-txt" id="pwLabel">
                   {pwStrength.label}
                 </span>
+              </div>
+            )}
+
+            {isWaking && (
+              <div className="form-err form-err--warning form-err--icon show" role="status">
+                <ClockOutlineIcon size={14} /> {getConnectionCopy(lang).waking}
               </div>
             )}
 

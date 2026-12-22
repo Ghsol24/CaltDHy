@@ -810,6 +810,69 @@ function blendCssColor(color, background) {
       assert.equal(await saved(), 1);
     } finally { await hungContext.close(); }
   });
+  await check('a server that cannot answer shows the connection screen and signs in by itself once it can', async () => {
+    const lostContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const lostPage = await lostContext.newPage();
+    lostPage.on('pageerror', error => errors.push(error.message));
+    const target = '/spending/plan/recurring';
+    let answer = null, asked = 0;
+    try {
+      await signup(lostPage, 'Connection Audit', 'lost-' + crypto.randomUUID() + '@example.test');
+      await lostPage.evaluate(() => localStorage.setItem('caltdhy_money_keypad', 'off'));
+      const reply = (status) => route => route.fulfill({ status, contentType: 'application/json', body: '{"success":false}' });
+      await lostPage.route('**/api/auth/session', route => { asked += 1; return answer ? answer(route) : route.continue(); });
+      await lostPage.clock.install();
+      const heading = lostPage.getByRole('heading', { name: 'Chưa kết nối được' });
+      // Lỗi nào khác 401 cũng chỉ là chưa hỏi được, không phải chưa đăng nhập.
+      for (const failure of [reply(500), reply(429), route => route.abort('failed'), reply(503)]) {
+        answer = failure;
+        await lostPage.goto(target);
+        await expect(heading).toBeVisible();
+        assert.equal(new URL(lostPage.url()).pathname, target);
+      }
+      assert.equal(await lostPage.evaluate(() => localStorage.getItem('caltdhy_money_keypad')), 'off');
+      // Tự thử thưa dần: 3 giây rồi 6 giây.
+      for (const wait of [3000, 6000]) {
+        const before = asked;
+        await expect(lostPage.getByRole('button', { name: 'Thử lại' })).toBeEnabled();
+        await lostPage.clock.runFor(wait - 500);
+        assert.equal(asked, before, `Chưa tới ${wait} ms mà đã gọi lại`);
+        await lostPage.clock.runFor(600);
+        await expect.poll(() => asked).toBe(before + 1);
+        await lostPage.clock.runFor(700);
+      }
+      // Có mạng lại thì thử ngay, và vào đúng trang đang mở dở.
+      answer = null;
+      await lostPage.evaluate(() => window.dispatchEvent(new Event('online')));
+      await expect(lostPage.locator('.user-chip-name')).toHaveText('Connection Audit');
+      assert.equal(new URL(lostPage.url()).pathname, target);
+      // Trang công khai không bị chặn lại, và trả lời 401 thì vẫn ra trang đăng nhập.
+      answer = reply(503);
+      await lostPage.goto('/login');
+      await expect(lostPage.locator('#loginForm')).toBeVisible();
+      await expect(heading).toHaveCount(0);
+      answer = reply(401);
+      await lostPage.goto(target);
+      await lostPage.waitForURL('**/login');
+    } finally { await lostContext.close(); }
+  });
+  await check('a slow session check says that the server is starting up', async () => {
+    const slowContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const slowPage = await slowContext.newPage();
+    try {
+      let held = 0;
+      await slowPage.route('**/api/auth/session', () => { held += 1; });
+      await slowPage.clock.install();
+      await slowPage.goto('/spending/home');
+      await expect.poll(() => held).toBe(1);
+      const splash = slowPage.locator('.calt-boot-status');
+      await expect(splash).toHaveText('Đang tải dữ liệu…');
+      await slowPage.clock.fastForward(8100);
+      await expect(splash).toContainText('Máy chủ đang khởi động');
+      await slowPage.clock.fastForward(67000);
+      await expect(slowPage.getByRole('heading', { name: 'Chưa kết nối được' })).toBeVisible();
+    } finally { await slowContext.close(); }
+  });
   await check('expired session is rejected on reload before private pages render', async () => {
     const user = await backend('./models/User').findOne({ email: emailB });
     await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });
@@ -849,7 +912,7 @@ function blendCssColor(color, background) {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
     }
   });
-  await check('signature login times out safely after 25 seconds', async () => {
+  await check('a slow sign-in drops the welcome after 25 seconds, says why, and gives up after 75', async () => {
     const timeoutPage = await context.newPage();
     let heldLogin;
     try {
@@ -860,9 +923,15 @@ function blendCssColor(color, background) {
       await timeoutPage.locator('#pwIn').fill(password);
       await timeoutPage.locator('#loginForm button[type=submit]').click();
       await expect(timeoutPage.locator('.signature-login')).toBeVisible();
+      await expect.poll(() => Boolean(heldLogin)).toBe(true);
       await timeoutPage.clock.fastForward(25010);
-      await expect(timeoutPage.locator('#formErr')).toContainText('25 giây');
       await expect(timeoutPage.locator('.signature-login')).toHaveCount(0);
+      await expect(timeoutPage.getByRole('status').filter({ hasText: 'Máy chủ đang khởi động' })).toBeVisible();
+      await expect(timeoutPage.locator('#loginForm button[type=submit]')).toBeDisabled();
+      await timeoutPage.clock.fastForward(50010);
+      await expect(timeoutPage.locator('#formErr')).toContainText('Chưa xác nhận được kết quả');
+      await expect(timeoutPage.getByText('Máy chủ đang khởi động')).toHaveCount(0);
+      await expect(timeoutPage.locator('#loginForm button[type=submit]')).toBeEnabled();
       assert.ok(timeoutPage.url().endsWith('/login'));
     } finally {
       if (heldLogin) await heldLogin.abort().catch(() => {});

@@ -49,6 +49,8 @@ function clearPrivateState() {
 const broadcast = () => storage.set(EVENT_KEY, crypto.randomUUID());
 let initialization;
 export const useAuthStore = create((set, get) => ({
+  // status: checking | authenticated | anonymous | unavailable. `unavailable` = chưa hỏi được máy chủ là phiên
+  // còn hạn hay không (mất mạng, hết giờ, 5xx, 429); chỉ câu trả lời 401 mới có nghĩa là chưa đăng nhập.
   user: null, isAuthenticated: false, isLoading: false, status: 'checking', error: null,
   initialize: async () => {
     const epoch = sessionEpoch();
@@ -73,9 +75,12 @@ export const useAuthStore = create((set, get) => ({
         if (signedInElsewhere) broadcast();
       } catch (error) {
         if (sessionEpoch() !== epoch) return;
-        hydrateUserPreferences(null);
-        set({ user: null, isAuthenticated: false, status: 'anonymous',
-          error: error.status === 401 ? null : getUserErrorMessage(error, 'error.generic') });
+        const refused = error.status === 401;
+        if (refused) hydrateUserPreferences(null);
+        // Đã bấm đăng xuất mà chưa báo được máy chủ thì ở máy này vẫn là đã đăng xuất.
+        const signedOut = refused || Boolean(storage.get(LOGOUT_KEY));
+        set({ user: null, isAuthenticated: false, status: signedOut ? 'anonymous' : 'unavailable',
+          error: refused ? null : getUserErrorMessage(error, 'error.generic') });
       } finally { if (initialization === current) initialization = null; }
     })();
     initialization = current;

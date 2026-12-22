@@ -1,6 +1,6 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useSignatureLoginStore } from '../stores/useSignatureLoginStore';
 import { IndustrialPanel } from '../components/ui/IndustrialPanel';
@@ -11,6 +11,7 @@ import { SocialLogin } from '../components/auth/SocialLogin';
 import { LegalLinks } from '../components/auth/LegalLinks';
 import { OAuthConfirm } from '../components/auth/OAuthConfirm';
 import { getSocialCopy, socialErrorText } from '../components/auth/socialLoginCopy';
+import { getConnectionCopy } from '../components/auth/connectionLostCopy';
 import { getCachedOAuthProviders, hasFreshOAuthProviders, loadOAuthProviders } from '../services/oauthFlow';
 import { prefetchSignupRoute } from '../services/authBootstrap';
 import { PublicPageShell } from '../components/layout/PublicPageShell';
@@ -54,6 +55,8 @@ export const LoginPage = () => {
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isWaking, setIsWaking] = useState(false);
+  const navigate = useNavigate();
   const [socialProviders, setSocialProviders] = useState(() => getCachedOAuthProviders());
   const [providersSettled, setProvidersSettled] = useState(
     () => getCachedOAuthProviders() !== null || navigator.onLine === false,
@@ -102,7 +105,7 @@ export const LoginPage = () => {
     const attempt = attemptRef.current;
     if (!attempt) return;
     attemptRef.current = null;
-    window.clearTimeout(attempt.timeout);
+    window.clearTimeout(attempt.slow);
     attempt.controller.abort();
     failSignature(attempt.id);
   }, [failSignature]);
@@ -122,8 +125,13 @@ export const LoginPage = () => {
       oauthSignatureRef.current = 0;
       failSignature(id);
       setSearchParams({ oauth_error: 'failed' }, { replace: true });
+    } else if (authStatus === 'unavailable') {
+      // Đăng nhập đã xong ở máy chủ, chỉ là chưa hỏi lại được: vào app, màn mất kết nối ở đó lo phần còn lại.
+      oauthSignatureRef.current = 0;
+      failSignature(id);
+      navigate('/spending/home', { replace: true });
     }
-  }, [oauthStep, oauthKind, authStatus, beginSignature, succeedSignature, failSignature, setSearchParams]);
+  }, [oauthStep, oauthKind, authStatus, beginSignature, succeedSignature, failSignature, setSearchParams, navigate]);
 
   const isEmailValid = /\S+@\S+\.\S+/.test(email.trim());
   const isPwValid = password.length >= 1;
@@ -150,27 +158,32 @@ export const LoginPage = () => {
     setIsSubmitting(true);
     const id = beginSignature();
     const controller = new AbortController();
-    const attempt = { id, controller, timedOut: false, timeout: null };
+    const attempt = { id, controller, slow: null };
     attemptRef.current = attempt;
-    attempt.timeout = window.setTimeout(() => {
-      attempt.timedOut = true;
-      controller.abort();
+    // Máy chủ ngủ dậy mất gần một phút: quá 25 giây thì cất màn chào và nói rõ đang chờ gì. Yêu cầu vẫn chạy
+    // tiếp tới hạn của api.js; cắt ngang ở đây thì bấm lại cũng chỉ chờ lại từ đầu.
+    attempt.slow = window.setTimeout(() => {
+      failSignature(id);
+      setIsWaking(true);
     }, 25000);
     void import('./SpendingPage').catch(() => {});
 
     try {
       await login(email.trim(), password, { signal: controller.signal, totpCode: needsCode ? totpCode.trim() : undefined });
       if (attemptRef.current !== attempt) return;
-      window.clearTimeout(attempt.timeout);
+      window.clearTimeout(attempt.slow);
       attemptRef.current = null;
-      succeedSignature(id);
+      const signature = useSignatureLoginStore.getState();
+      if (signature.attemptId === id && signature.state === 'pending') succeedSignature(id);
+      else navigate('/spending/home', { replace: true });
     } catch (err) {
       if (attemptRef.current !== attempt) return;
-      window.clearTimeout(attempt.timeout);
+      window.clearTimeout(attempt.slow);
       attemptRef.current = null;
       failSignature(id);
+      setIsWaking(false);
       if (err?.code === 'TOTP_REQUIRED') { setNeedsCode(true); setError(''); }
-      else setError(attempt.timedOut ? t('auth.loginTimeout') : getUserErrorMessage(err, 'error.generic'));
+      else setError(getUserErrorMessage(err, 'error.generic'));
       setIsSubmitting(false);
     }
   };
@@ -259,7 +272,13 @@ export const LoginPage = () => {
             </div>
           )}
 
-          {isExpired && online && !error && (
+          {isWaking && (
+            <div className="form-err form-err--warning form-err--icon show" role="status">
+              <ClockOutlineIcon size={14} /> {getConnectionCopy(lang).waking}
+            </div>
+          )}
+
+          {isExpired && online && !error && !isWaking && (
             <div className="form-err form-err--warning form-err--icon show" role="status">
               <ClockOutlineIcon size={14} /> {t('error.authExpired')}
             </div>
