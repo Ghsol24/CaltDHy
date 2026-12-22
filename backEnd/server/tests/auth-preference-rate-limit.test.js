@@ -69,3 +69,47 @@ test('login attempts share the auth limit across IPv6 rotation and URL aliases',
     assert.match(blocked.headers['cache-control'], /no-store/);
     assert.equal((await login('2001:db8:9876:1300::1', '/api/auth/login')).status, 503);
 });
+
+const caller = (ip) => {
+    const { cookie, token } = anonymousCsrf();
+    return (method, path) => request(app)[method](path)
+        .set('X-Forwarded-For', ip)
+        .set('Cookie', cookie)
+        .set('X-CSRF-Token', token)
+        .send(method === 'get' ? undefined : {});
+};
+
+test('account management has its own larger limit, separate from the login limit', async () => {
+    const send = caller('203.0.113.40');
+    // Đường dẫn viết hoa hay có dấu "/" cuối vẫn tới cùng một route nên phải cùng một bộ đếm.
+    const account = [['put', '/api/auth/profile'], ['put', '/api/AUTH/Profile/'],
+        ['post', '/api/auth/2fa/setup'], ['post', '/api/auth/2fa/enable'], ['post', '/api/auth/2fa/disable'],
+        ['post', '/api/auth/push-subscriptions'], ['post', '/api/auth/push-subscriptions/remove'],
+        ['post', '/api/auth/oauth/google/link'], ['post', '/api/auth/OAuth/facebook/Unlink/'],
+        ['post', '/api/auth/email-change/resend'], ['post', '/api/auth/email-change/cancel'],
+        ['delete', '/api/auth/account']];
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+        const [method, path] = account[attempt % account.length];
+        const response = await send(method, path);
+        assert.equal(response.status, 503, `${method} ${path}`);
+        assert.equal(response.headers['ratelimit-limit'], '30', `${method} ${path}`);
+    }
+    for (const [method, path] of account) assert.equal((await send(method, path)).status, 429, `${method} ${path}`);
+    assert.equal((await send('post', '/api/auth/login')).status, 503, 'đăng nhập không bị tính chung');
+});
+
+test('every way of signing in or recovering an account keeps the strict limit', async () => {
+    const strict = [['post', '/api/auth/login'], ['post', '/api/auth/register'], ['post', '/api/auth/forgot-password'],
+        ['post', '/api/auth/reset-password'], ['post', '/api/auth/verify-email'], ['post', '/api/auth/resend-verification'],
+        ['post', '/api/auth/oauth/complete'], ['get', '/api/auth/oauth/google/callback'],
+        // Express không phân biệt hoa thường khi chọn route, nên bộ đếm cũng không được phân biệt.
+        ['get', '/api/AUTH/OAuth/google/Callback/'], ['post', '/api/auth/oauth/google/linked']];
+    for (const [index, [method, path]] of strict.entries()) {
+        const send = caller(`198.51.100.${index + 1}`);
+        const first = await send(method, path);
+        assert.equal(first.status, 503, path);
+        assert.equal(first.headers['ratelimit-limit'], '1', path);
+        assert.equal((await send(method, path)).status, 429, path);
+        assert.equal((await send('put', '/api/auth/profile')).status, 503, `${path} không chiếm bộ đếm tài khoản`);
+    }
+});

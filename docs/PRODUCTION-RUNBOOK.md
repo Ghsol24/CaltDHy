@@ -5,7 +5,11 @@
 - Node.js 24 trở lên; MongoDB replica set hoặc sharded cluster có transaction. MongoDB standalone bị từ chối. Test dùng database tạm độc lập, không dùng database thật.
 - Triển khai web cùng origin cho giao diện và `/api`, qua HTTPS. Cấp cấu hình riêng theo `backEnd/server/.env.example`; bật `COOKIE_SECURE=true` cho web HTTPS. Không đưa `.env` thật vào mã nguồn, CI artifact hoặc frontend.
 - Khóa `JWT_SECRET` hiện dùng cho HMAC phiên opaque và CSRF, tên biến được giữ để tương thích cấu hình. Phiên có cookie HttpOnly, SameSite Strict; bearer JWT cũ không còn hợp lệ. Đổi khóa sẽ vô hiệu hóa các phiên cũ. Mật khẩu mới cần ít nhất 12 ký tự, tối đa 72 byte UTF-8.
-- Rate limit hiện lưu trong từng tiến trình; IPv4 theo từng địa chỉ, IPv6 gộp theo /56 để đổi địa chỉ cùng dải không đặt lại bộ đếm. Theo dõi phản hồi 429 ở mạng dùng chung; điều chỉnh subnet cần có bằng chứng về cấp phát địa chỉ thực tế. Mặc định backend không tin `X-Forwarded-For`; sau reverse proxy, cấu hình `TRUST_PROXY_HOPS` theo đúng số lớp ingress được bảo vệ và kiểm tra IP thực tế trước khi mời người dùng. Không bật `trust proxy=true` vô điều kiện. Trước khi triển khai nhiều instance, cần shared rate-limit store và giới hạn tại gateway.
+- Rate limit hiện lưu trong từng tiến trình. `/api/auth` có hai bộ đếm theo IP trong 15 phút: đăng nhập, đăng ký, quên/đặt lại mật khẩu, xác minh và OAuth callback/complete chịu `AUTH_RATE_LIMIT_MAX` (mặc định 10); hồ sơ, 2FA, thiết bị nhận thông báo, liên kết/gỡ OAuth, đổi email và xóa tài khoản dùng bộ đếm riêng 30 lượt. IPv4 theo từng địa chỉ, IPv6 gộp theo /56 để đổi địa chỉ cùng dải không đặt lại bộ đếm. Theo dõi phản hồi 429 ở mạng dùng chung; điều chỉnh subnet cần có bằng chứng về cấp phát địa chỉ thực tế. Mặc định backend không tin `X-Forwarded-For`; sau reverse proxy, cấu hình `TRUST_PROXY_HOPS` theo đúng số lớp ingress được bảo vệ và kiểm tra IP thực tế trước khi mời người dùng. Không bật `trust proxy=true` vô điều kiện. Trước khi triển khai nhiều instance, cần shared rate-limit store và giới hạn tại gateway.
+- Đặt `JWT_EXPIRES_IN=7d` trong **Render → Environment**. Đây là thời hạn tính từ lần dùng gần nhất: phiên tự gia hạn khi còn dùng, tối đa 30 ngày từ lúc đăng nhập. Bỏ trống thì mặc định là 1 giờ. `render.yaml` chỉ áp dụng cho dịch vụ tạo mới, không tự đổi dịch vụ đang chạy.
+- Backend và giao diện phải lên **cùng một lần deploy**: server mới chặn font Google trong CSP và đòi giá trị xác nhận mà giao diện cũ không gửi. Build command trong `render.yaml` build cả hai nên một lần deploy thông thường là đủ; đừng phục vụ `dist` cũ bằng server mới hoặc ngược lại.
+- Server tự đặt cache cho file tĩnh: `/assets/*` (tên có mã băm) giữ một năm; `index.html`, `sw.js`, `push-sw.js`, `manifest.json`, `theme-bootstrap.*` luôn kiểm lại. File tĩnh và HTML được nén; phản hồi `/api` không nén. Nếu đặt CDN hay proxy phía trước, giữ nguyên các header này và không bật nén cho `/api`. Font được phục vụ từ chính server.
+- Khôi phục từ file sao lưu nhận tối đa 16 MB dữ liệu gửi lên (file tải về được thụt lề nên to hơn, khoảng 1,5 lần); các đường API khác 2 MB. Mức 16 MB được chọn theo bộ nhớ 512 MB của Render gói free: khôi phục 20.000 giao dịch kèm 10.000 bản sửa làm tiến trình dùng khoảng 470 MB. Tài khoản có nhiều bản sửa hơn thế xuất được file nhưng không khôi phục được qua giao diện.
 - Launcher chỉ phục vụ ứng dụng HTTP trên máy cục bộ. Cookie Secure phải tắt cho bản loopback này. `CLIENT_URL` HTTPS hoặc `HOST` ngoài loopback luôn bắt buộc Secure, kể cả khi `COOKIE_SECURE=false`; phải tách cấu hình web HTTPS và launcher HTTP. Không dùng cấu hình launcher làm cấu hình website công khai.
 - PWA cache tài nguyên giao diện tĩnh, không cache `/api` hay dữ liệu tài chính. Người dùng chọn thời điểm nạp bản giao diện mới để không mất biểu mẫu đang nhập. Xem [hướng dẫn triển khai PWA](PWA-DEPLOYMENT.md) trước khi gửi URL cài ứng dụng.
 
@@ -19,6 +23,19 @@ Mọi thay đổi tiền của một người dùng được tuần tự hóa tr
 
 Giao diện cộng tiền bằng số nguyên chính xác trước khi chuyển sang số cho biểu đồ. Nếu tổng doanh số/tài sản vượt miền hiển thị an toàn, giao diện báo giới hạn thay vì hiển thị kết quả đã làm tròn. Số dư từng ví còn hợp lệ không đồng nghĩa tổng doanh số lịch sử còn nằm trong miền đó. Cần thu hẹp phạm vi báo cáo hoặc mở rộng pipeline hiển thị số nguyên trước khi dùng tập dữ liệu quá lớn; không sửa database chỉ để che cảnh báo.
 
+## Index và collection sau bản cập nhật 12/2026
+
+Server tự tạo khi khởi động: collection `auththrottles` (đếm lần đăng nhập sai và số thư đã gửi, tự xóa theo TTL `expiresAt`), index sparse `users.pendingEmail` (email đang chờ xác minh) và index `transactions.{userId, createdAt}` (nhắc nhở).
+
+Server **không** tự xóa index cũ. Hai index dưới đây đã được index ghép phủ; sau khi bản mới chạy ổn, xóa tay bằng `mongosh` trên đúng database của ứng dụng (hoặc Atlas → Browse Collections → Indexes):
+
+```js
+db.transactions.dropIndex("userId_1")
+db.budgets.dropIndex("month_1")
+```
+
+Kiểm tra lại bằng `db.transactions.getIndexes()` và `db.budgets.getIndexes()`. Giữ nguyên mọi index khác. Nếu quay về bản cũ, server cũ tự tạo lại hai index này lúc khởi động.
+
 ## Cài đặt và kiểm tra trên máy phát triển
 
 ```sh
@@ -31,7 +48,7 @@ npm run test:all
 
 Test backend và browser tạo MongoDB replica set tạm. Lần đầu có thể tải binary MongoDB; đặt `MONGOMS_VERSION=8.2.6` để dùng cùng phiên bản CI. Máy có binary tương thích có thể cấp `MONGOMS_SYSTEM_BINARY` và `MONGOMS_RUNTIME_DOWNLOAD=false`. Browser test hỗ trợ `PLAYWRIGHT_CHROMIUM_EXECUTABLE`; trên macOS có thể dùng Google Chrome đã cài sẵn.
 
-`npm run dev` chạy hai tiến trình con do runner sở hữu, backend development tại 127.0.0.1:24127 và Vite tại 127.0.0.1:5173. Runner không cài dependency, không dọn cổng, không tự mở trình duyệt; nếu một dịch vụ dừng thì dịch vụ còn lại được dừng theo. Cấp URI database phát triển và khóa riêng trước khi chạy.
+`npm run dev` chạy hai tiến trình con do runner sở hữu, backend development tại 127.0.0.1:24127 và Vite tại 127.0.0.1:5173. Runner không cài dependency, không dọn cổng, không tự mở trình duyệt; nếu một dịch vụ dừng thì dịch vụ còn lại được dừng theo. Cấp URI database phát triển và khóa riêng trước khi chạy. Trước khi chạy, runner in tên máy chủ và tên database đang dùng, và cảnh báo nếu máy chủ không nằm trên máy này; nên dùng database riêng `caltdhy_dev`. Sau khi cập nhật mã nguồn có thêm gói, chạy lại ba lệnh `npm ci` ở trên, nếu không launcher và server báo thiếu dependency.
 
 Cổng kiểm tra hiện dùng test thật trong `backEnd/server/tests/*.test.js`, `tests/release-guards.cjs` và `tests/browser-security.cjs`. `tests/run-e2e.js` gọi lại cổng kiểm tra hiện tại.
 

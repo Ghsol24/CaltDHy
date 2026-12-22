@@ -8,6 +8,7 @@ if (process.env.NODE_ENV !== 'test') {
 }
 const express = require('express');
 const cors = require('cors');
+const compression = require('compression');
 const mongoose = require('mongoose');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
@@ -93,6 +94,11 @@ try {
     throw new Error('Invalid server configuration.');
 }
 
+const DEFAULT_BODY_LIMIT = 2 * 1024 * 1024;
+// 16MB chứ không hơn: đo trên server thật, khôi phục 20.000 giao dịch + 10.000 bản sửa (16,6MB) đẩy bộ nhớ
+// lên ~470MB, còn 20.000 + 20.000 (25MB) lên ~520MB, vượt 512MB của Render gói free.
+// Đổi số này thì đổi cả câu báo 413 bên dưới và MAX_BACKUP_BYTES ở RestoreBackupPanel.jsx.
+const RESTORE_BODY_LIMIT = 16 * 1024 * 1024;
 mongoose.set('bufferCommands', false);
 mongoose.set('autoCreate', false);
 mongoose.set('autoIndex', false);
@@ -100,6 +106,15 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', config.proxyHops);
 app.locals.registrationMode = config.registrationMode;
+
+// Production: 'self' đã phủ chính server, nên chỉ liệt kê thêm origin thật đã cấu hình. Dev: bỏ địa chỉ dạng
+// IPv6 vì Chrome không nhận nó trong CSP (báo lỗi ở console rồi bỏ qua). CORS phía dưới vẫn nhận đủ.
+const connectOrigins = [...config.origins].filter(origin => {
+    const { hostname } = new URL(origin);
+    return process.env.NODE_ENV === 'production'
+        ? !['localhost', '127.0.0.1', '[::1]'].includes(hostname)
+        : hostname !== '[::1]';
+});
 
 app.use(helmet({
     contentSecurityPolicy: {
@@ -109,10 +124,10 @@ app.use(helmet({
             scriptSrc: ["'self'"],
             scriptSrcAttr: ["'none'"],
             // React uses inline styles; scripts still cannot run inline.
-            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-            fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            fontSrc: ["'self'"],
             imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
-            connectSrc: ["'self'", ...config.origins],
+            connectSrc: ["'self'", ...connectOrigins],
             objectSrc: ["'none'"],
             baseUri: ["'none'"],
             frameAncestors: ["'none'"],
@@ -155,22 +170,42 @@ app.use('/api', rateLimit({
     legacyHeaders: false,
     message: limitMessage
 }));
-const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: config.authLimit,
-    ipv6Subnet: 56,
-    standardHeaders: 'draft-6',
-    legacyHeaders: false,
-    message: limitMessage,
-    // Callback của Google/Facebook là GET nhưng thực hiện đăng nhập và gọi ra ngoài, nên vẫn bị đếm.
-    skip: req => (['GET', 'HEAD'].includes(req.method) && !/^\/oauth\/[a-z]+\/callback\/?$/.test(req.path)) ||
-        ['/logout', '/preferences', '/sessions/revoke', '/sessions/revoke-others', '/oauth/cancel'].includes(req.path)
-});
+// Hai bộ đếm theo IP cho /api/auth. Mọi đường dẫn mặc định chịu mức chặt (đăng nhập, đăng ký, quên/đặt lại
+// mật khẩu, xác minh, OAuth callback/complete); chỉ các thao tác của người đã đăng nhập liệt kê dưới đây
+// dùng bộ đếm rộng hơn, để đổi hồ sơ hay bật thông báo không ăn vào số lần đăng nhập của cả mạng.
+const ACCOUNT_PATHS = /^\/(?:profile|account|2fa\/(?:setup|enable|disable)|push-subscriptions(?:\/remove)?|email-change\/(?:resend|cancel)|oauth\/[^/]+\/(?:link|unlink))$/;
+const UNCOUNTED_PATHS = ['/logout', '/preferences', '/sessions/revoke', '/sessions/revoke-others', '/oauth/cancel'];
+// Express chọn route không phân biệt hoa thường và bỏ qua một dấu "/" cuối, nên bộ đếm cũng phải vậy.
+const routePath = req => req.path.toLowerCase().replace(/(?<=.)\/$/, '');
+function authRateLimit(max, counts) {
+    return rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max,
+        ipv6Subnet: 56,
+        standardHeaders: 'draft-6',
+        legacyHeaders: false,
+        message: limitMessage,
+        skip: req => !counts(req, routePath(req))
+    });
+}
+const authLimiters = [
+    authRateLimit(config.authLimit, (req, path) => {
+        // Callback của Google/Facebook là GET nhưng thực hiện đăng nhập và gọi ra ngoài, nên vẫn bị đếm.
+        if (['GET', 'HEAD'].includes(req.method)) return /^\/oauth\/[a-z]+\/callback$/.test(path);
+        return !UNCOUNTED_PATHS.includes(path) && !ACCOUNT_PATHS.test(path);
+    }),
+    // Không bao giờ chặt hơn mức đăng nhập, kể cả khi AUTH_RATE_LIMIT_MAX được nới.
+    authRateLimit(Math.max(30, config.authLimit),
+        (req, path) => !['GET', 'HEAD'].includes(req.method) && ACCOUNT_PATHS.test(path))
+];
 
 app.use('/api', csrfProtection);
-// Một file sao lưu đầy đủ lớn hơn giới hạn 2MB chung; chỉ riêng đường dẫn khôi phục được nới.
-app.use('/api/spending/restore-backup', express.json({ limit: '12mb' }));
-app.use(express.json({ limit: '2mb' }));
+// Một file sao lưu đầy đủ lớn hơn giới hạn 2MB chung; chỉ riêng đường dẫn khôi phục được nới. Thân lớn chỉ
+// được đọc SAU khi phiên đã xác thực, để người chưa đăng nhập không bắt server nhận và phân tích hàng chục MB.
+// Bộ phân tích 2MB bên dưới tự bỏ qua thân đã đọc ở đây.
+app.post('/api/spending/restore-backup', checkDbReady,
+    require('./middleware/authMiddleware').protect, express.json({ limit: RESTORE_BODY_LIMIT }));
+app.use(express.json({ limit: DEFAULT_BODY_LIMIT }));
 function checkDbReady(req, res, next) {
     if (mongoose.connection.readyState !== 1) {
         return res.status(503).json({
@@ -189,7 +224,7 @@ app.get('/api/health', (req, res) => {
         timestamp: new Date().toISOString()
     });
 });
-app.use('/api/auth', authLimiter, checkDbReady, require('./routes/auth'));
+app.use('/api/auth', ...authLimiters, checkDbReady, require('./routes/auth'));
 app.use('/api/spending', checkDbReady, require('./routes/spending'));
 app.use('/api/debts', checkDbReady, require('./routes/debts'));
 app.use('/api/jars', checkDbReady, require('./routes/jars'));
@@ -200,7 +235,12 @@ app.use('/api', (req, res) => {
     res.status(404).json({ success: false, message: 'API không tồn tại.' });
 });
 
-const reactDistPath = path.join(__dirname, '..', '..', 'frontEnd-react', 'dist');
+// Test dựng bản build giả ở thư mục tạm; ngoài test luôn là bản build của frontend.
+const reactDistPath = (process.env.NODE_ENV === 'test' && process.env.TEST_CLIENT_DIST) ||
+    path.join(__dirname, '..', '..', 'frontEnd-react', 'dist');
+// Nén đặt SAU khối /api (đã kết thúc ở trên) nên chỉ chạm file tĩnh và trang HTML. Không nén phản hồi API:
+// chúng mang token CSRF cạnh dữ liệu người dùng nhập, và kích thước sau nén có thể làm lộ token.
+app.use(compression());
 const reactIndexPath = path.join(reactDistPath, 'index.html');
 // Do not publish dotfiles, source maps or configuration accidentally in dist.
 app.use((req, res, next) => {
@@ -210,12 +250,29 @@ app.use((req, res, next) => {
     }
     if (pathname.split('/').some(segment => segment.startsWith('.')) ||
         /\.(?:map|pem|key|p12|pfx|zip|sql|bak)$/i.test(pathname)) {
+        res.set('Cache-Control', 'no-store');
         return res.status(404).end();
     }
     return next();
 });
 if (fs.existsSync(reactIndexPath)) {
-    app.use(express.static(reactDistPath, { dotfiles: 'deny', index: false }));
+    // Vite đặt mã băm vào tên mọi file trong assets/, nên nội dung của một tên không bao giờ đổi. Các file
+    // còn lại giữ nguyên tên qua mỗi bản (index.html, sw.js, manifest...) phải luôn hỏi lại server.
+    const assetsPath = path.join(reactDistPath, 'assets') + path.sep;
+    app.use(express.static(reactDistPath, {
+        dotfiles: 'deny',
+        index: false,
+        setHeaders(res, filePath) {
+            res.setHeader('Cache-Control', filePath.startsWith(assetsPath)
+                ? 'public, max-age=31536000, immutable' : 'no-cache');
+        }
+    }));
+    // File trong assets/ không còn (bản cũ sau khi deploy): trả 404 thật, không lưu đệm và không trả
+    // index.html thay cho một file JavaScript.
+    app.use('/assets', (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        res.status(404).end();
+    });
     app.get('*', (req, res, next) => {
         if (!req.accepts('html')) return next();
         res.set('Cache-Control', 'no-store');
@@ -237,7 +294,10 @@ app.use((err, req, res, next) => {
         event = 'origin_denied';
     } else if (err.type === 'entity.too.large') {
         status = 413;
-        message = 'Dung lượng yêu cầu quá lớn. Vui lòng giảm kích thước dữ liệu (tối đa 2MB).';
+        // err.limit là giới hạn của chính bộ phân tích đã từ chối, nên câu báo đúng theo từng đường dẫn.
+        message = err.limit > DEFAULT_BODY_LIMIT
+            ? 'File sao lưu quá lớn để khôi phục (tối đa 16MB).'
+            : 'Dung lượng yêu cầu quá lớn. Vui lòng giảm kích thước dữ liệu (tối đa 2MB).';
         event = 'body_too_large';
     } else if (err.type === 'entity.parse.failed' || err instanceof URIError) {
         status = 400;

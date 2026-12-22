@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client'
 // cùng chunk (đợt 17E). CSS tải lười luôn đứng SAU mọi file dưới đây, nên rule cùng độ đặc hiệu
 // trong file tải lười sẽ thắng; class dùng chung cho nhiều trang đặt ở components/ui/*.
 // Nền tảng: token (giá trị theo theme), base, khung ứng dụng (topbar, rail)
+import './assets/css/fonts.css'
 import './assets/css/tokens.css'
 import './assets/css/base.css'
 import './assets/css/app-shell.css'

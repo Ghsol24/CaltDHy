@@ -27,8 +27,7 @@ const budgetSchema = new mongoose.Schema(
         month: {
             type: String,
             default: 'global',
-            trim: true,
-            index: true
+            trim: true
         }
     },
     {

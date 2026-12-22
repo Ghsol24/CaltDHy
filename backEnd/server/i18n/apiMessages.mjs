@@ -1059,6 +1059,11 @@ export const apiMessages = {
     "The data is too large. Choose content smaller than 2 MB and try again.",
     "数据过大，请选择小于 2 MB 的内容后重试。"
   ],
+  "File sao lưu quá lớn để khôi phục (tối đa 16MB).": [
+    "File sao lưu quá lớn để khôi phục. Giới hạn là 16 MB.",
+    "The backup is too large to restore. The limit is 16 MB.",
+    "备份文件过大，无法恢复。上限为 16 MB。"
+  ],
   "Định dạng yêu cầu không được hỗ trợ.": [
     "Chưa thể xử lý thông tin này. Vui lòng tải lại trang và thử lại.",
     "Could not process this information. Reload the page and try again.",
