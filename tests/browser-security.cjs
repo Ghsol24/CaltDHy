@@ -775,6 +775,41 @@ function blendCssColor(color, background) {
     assert.equal(keys.length, 3); assert.equal(new Set(keys).size, 1);
     assert.equal(await backend('./models/Transaction').countDocuments({ userId: userBefore._id }), 1);
   });
+  await check('a write whose answer never arrives stops waiting, and pressing save again records it once', async () => {
+    const hungContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const hungPage = await hungContext.newPage();
+    hungPage.on('pageerror', error => errors.push(error.message));
+    const hungEmail = 'hung-' + crypto.randomUUID() + '@example.test';
+    try {
+      await signup(hungPage, 'Hung Network Audit', hungEmail);
+      await hungPage.clock.install();
+      await hungPage.getByRole('button', { name: 'Thêm giao dịch', exact: true }).click();
+      await hungPage.locator('.txn-type-btn--income').click();
+      await hungPage.locator('#txn-amount-input').fill('456');
+      await hungPage.locator('#txn-desc-input').fill('HUNG_WRITE');
+      const keys = [];
+      await hungPage.route('**/api/spending', async route => {
+        if (route.request().method() !== 'POST') return route.continue();
+        keys.push(route.request().headers()['idempotency-key']);
+        // Máy chủ lưu xong nhưng câu trả lời của lần đầu không bao giờ tới nơi.
+        const response = await route.fetch();
+        if (keys.length > 1) await route.fulfill({ response });
+      });
+      const user = await backend('./models/User').findOne({ email: hungEmail });
+      const saved = () => backend('./models/Transaction').countDocuments({ userId: user._id });
+      const submit = hungPage.locator('.txn-btn-submit');
+      await submit.click();
+      await expect.poll(saved).toBe(1);
+      await expect(submit).toBeDisabled();
+      await hungPage.clock.fastForward(31000);
+      await expect(hungPage.locator('[role=alert]').filter({ hasText: 'Chưa xác nhận được kết quả' })).toBeVisible();
+      await expect(submit).toBeEnabled();
+      await submit.click();
+      await expect(hungPage.locator('#txn-amount-input')).toHaveCount(0);
+      assert.equal(keys.length, 2); assert.equal(new Set(keys).size, 1);
+      assert.equal(await saved(), 1);
+    } finally { await hungContext.close(); }
+  });
   await check('expired session is rejected on reload before private pages render', async () => {
     const user = await backend('./models/User').findOne({ email: emailB });
     await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });

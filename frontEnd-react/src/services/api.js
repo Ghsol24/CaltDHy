@@ -17,6 +17,22 @@ let csrfToken = null;
 let csrfEpoch = -1;
 let csrfRequest = null;
 const pendingWrites = new Map();
+/**
+ * Thời gian chờ một yêu cầu, tính tới khi đọc xong thân phản hồi. Render gói free ngủ khi vắng khách và
+ * mất gần một phút để dậy, nên những lời gọi có thể là lời gọi đầu tiên sau lúc ngủ được chờ lâu hơn.
+ */
+function timeLimit(endpoint, method) {
+  if (/^\/api\/spending\/(import|restore-backup|export)(?:\?|$)/.test(endpoint)) return 120_000;
+  if (/^\/api\/auth\/(session|csrf|login|register|registration|oauth)(?:[/?]|$)/.test(endpoint)) return 75_000;
+  return ['GET', 'HEAD'].includes(method) ? 20_000 : 30_000;
+}
+/** Danh mục câu báo lỗi tải theo nhu cầu; mạng treo ngay lúc này thì dùng câu chung chứ không chờ mãi. */
+async function loadCatalogBriefly() {
+  let timer;
+  const limit = new Promise((resolve) => { timer = setTimeout(resolve, 5000); });
+  await Promise.race([loadApiErrorMessages(), limit]);
+  clearTimeout(timer);
+}
 // Tăng khi một lệnh ghi tiền bắt đầu và khi nó kết thúc, kể cả lỗi (server có thể đã lưu).
 let financeWrites = 0;
 /**
@@ -52,6 +68,21 @@ async function request(endpoint, options, epoch) {
   const controller = new AbortController();
   const release = trackRequest(controller);
   const abort = () => controller.abort();
+  const method = (options.method || 'GET').toUpperCase();
+  const read = ['GET', 'HEAD'].includes(method);
+  // Không có câu trả lời: đọc thì chỉ là mất kết nối, ghi thì server có thể đã lưu nên chưa kết luận được.
+  const unanswered = (cause) => {
+    /** @type {ApiError} */
+    const error = new Error(message(read ? 'error.network' : 'error.writeUnconfirmed'), { cause });
+    error.code = read ? 'NETWORK_ERROR' : 'WRITE_UNCONFIRMED';
+    return error;
+  };
+  // Đã bị người gọi hay việc đổi phiên hủy trước thì không tính là hết giờ.
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    if (controller.signal.aborted) return;
+    timedOut = true; controller.abort();
+  }, timeLimit(endpoint, method));
   const assertActive = () => {
     assertSession(epoch);
     if (controller.signal.aborted) throw new DOMException('Request cancelled', 'AbortError');
@@ -59,13 +90,12 @@ async function request(endpoint, options, epoch) {
   options.signal?.addEventListener('abort', abort, { once: true });
   if (options.signal?.aborted) abort();
   try {
-    const method = (options.method || 'GET').toUpperCase();
     const fetchOptions = {
       ...options,
       credentials: 'include',
       signal: controller.signal
     };
-    if (!['GET', 'HEAD'].includes(method)) {
+    if (!read) {
       fetchOptions.cache = 'no-store';
     }
     let response;
@@ -73,18 +103,16 @@ async function request(endpoint, options, epoch) {
       response = await fetch(endpoint, fetchOptions);
     } catch (cause) {
       if (cause?.name === 'AbortError') throw cause;
-      /** @type {ApiError} */
-      const error = new Error(message(['GET', 'HEAD'].includes(method) ? 'error.network' : 'error.writeUnconfirmed'), { cause });
-      error.code = ['GET', 'HEAD'].includes(method) ? 'NETWORK_ERROR' : 'WRITE_UNCONFIRMED';
-      throw error;
+      throw unanswered(cause);
     }
     const data = await response.json().catch((cause) => {
       if (cause?.name === 'AbortError') throw cause;
       return null;
     });
+    clearTimeout(timer);
     assertActive();
     if (!response.ok) {
-      await loadApiErrorMessages();
+      await loadCatalogBriefly();
       assertActive();
       /** @type {ApiError} */
       const error = new Error(getUserErrorMessage({
@@ -100,7 +128,6 @@ async function request(endpoint, options, epoch) {
     const sessionResponse = /^\/api\/auth\/(login|register|session|profile|oauth\/complete)(?:\?|$)/.test(endpoint);
     if (!data || typeof data !== 'object' || Array.isArray(data) || data.success !== true ||
       (sessionResponse && (!data.user || !/^[a-f\d]{24}$/i.test(data.user.id || '')))) {
-      const read = ['GET', 'HEAD'].includes(method);
       /** @type {ApiError} */
       const error = new Error(message(read ? 'error.invalidResponse' : 'error.writeUnconfirmed'));
       error.code = read ? 'INVALID_RESPONSE' : 'WRITE_UNCONFIRMED';
@@ -110,9 +137,10 @@ async function request(endpoint, options, epoch) {
     return data;
   } catch (error) {
     assertSession(epoch);
+    if (timedOut && error?.name === 'AbortError') throw unanswered(error);
     throw error;
   } finally {
-    release(); options.signal?.removeEventListener('abort', abort);
+    clearTimeout(timer); release(); options.signal?.removeEventListener('abort', abort);
   }
 }
 export async function apiFetch(endpoint, options = {}) {
