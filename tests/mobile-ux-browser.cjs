@@ -586,11 +586,30 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
       await expect(history).toContainText(`Hũ tiết kiệm → ${name}`);
       assert.doesNotMatch(await history.innerText(), wrong);
       await fit(history, 'history with jar routes');
+      // Server ghép cả loại, ghi chú và tên hũ vào mô tả: tiêu đề chỉ giữ phần riêng, đọc được trọn.
+      const titles = history.locator('.txn-item__title');
+      for (const title of ['Tiền nhà trọ sinh viên', 'Nạp định kỳ', 'Rút từ hũ']) {
+        const heading = titles.getByText(title, { exact: true }).first();
+        await expect(heading).toBeVisible();
+        assert.ok(await heading.evaluate(node => node.scrollWidth <= node.clientWidth && node.scrollHeight <= node.clientHeight),
+          `"${title}" is not cut off at 390px`);
+      }
+      assert.doesNotMatch((await titles.allInnerTexts()).join('\n'), /định kỳ:|\(Nạp hũ|\(Rút từ hũ/);
+      const bill = history.locator('.txn-item', { hasText: 'Tiền nhà trọ sinh viên' });
+      await expect(bill.locator('.txn-item__meta')).toContainText('Định kỳ · ');
+      await expect(bill.locator('.txn-item__title')).toHaveAttribute('title', 'Thanh toán định kỳ: Tiền nhà trọ sinh viên');
+      // Dòng phụ xuống dòng thay vì cắt mất tên hũ.
+      const route = history.locator('.txn-item', { hasText: 'Nạp định kỳ' }).locator('.txn-item__meta');
+      assert.ok(await route.evaluate(node => node.scrollWidth <= node.clientWidth), 'the jar route wraps instead of being cut');
+      await phone.screenshot({ path: path.join(evidence, 'history-jar-rows.png') });
 
       await phone.goto('/spending/home');
       const recent = phone.locator('.home-txns-list');
       await expect(recent).toContainText(`Hũ Du lịch Đà Lạt → ${name}`);
       assert.doesNotMatch(await recent.innerText(), wrong);
+      assert.doesNotMatch((await recent.locator('.txn-item__title').allInnerTexts()).join('\n'), /định kỳ:|\(Nạp hũ|\(Rút từ hũ/);
+      await expect(recent.getByRole('button', { name: /Thanh toán định kỳ: Tiền nhà trọ sinh viên/ })).toBeVisible();
+      await phone.screenshot({ path: path.join(evidence, 'home-jar-rows.png') });
 
       const wide = await desk.newPage();
       await wide.goto(`/spending/plan/wallets?wallet=${walletId}`);
@@ -598,6 +617,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
       await expect(pane).toContainText('Chuyển đến Hũ Du lịch Đà Lạt');
       await expect(pane).toContainText('Nhận từ Hũ Du lịch Đà Lạt');
       assert.doesNotMatch(await pane.innerText(), wrong);
+      await wide.screenshot({ path: path.join(evidence, 'wallet-jar-rows.png') });
     } finally { await phone.close(); await desk.close(); }
   });
   assert.deepEqual(errors, [], 'No unhandled browser errors in normal flows');

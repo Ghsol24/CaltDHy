@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useWalletStore } from '../../stores/useWalletStore';
 import { useJarStore } from '../../stores/useJarStore';
-import { transactionParties } from '../../utils/transactionTitle';
+import { isJarTransaction, splitTitle, transactionParties } from '../../utils/transactionTitle';
 import { useTranslation } from '../../i18n/useTranslation';
 import { formatCurrency, formatDate, formatRelativeDate } from '../../utils/formatters';
 import { transactionTotal } from '../../utils/transactionInsights';
@@ -32,7 +32,8 @@ export function TransactionRows({ transactions, onEdit, onManage, showDate = fal
       const amount = transaction.type === 'expense' ? transactionTotal(transaction) : Number(transaction.amount) || 0;
       const walletName = parties.jarRoute(transaction)?.join(' → ')
         || parties.wallet(transaction.walletId, transaction.walletName);
-      const description = transaction.desc || label(transaction.category);
+      const shown = splitTitle(transaction, lang);
+      const description = shown.title || label(transaction.category);
       const categoryIcon = <span className={`transaction-inspection-icon is-${transaction.type}`} aria-hidden="true">
         {isWalletCreation ? <WalletOutlineIcon size={19} />
           : <CategoryOutlineIcon name={transaction.category || transaction.type} size={19} />}
@@ -49,9 +50,10 @@ export function TransactionRows({ transactions, onEdit, onManage, showDate = fal
       const content = <>
         {categoryIcon}
         <span className="transaction-inspection-main">
-          <strong>{description}</strong>
+          <strong title={transaction.desc || undefined}>{description}</strong>
           <span className="transaction-inspection-meta">
-            <span>{label(transaction.category)}</span>
+            {shown.kind && <span>{shown.kind}</span>}
+            {!isJarTransaction(transaction) && <span>{label(transaction.category)}</span>}
             {showDate && <time dateTime={transaction.date}>{formatDate(transaction.date, 'short', { locale: lang })}</time>}
           </span>
           {walletBadge}
@@ -125,16 +127,19 @@ function LedgerDays({ transactions, onEdit, onManage, parties }) {
             || (transaction.toWalletId ? [parties.wallet(transaction.walletId), parties.wallet(transaction.toWalletId)] : null);
           const place = route ? route.join(' → ') : parties.wallet(transaction.walletId, transaction.walletName);
           const tone = isWalletCreation ? 'neutral' : transaction.type;
+          const isJar = isJarTransaction(transaction);
+          const shown = splitTitle(transaction, lang);
           const lockedNote = locked && !isWalletCreation && t(transaction.jarId ? 'history.lockedJar'
             : transaction.installmentId ? 'history.lockedRecurring' : 'history.lockedGeneric');
           return <TransactionItem
             key={transaction.id}
-            className="transaction-ledger-row"
+            className={`transaction-ledger-row${isJar || shown.kind ? ' has-split-title' : ''}`}
             tone={tone}
             icon={isWalletCreation ? <WalletOutlineIcon size={19} /> : undefined}
             markName={transaction.category || transaction.type}
-            title={transaction.desc || label(transaction.category)}
-            meta={[label(transaction.category), place]}
+            title={shown.title || label(transaction.category)}
+            hint={transaction.desc}
+            meta={[shown.kind, isJar ? null : label(transaction.category), place]}
             extra={<>
               {Number(transaction.fee) > 0 && <small className="txn-item__note">{t('history.fee', { amount: formatCurrency(transaction.fee) })}</small>}
               {lockedNote && <small className="txn-item__note">{lockedNote}</small>}

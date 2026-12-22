@@ -2,7 +2,7 @@ import React from 'react';
 import { TransactionItem } from '../../transactions/TransactionItem';
 import { useWalletStore } from '../../../stores/useWalletStore';
 import { useJarStore } from '../../../stores/useJarStore';
-import { isJarTransaction, transactionParties } from '../../../utils/transactionTitle';
+import { isJarTransaction, splitTitle, transactionParties } from '../../../utils/transactionTitle';
 import { isLockedTransaction } from '../../transactions/useDeleteTransaction';
 import { Icon } from '../../../components/ui/AppIcons';
 import { formatCurrency, formatRelativeDate } from '../../../utils/formatters';
@@ -45,17 +45,20 @@ export function WalletTxnList({ transactions, walletId, walletMap, onOpen }) {
           if (!walletId) direction = `${fromName} → ${toName}`;
           else direction = tx.walletId === walletId ? `Chuyển đến ${toName}` : `Nhận từ ${fromName}`;
         }
-        const title = tx.desc || direction || label(tx.category);
+        const shown = splitTitle(tx, lang);
+        const title = shown.title || direction || label(tx.category);
         const meta = isTransfer
           ? [tx.desc ? direction : label(tx.category || 'Chuyển tiền'), formatRelativeDate(tx.date)]
-          : [label(tx.category), walletId ? null : parties.wallet(tx.walletId, tx.walletName), formatRelativeDate(tx.date)];
+          : [shown.kind, label(tx.category), walletId ? null : parties.wallet(tx.walletId, tx.walletName), formatRelativeDate(tx.date)];
 
         return (
           <TransactionItem
             key={tx.id || index}
             markName={isTransfer ? 'transfer' : tx.category}
             tone={tone}
+            className={isJar || shown.kind ? 'has-split-title' : ''}
             title={title}
+            hint={tx.desc}
             meta={meta}
             amount={<span className={`txn-item__amount is-${tone}`}>{amountText}</span>}
             onOpen={isLocked ? undefined : () => onOpen(tx)}

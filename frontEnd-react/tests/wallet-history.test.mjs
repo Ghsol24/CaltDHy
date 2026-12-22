@@ -77,3 +77,18 @@ test('rows name the jar and the wallet the money really moved between, never a s
   assert.equal(transactionParties({}).wallet('w1'), '', 'say nothing until the wallets have loaded');
   assert.equal(transactionParties({ lang: 'en' }).jarRoute(jarRow({ jarId: 'x' }))[1], 'Savings jar');
 });
+
+const { splitTitle } = await import('../src/utils/transactionTitle.js');
+
+test('a generated description is split for display only, and hand-typed ones are left alone', () => {
+  const jar = (desc) => ({ type: 'transfer', jarId: 'j1', desc });
+  const bill = (desc) => ({ type: 'expense', installmentId: 'i1', desc });
+  assert.deepEqual(splitTitle(bill('Thanh toán định kỳ: Tiền nhà')), { title: 'Tiền nhà', kind: 'Định kỳ' });
+  assert.deepEqual(splitTitle(bill('Thu nhập định kỳ: Lương'), 'en'), { title: 'Lương', kind: 'Recurring income' });
+  assert.deepEqual(splitTitle(jar('Nạp định kỳ (Nạp hũ Du lịch (2027))')), { title: 'Nạp định kỳ', kind: '' });
+  assert.deepEqual(splitTitle(jar('Mua vé (Rút từ hũ Du lịch)')), { title: 'Mua vé', kind: '' });
+  assert.deepEqual(splitTitle(jar('Nạp vào hũ Du lịch')), { title: 'Nạp vào hũ', kind: '' });
+  assert.deepEqual(splitTitle(jar('Rút từ hũ Du lịch'), 'en'), { title: 'Withdrawn from jar', kind: '' });
+  const typed = { type: 'expense', desc: 'Thanh toán định kỳ: tự gõ (Nạp hũ x)' };
+  assert.deepEqual(splitTitle(typed), { title: typed.desc, kind: '' });
+});

@@ -1,18 +1,22 @@
 /**
- * Chữ HIỂN THỊ của một dòng giao dịch: tiền đi từ đâu tới đâu. Chỉ đổi lúc vẽ, không đổi dữ liệu.
+ * Chữ HIỂN THỊ của một dòng giao dịch: tên khoản, và tiền đi từ đâu tới đâu. Chỉ đổi lúc vẽ, không đổi
+ * dữ liệu: tìm kiếm, xuất file và nhãn đọc màn hình vẫn dùng mô tả gốc.
  */
 const COPY = {
   vi: {
     jar: (name) => `Hũ ${name}`, savingsJar: 'Hũ tiết kiệm',
     goneWallet: 'Ví đã xóa', noWallet: 'Không gắn ví',
+    recurringPay: 'Định kỳ', recurringIncome: 'Thu định kỳ', jarIn: 'Nạp vào hũ', jarOut: 'Rút từ hũ',
   },
   en: {
     jar: (name) => `${name} jar`, savingsJar: 'Savings jar',
     goneWallet: 'Deleted account', noWallet: 'No account',
+    recurringPay: 'Recurring', recurringIncome: 'Recurring income', jarIn: 'Added to jar', jarOut: 'Withdrawn from jar',
   },
   'zh-CN': {
     jar: (name) => `储蓄罐「${name}」`, savingsJar: '储蓄罐',
     goneWallet: '已删除的账户', noWallet: '未关联账户',
+    recurringPay: '定期支出', recurringIncome: '定期收入', jarIn: '存入储蓄罐', jarOut: '从储蓄罐取出',
   },
 };
 export const getTransactionTitleCopy = (lang) => COPY[lang] || (String(lang).startsWith('zh') ? COPY['zh-CN'] : COPY.vi);
@@ -51,4 +55,26 @@ export function transactionParties({ wallets = [], archivedWallets = [], jars = 
     return [wallet(tx.walletId), jar];
   };
   return { wallet, jarRoute };
+}
+
+// Các mẫu mô tả server tự ghép (routes/installments.js, routes/jars.js).
+const RECURRING = /^(Thanh toán định kỳ|Thu nhập định kỳ): (.+)$/s;
+const JAR_WITH_NOTE = /^(.+?) \((?:Nạp|Rút từ) hũ .*\)$/s;
+const JAR_PLAIN = /^(Nạp vào hũ|Rút từ hũ) /;
+
+/**
+ * Tách mô tả do server sinh ra: `title` là tên khoản hoặc ghi chú, `kind` là loại để ghi ở dòng phụ
+ * (hũ không cần, vì tuyến "ví → hũ" đã nói rồi). Dòng người dùng tự gõ giữ nguyên.
+ */
+export function splitTitle(tx, lang = 'vi') {
+  const copy = getTransactionTitleCopy(lang);
+  const desc = tx.desc || '';
+  if (isJarTransaction(tx)) {
+    const plain = JAR_PLAIN.exec(desc);
+    if (plain) return { title: plain[1] === 'Nạp vào hũ' ? copy.jarIn : copy.jarOut, kind: '' };
+    return { title: JAR_WITH_NOTE.exec(desc)?.[1] || desc, kind: '' };
+  }
+  const bill = (tx.installmentId || tx.systemGenerated) && RECURRING.exec(desc);
+  if (bill) return { title: bill[2], kind: bill[1] === 'Thu nhập định kỳ' ? copy.recurringIncome : copy.recurringPay };
+  return { title: desc, kind: '' };
 }

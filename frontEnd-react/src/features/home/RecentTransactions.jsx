@@ -3,7 +3,7 @@ import { TransactionItem } from '../transactions/TransactionItem';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useWalletStore } from '../../stores/useWalletStore';
 import { useJarStore } from '../../stores/useJarStore';
-import { isJarTransaction, transactionParties } from '../../utils/transactionTitle';
+import { isJarTransaction, splitTitle, transactionParties } from '../../utils/transactionTitle';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useConfirmStore } from '../../stores/useConfirmStore';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -93,6 +93,7 @@ export const RecentTransactions = React.memo(function RecentTransactions({ limit
               const isJar = isJarTransaction(txn);
               const place = parties.jarRoute(txn)?.join(' → ')
                 || parties.wallet(txn.walletId || txn.toWalletId, txn.walletName);
+              const shown = splitTitle(txn, lang);
               
               const amountText = isIncome ? `+${formatCurrency(txn.amount)}` : isTransfer ? `⇄ ${formatCurrency(txn.amount)}` : `−${formatCurrency(txn.amount)}`;
               const tone = isIncome ? 'income' : isTransfer ? 'transfer' : 'expense';
@@ -102,8 +103,10 @@ export const RecentTransactions = React.memo(function RecentTransactions({ limit
                   key={txn.id || index}
                   markName={isTransfer ? 'transfer' : txn.category}
                   tone={tone}
-                  title={txn.desc || label(txn.category)}
-                  meta={[label(txn.category || 'Other Expense'), place, formatRelativeDate(txn.date)]}
+                  className={isJar || shown.kind ? 'has-split-title' : ''}
+                  title={shown.title || label(txn.category)}
+                  hint={txn.desc}
+                  meta={[shown.kind, isJar ? null : label(txn.category || 'Other Expense'), place, formatRelativeDate(txn.date)]}
                   amount={<span className={`txn-item__amount is-${tone}`}>{amountText}</span>}
                   onOpen={isLocked ? () => openLockedSource(txn) : () => openEditTransaction(txn)}
                   ariaLabel={t(isLocked ? 'home.lockedOpenAria' : 'home.transactionAria', { name: txn.desc || label(txn.category), amount: formatCurrency(txn.amount) })}

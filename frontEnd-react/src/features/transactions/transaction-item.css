@@ -54,6 +54,15 @@
   color: var(--color-text-secondary, var(--text-secondary));
   font-size: var(--font-xs);
 }
+/* Jar and recurring rows: the name gets two lines, and the meta line carries what left the title,
+   so both wrap instead of cutting. */
+.txn-item.has-split-title .txn-item__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.txn-item.has-split-title .txn-item__meta { white-space: normal; }
 .txn-item__note { color: var(--color-text-muted); font-size: var(--font-xs); }
 
 .txn-item__side { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
