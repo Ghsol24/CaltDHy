@@ -229,7 +229,8 @@ export function CustomSelect({
                 aria-selected={isSelected}
                 aria-disabled={opt.disabled}
                 onClick={() => handleSelect(opt.value, opt.disabled)}
-                onMouseEnter={() => !opt.disabled && setHighlightedIndex(idx)}
+                // Chỉ khi chuột thật sự di chuyển: con trỏ đứng yên không được giành lựa chọn vừa đi tới bằng phím.
+                onMouseMove={(e) => (e.movementX || e.movementY) && !opt.disabled && setHighlightedIndex(idx)}
               >
                 <div className="calt-custom-select-item-content">
                   {opt.icon && (
