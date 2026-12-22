@@ -7,7 +7,7 @@ const Budget = require('../../models/Budget');
 const User = require('../../models/User');
 const Category = require('../../models/Category');
 const { getVietnamTodayString } = require('../../utils/localDate');
-const { readExpenseCategories } = require('./categories');
+const { readExpenseCategories, checkCategoryNames } = require('./categories');
 
 /**
  * Hạn mức một tháng nhận từ trước đó: tháng gần nhất có bản ghi, không có tháng nào thì lấy 'global'.
@@ -157,25 +157,30 @@ router.put('/budget', financialRequest(async (req, res) => {
 
         // Lọc các category hợp lệ có limit > 0
         let limits = new Map(entries.map(([cat, limit]) => [cat.trim(), Number(limit)]).filter(([, limit]) => limit > 0));
+        const { error: nameError } = await checkCategoryNames(req.user.id, [...limits.keys()]);
+        if (nameError) return res.status(400).json({ success: false, message: nameError });
         if (base !== undefined) {
             limits = applyLimitChanges(await monthLimits(req.user.id, targetMonth), new Map(Object.entries(base)), limits);
         }
         const validEntries = [...limits], validCategories = [...limits.keys()];
         let categories;
         if (req.body.categories !== undefined) {
-            if (!Array.isArray(req.body.categories) || req.body.categories.length > 100 ||
-                req.body.categories.some(cat => typeof cat !== 'string' || !cat.trim() || cat.length > 50)) {
+            if (!Array.isArray(req.body.categories)) {
                 return res.status(400).json({ success: false, message: 'Danh mục không hợp lệ.' });
             }
-            categories = req.body.categories.map(cat => cat.trim());
+            const { names, error } = await checkCategoryNames(req.user.id, req.body.categories);
+            if (error) return res.status(400).json({ success: false, message: error });
+            categories = names;
             if (baseCategories !== undefined) {
                 categories = applyCategoryChanges(await readExpenseCategories(req.user.id), baseCategories, categories);
             }
             await User.updateOne({ _id: req.user.id }, { $set: { customCategories: categories } });
         }
 
-        // Tự động đảm bảo category tồn tại trong collection Category của user (best-effort)
-        for (const cat of validCategories) await Category.ensureCategorySafe(req.user.id, cat);
+        // Danh mục có hạn mức phải có trong Category. Có gửi kèm danh sách thì số lượng đã được kiểm ở trên.
+        if (!await Category.ensureCategories(req.user.id, validCategories, categories ? { max: Infinity } : {})) {
+            return res.status(400).json({ success: false, message: 'Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.' });
+        }
 
         // Bỏ một hạn mức mà tháng trước có: phải lưu 0, vì xóa bản ghi thì lần đọc sau lại kế thừa (P1-4).
         const removed = [...(await inheritedLimits(req.user.id, targetMonth)).keys()].filter(cat => !validCategories.includes(cat));

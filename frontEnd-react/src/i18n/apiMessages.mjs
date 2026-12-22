@@ -609,6 +609,26 @@ export const apiMessages = {
     "This transaction was just edited somewhere else. Reopen it to see the latest version.",
     "该交易刚在其他地方被修改。请重新打开以查看最新版本。"
   ],
+  "Mô tả tối đa 200 ký tự.": [
+    "Mô tả tối đa 200 ký tự.",
+    "The description can have at most 200 characters.",
+    "描述最多 200 个字符。"
+  ],
+  "Tên danh mục tối đa 50 ký tự.": [
+    "Tên danh mục tối đa 50 ký tự.",
+    "A category name can have at most 50 characters.",
+    "分类名称最多 50 个字符。"
+  ],
+  "Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.": [
+    "Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.",
+    "You can have at most 100 categories. Delete some you do not use before adding more.",
+    "最多 100 个分类。请先删除不用的分类再添加。"
+  ],
+  "Ngày giao dịch phải từ 01/01/2000.": [
+    "Ngày giao dịch phải từ 01/01/2000.",
+    "The transaction date must be 1 January 2000 or later.",
+    "交易日期不能早于 2000 年 1 月 1 日。"
+  ],
   "Không tìm thấy giao dịch đã xóa để khôi phục.": [
     "Không tìm thấy giao dịch đã xóa để khôi phục.",
     "No deleted transaction was found to restore.",

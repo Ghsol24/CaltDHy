@@ -160,7 +160,7 @@ router.post('/', financialRequest(async (req, res) => {
     try {
         const { type, desc, amount, category, date, walletId, toWalletId, fee, jarId, installmentId } = req.body;
 
-        const validationError = validateTransactionPayload({ type, amount, category, date });
+        const validationError = validateTransactionPayload({ type, amount, category, date, desc });
         if (validationError) return res.status(400).json({ success: false, message: validationError });
         const tags = cleanTags(req.body.tags), note = cleanNote(req.body.note);
         if (tags === null || note === null) {
@@ -193,9 +193,11 @@ router.post('/', financialRequest(async (req, res) => {
         if (isValidObjectId(jarId)) createPayload.jarId = jarId;
         if (isValidObjectId(installmentId)) createPayload.installmentId = installmentId;
 
-        const newRecord = await Transaction.create(createPayload);
         // Category là danh sách danh mục chi tiêu: danh mục của khoản thu/chuyển tiền không thuộc về nó (P1-1).
-        if (type === 'expense') await Category.ensureCategorySafe(req.user.id, createPayload.category);
+        if (type === 'expense' && !await Category.ensureCategories(req.user.id, [createPayload.category])) {
+            return res.status(400).json({ success: false, message: 'Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.' });
+        }
+        const newRecord = await Transaction.create(createPayload);
 
         res.status(201).json({
             success: true,
@@ -294,8 +296,8 @@ router.put('/:id', financialRequest(async (req, res) => {
 
         const { type, desc, amount, category, date, walletId, toWalletId, fee, jarId, installmentId } = req.body;
         const validationError = validateTransactionPayload(
-            { type, amount, category, date },
-            { unchangedDate: currentTx.toJSON().date }
+            { type, amount, category, date, desc },
+            { unchanged: currentTx.toJSON() }
         );
         if (validationError) return res.status(400).json({ success: false, message: validationError });
 

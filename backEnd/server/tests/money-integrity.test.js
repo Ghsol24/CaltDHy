@@ -230,6 +230,43 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         }
     });
 
+    it('rejects oversized text, dates before 2000 and more than 100 categories, but older entries stay editable', async () => {
+        const c = await client(), w = await wallet(c, 100000), put = '/api/spending/categories';
+        const refused = async (method, url, body, message) => {
+            const response = await c.send(method, url, body);
+            assert.equal(response.status, 400, JSON.stringify(response.body));
+            assert.match(response.body.message, message);
+        };
+        await refused('post', '/api/spending', spending(w, 1, { desc: 'x'.repeat(201) }), /Mô tả tối đa 200/);
+        await refused('post', '/api/spending', spending(w, 1, { category: 'x'.repeat(51) }), /danh mục tối đa 50/);
+        await refused('post', '/api/spending', spending(w, 1, { date: '1999-12-31' }), /từ 01\/01\/2000/);
+        await refused('put', '/api/spending/budget?month=2099-01', { ['x'.repeat(51)]: 1 }, /danh mục tối đa 50/);
+        await refused('put', put, { categories: ['Food', 'x'.repeat(51)] }, /danh mục tối đa 50/);
+        await refused('put', put, { categories: ['Food', 5] }, /Danh mục không hợp lệ/);
+        assert.equal((await c.send('post', '/api/spending', spending(w, 1, { date: '2000-01-01', desc: 'x'.repeat(200), category: 'x'.repeat(50) }))).status, 201);
+
+        // Giao dịch có từ trước giới hạn: đổi số tiền được, đổi chính trường quá dài sang giá trị quá dài khác thì không.
+        const old = { desc: 'd'.repeat(300), category: 'c'.repeat(60), date: '1990-05-05' };
+        const legacy = await Transaction.create({ userId: c.userId, type: 'expense', walletId: w, amount: 5, ...old });
+        assert.equal((await c.send('put', '/api/spending/' + legacy.id, spending(w, 6, old))).status, 200);
+        for (const change of [{ desc: 'e'.repeat(300) }, { category: 'e'.repeat(60) }, { date: '1990-05-06' }]) {
+            assert.equal((await c.send('put', '/api/spending/' + legacy.id, spending(w, 6, { ...old, ...change }))).status, 400, Object.keys(change)[0]);
+        }
+
+        const names = Array.from({ length: 100 }, (_, i) => 'Nhóm ' + i);
+        assert.equal((await c.send('put', put, { categories: names })).status, 200);
+        await refused('put', put, { categories: [...names, 'Nữa'] }, /Tối đa 100/);
+        await refused('post', '/api/spending', spending(w, 1, { category: 'Nữa' }), /Tối đa 100/);
+        await refused('post', '/api/spending/import', { walletId: w, rows: [{ date, type: 'expense', amount: 1, category: 'Nữa', desc: '' }] }, /Tối đa 100/);
+        await refused('put', '/api/spending/budget?month=2099-01', { 'Nữa': 1 }, /Tối đa 100/);
+        assert.equal(await Transaction.countDocuments({ userId: c.userId, category: 'Nữa' }), 0);
+        assert.equal((await c.send('post', '/api/spending', spending(w, 1, { category: 'nhóm 5' }))).status, 201);
+        assert.equal((await c.send('post', '/api/spending', spending(w, 1, { type: 'income', category: 'Nữa' }))).status, 201);
+        // Tài khoản đã vượt mức từ trước vẫn bớt được từng danh mục.
+        await User.updateOne({ _id: c.userId }, { $set: { customCategories: [...names, 'A1', 'A2'] } });
+        assert.equal((await c.send('put', put, { categories: [...names, 'A1'] })).status, 200);
+    });
+
     it('legacy object receipts replay without migration or a second ledger write', async () => {
         const c = await client(), w = await wallet(c), key = crypto.randomUUID();
         const body = spending(w, 100);

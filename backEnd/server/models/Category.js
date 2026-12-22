@@ -60,5 +60,24 @@ categorySchema.statics.ensureCategory = async function (userId, categoryName) {
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 };
+const MAX_CATEGORIES = 100;
+/**
+ * Thêm mọi tên chưa có (không phân biệt hoa/thường) trong một lượt. Chỉ gọi khi đang cầm khóa tiền của tài khoản.
+ * @returns {Promise<boolean>} false và không ghi gì nếu số danh mục sẽ vượt `max`; tên đã có thì luôn được.
+ */
+categorySchema.statics.ensureCategories = async function (userId, names, { max = MAX_CATEGORIES } = {}) {
+    const wanted = new Map();
+    for (const name of names.map(value => value.trim())) {
+        if (name && !wanted.has(name.toLowerCase())) wanted.set(name.toLowerCase(), name);
+    }
+    if (wanted.size === 0) return true;
+    const saved = await this.find({ userId }).select('nameLower').lean();
+    for (const { nameLower } of saved) wanted.delete(nameLower);
+    if (wanted.size === 0) return true;
+    if (saved.length + wanted.size > max) return false;
+    await this.insertMany([...wanted].map(([nameLower, name]) => ({ userId, name, nameLower })), { ordered: true });
+    return true;
+};
+categorySchema.statics.MAX_CATEGORIES = MAX_CATEGORIES;
 categorySchema.statics.ensureCategorySafe = categorySchema.statics.ensureCategory;
 module.exports = mongoose.model('Category', categorySchema);
