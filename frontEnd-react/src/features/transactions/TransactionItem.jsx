@@ -5,15 +5,16 @@ import './transaction-item.css';
 /**
  * One transaction row, shared by History and the Home "recent" list: category mark, title,
  * a "category · wallet" meta line, and the amount — two lines on every width. The whole row
- * opens the transaction (`onOpen`); `actions` (edit / delete) are revealed on hover and on
+ * opens the transaction (`onOpen`); `hint` is the stored description when `title` shows only part
+ * of it; `actions` (edit / delete) are revealed on hover and on
  * focus. A row without `onOpen` is read-only (system-generated).
  */
-export function TransactionItem({ actions, amount, ariaLabel, className = '', extra, icon, lockedHint, markName, meta = [], onOpen, title, tone }) {
+export function TransactionItem({ actions, amount, ariaLabel, className = '', extra, hint, icon, lockedHint, markName, meta = [], onOpen, title, tone }) {
   const parts = meta.filter(Boolean);
   const body = <>
     <span className={`txn-item__icon is-${tone}`} aria-hidden="true">{icon || <CategoryMark name={markName} size={18} />}</span>
     <span className="txn-item__main">
-      <span className="txn-item__title" title={title}>{title}</span>
+      <span className="txn-item__title" title={hint || title}>{title}</span>
       <span className="txn-item__meta">
         {parts.map((part, index) => <React.Fragment key={index}>
           {index > 0 && <span aria-hidden="true"> · </span>}<span>{part}</span>

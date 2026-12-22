@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const request = require('supertest');
+const nodemailer = require('nodemailer');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 process.env.NODE_ENV = 'test';
 process.env.HOST = '127.0.0.1';
@@ -22,6 +23,7 @@ const User = require('../models/User');
 const Wallet = require('../models/Wallet');
 const Invitation = require('../models/Invitation');
 const AuthSession = require('../models/AuthSession');
+const PushSubscription = require('../models/PushSubscription');
 const totp = require('../utils/totp');
 const password = 'Synthetic-password-1234';
 const newEmail = () => crypto.randomUUID() + '@example.test';
@@ -97,6 +99,24 @@ async function passwordAccount(email = newEmail()) {
     const response = await c.send('post', 'register', { name: 'Existing Owner', email, password });
     assert.equal(response.status, 201);
     return { c, email, id: response.body.user.id };
+}
+
+/** Runs `work` with a fake mailbox; every message the app sends lands in the array it receives. */
+async function withMailbox(work) {
+    const original = nodemailer.createTransport, mails = [];
+    process.env.GMAIL_USER = 'sender@example.test'; process.env.GMAIL_PASS = 'synthetic-mail-secret';
+    nodemailer.createTransport = () => ({ async sendMail(mail) { mails.push(mail); } });
+    try { return await work(mails); } finally {
+        nodemailer.createTransport = original;
+        delete process.env.GMAIL_USER; delete process.env.GMAIL_PASS;
+    }
+}
+/** The token and address carried by the newest link sent to `to`. */
+function lastLink(mails, to) {
+    const mail = mails.filter(item => item.to === to && /href="/.test(item.html)).at(-1);
+    assert.ok(mail, 'no link was sent to the expected mailbox');
+    const url = new URL(/href="([^"]+)"/.exec(mail.html)[1].replaceAll('&amp;', '&'));
+    return { path: url.pathname, token: url.searchParams.get('token'), email: url.searchParams.get('email') };
 }
 
 describe('Google / Facebook sign-in', { concurrency: false }, () => {
@@ -213,7 +233,8 @@ describe('Google / Facebook sign-in', { concurrency: false }, () => {
             ['put', 'profile', { email: newEmail(), currentPassword: 'anything' }],
             ['put', 'profile', { newPassword: password }],
             ['post', '2fa/setup', { currentPassword: 'anything' }],
-            ['post', '2fa/disable', { currentPassword: 'anything' }]]) {
+            ['post', '2fa/disable', { currentPassword: 'anything' }],
+            ['delete', 'account', { currentPassword: 'anything', confirm: 'DELETE' }]]) {
             const response = await c.send(method, path, body);
             assert.deepEqual([response.status, response.body.code], [400, 'PASSWORD_NOT_SET'], path);
         }
@@ -404,7 +425,9 @@ describe('Google / Facebook sign-in', { concurrency: false }, () => {
         const owner = await passwordAccount();
         await owner.c.link('facebook', { sub: newSub(), email: newEmail(), name: 'FB' }, { password });
         assert.equal((await owner.c.send('post', 'oauth/facebook/unlink', { password: 'wrong-password-1234' })).body.code, 'OAUTH_PASSWORD_INVALID');
+        await owner.c.send('put', 'profile', { avatar: '🦊' });
         const unlinked = await owner.c.send('post', 'oauth/facebook/unlink', { password });
+        assert.equal(unlinked.body.user.avatar, '🦊');
         assert.deepEqual([unlinked.status, unlinked.body.user.linkedProviders, unlinked.body.user.hasPassword], [200, [], true]);
         assert.equal((await owner.c.send('post', 'oauth/facebook/unlink', { password })).body.code, 'OAUTH_NOT_LINKED');
         assert.equal((await owner.c.send('post', 'oauth/github/unlink', { password })).status, 404);
@@ -443,4 +466,95 @@ describe('Google / Facebook sign-in', { concurrency: false }, () => {
             assert.equal((await (await browser()).social('google', { sub, email, name: 'Invited' })).location, '/login?oauth=done');
         } finally { app.locals.registrationMode = 'open'; }
     });
+
+    it('P0-1: a Google account cannot squat on somebody else\'s email, before or after the owner arrives', () => withMailbox(async mails => {
+        const evil = { sub: newSub(), email: newEmail(), name: 'Evil' }, victim = newEmail();
+        const attacker = await browser();
+        assert.equal((await attacker.social('google', evil)).location, '/login?oauth=done&new=1');
+        const attackerId = (await attacker.session()).body.user.id;
+
+        // The attacker creates a password through their own mailbox, then asks for the victim's address.
+        assert.equal((await attacker.send('post', 'forgot-password', { email: evil.email })).status, 200);
+        const own = lastLink(mails, evil.email);
+        assert.equal((await attacker.send('post', 'reset-password', { email: evil.email, token: own.token, newPassword: 'attacker-pass-123' })).status, 200);
+        assert.equal((await attacker.send('post', 'login', { email: evil.email, password: 'attacker-pass-123' })).status, 200);
+        const asked = await attacker.send('put', 'profile', { email: victim, currentPassword: 'attacker-pass-123' });
+        assert.equal(asked.status, 200);
+        assert.deepEqual([asked.body.user.email, asked.body.user.pendingEmail], [evil.email, victim]);
+        assert.equal(await User.countDocuments({ email: victim }), 0, 'asking must not reserve the address');
+
+        // The owner is not blocked: they sign up, and later recover the password by email.
+        const owner = await browser();
+        const registered = await owner.send('post', 'register', { name: 'Victim', email: victim, password: 'victim-pass-12345' });
+        assert.equal(registered.status, 201);
+        const victimId = registered.body.user.id;
+        assert.equal((await owner.send('post', 'forgot-password', { email: victim })).status, 200);
+        const recovery = mails.filter(mail => mail.to === victim).length && lastLink(mails, victim);
+        assert.equal(recovery.path, '/reset-password');
+        assert.equal((await owner.send('post', 'reset-password', { email: victim, token: recovery.token, newPassword: 'victim-pass-67890' })).status, 200);
+
+        // Neither of the attacker's ways in reaches the account that carries the victim's address.
+        const viaGoogle = await browser();
+        assert.equal((await viaGoogle.social('google', evil)).location, '/login?oauth=done');
+        const session = (await viaGoogle.session()).body.user;
+        assert.deepEqual([session.id, session.email], [attackerId, evil.email]);
+        assert.notEqual(session.id, victimId);
+        assert.equal((await (await browser()).send('post', 'login', { email: victim, password: 'attacker-pass-123' })).status, 401);
+        assert.equal((await (await browser()).send('post', 'login', { email: victim, password: 'victim-pass-67890' })).status, 200);
+
+        // Even the confirmation link the attacker caused cannot take the address over once it has an owner.
+        const planted = mails.filter(mail => mail.to === victim).map(mail => mail.html).find(html => html.includes('/verify-email'));
+        const link = new URL(/href="([^"]+)"/.exec(planted)[1].replaceAll('&amp;', '&'));
+        assert.equal((await owner.send('post', 'verify-email', { email: victim, token: link.searchParams.get('token') })).status, 409);
+        assert.equal((await User.findOne({ email: victim }).lean())._id.toString(), victimId);
+    }));
+
+    it('P0-1: recovering an account whose email was never verified removes every way in that its creator planted', () => withMailbox(async mails => {
+        // An account squatted on before the fix: the victim's address, the attacker's Google, 2FA and device.
+        const evil = { sub: newSub(), email: newEmail(), name: 'Evil' }, squatted = await passwordAccount();
+        await User.updateOne({ _id: squatted.id }, { $set: { emailVerified: false, 'oauth.googleId': evil.sub, 'oauth.facebookId': newSub(),
+            pendingEmail: newEmail(), 'twoFactor.enabled': true, 'twoFactor.secret': totp.encryptSecret(totp.generateSecret()),
+            'twoFactor.recoveryCodes': [totp.hashRecoveryCode('ABCDE-FGHJK')] } });
+        await PushSubscription.create({ userId: squatted.id, endpoint: 'https://fcm.googleapis.com/fcm/send/' + crypto.randomUUID() });
+
+        const owner = await browser();
+        await owner.send('post', 'forgot-password', { email: squatted.email });
+        const { token } = lastLink(mails, squatted.email);
+        // A failure half-way leaves the account and the token exactly as they were.
+        const deleteMany = PushSubscription.deleteMany, log = console.error;
+        PushSubscription.deleteMany = () => { throw new Error('Synthetic failure'); };
+        console.error = () => {};
+        try {
+            assert.equal((await owner.send('post', 'reset-password', { email: squatted.email, token, newPassword: password + '-owner' })).status, 500);
+        } finally { PushSubscription.deleteMany = deleteMany; console.error = log; }
+        assert.equal((await User.findById(squatted.id).select('+oauth.googleId').lean()).oauth.googleId, evil.sub);
+        const attempts = await Promise.all([1, 2].map(async () => (await browser())
+            .send('post', 'reset-password', { email: squatted.email, token, newPassword: password + '-owner' })));
+        assert.deepEqual(attempts.map(response => response.status).sort(), [200, 400], 'the token works exactly once');
+        assert.match(attempts.find(response => response.status === 200).body.message, /đã được gỡ/, 'the person is told what was removed');
+
+        const stored = await User.findById(squatted.id).select('+oauth.googleId +oauth.facebookId +pendingEmail +twoFactor.secret +twoFactor.recoveryCodes').lean();
+        assert.equal(stored.emailVerified, true, 'using the emailed link proves the mailbox');
+        assert.deepEqual([stored.oauth?.googleId, stored.oauth?.facebookId, stored.pendingEmail, stored.twoFactor.secret], [undefined, undefined, undefined, undefined]);
+        assert.equal(stored.twoFactor.enabled, false);
+        assert.equal(await PushSubscription.countDocuments({ userId: squatted.id }), 0);
+        assert.equal((await squatted.c.session()).status, 401);
+        const back = await browser();
+        await back.social('google', evil);
+        assert.notEqual((await back.session()).body.user?.id, squatted.id);
+        assert.equal((await owner.send('post', 'login', { email: squatted.email, password: password + '-owner' })).status, 200);
+    }));
+
+    it('recovering an account whose email was verified keeps its linked sign-in and its 2FA', () => withMailbox(async mails => {
+        const c = await browser(), me = { sub: newSub(), email: newEmail(), name: 'Owner' };
+        await c.social('google', me);
+        const id = (await c.session()).body.user.id;
+        await User.updateOne({ _id: id }, { $set: { 'twoFactor.enabled': true, 'twoFactor.secret': totp.encryptSecret(totp.generateSecret()), pendingEmail: newEmail() } });
+        await c.send('post', 'forgot-password', { email: me.email });
+        assert.equal((await c.send('post', 'reset-password', { email: me.email, token: lastLink(mails, me.email).token, newPassword: password })).status, 200);
+        const stored = await User.findById(id).select('+oauth.googleId +pendingEmail +twoFactor.secret').lean();
+        assert.deepEqual([stored.oauth.googleId, stored.twoFactor.enabled, Boolean(stored.twoFactor.secret)], [me.sub, true, true]);
+        // An address change somebody else may have started does not survive a recovery either.
+        assert.equal(stored.pendingEmail, undefined);
+    }));
 });

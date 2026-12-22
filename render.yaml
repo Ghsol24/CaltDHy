@@ -31,6 +31,9 @@ services:
           envVarKey: RENDER_EXTERNAL_URL
       - key: JWT_SECRET
         generateValue: true
+      # Phiên đăng nhập 7 ngày, tự gia hạn khi còn dùng, tối đa 30 ngày.
+      - key: JWT_EXPIRES_IN
+        value: 7d
       - key: MONGODB_URI
         sync: false
       - key: EMAIL_PROVIDER

@@ -33,6 +33,7 @@ import { SettingsDataTab } from './settings/SettingsDataTab';
 import { SettingsSecurityTab } from './settings/SettingsSecurityTab';
 import { SettingsNotificationsTab } from './settings/SettingsNotificationsTab';
 import { SettingsProfileTab } from './settings/SettingsProfileTab';
+import { DeleteAccountDialog } from './settings/SecurityExtras';
 
 const DESKTOP_GROUPS = settingsGroupsFor('desktop');
 
@@ -98,6 +99,7 @@ export function AccountModal() {
   const [resetConfirmInput, setResetConfirmInput] = useState('');
   const [isResetting, setIsResetting] = useState(false);
   const [resetError, setResetError] = useState('');
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   // Each mobile screen change keeps focus on a visible control or its heading.
   useEffect(() => {
@@ -195,7 +197,7 @@ export function AccountModal() {
   const handleExternalSettingsNavigation = useEffectEvent(async (request) => {
     consumeSettingsNavigationRequest(request);
     // An external trigger must not replace a nested confirmation or interrupt a save.
-    if (useConfirmStore.getState().isOpen || isResetDialogOpen || isProfileSaving || isPwdSaving || isResetting) return;
+    if (useConfirmStore.getState().isOpen || isResetDialogOpen || isDeleteDialogOpen || isProfileSaving || isPwdSaving || isResetting) return;
     if (request.section === 'home' && isMobile) {
       showSettingsHome();
       return;
@@ -275,14 +277,18 @@ export function AccountModal() {
     setProfileMsg({ type: '', text: '' });
 
     try {
-      await updateProfile({
+      // Email chỉ gửi kèm khi người dùng đổi nó: nếu gửi luôn thì tab còn giữ email cũ sẽ xin đổi ngược lại.
+      const emailChanged = email.trim().toLowerCase() !== user?.email;
+      const { user: saved } = await updateProfile({
         name: name.trim(),
-        email: email.trim(),
-        ...(email.trim().toLowerCase() !== user?.email ? { currentPassword } : {}),
-        avatar: avatar
+        avatar: avatar,
+        ...(emailChanged ? { email: email.trim(), currentPassword } : {})
       });
       setCurrentPassword('');
-      setProfileMsg({ type: 'success', text: 'Hồ sơ đã được lưu thành công!' });
+      // Email đăng nhập chưa đổi cho tới khi link được mở, nên ô nhập quay về email hiện tại và khung
+      // "Đang chờ xác minh" ngay dưới ô đó nói phần còn lại.
+      setEmail(saved.email);
+      if (!emailChanged) setProfileMsg({ type: 'success', text: 'Hồ sơ đã được lưu thành công!' });
       setTimeout(() => setProfileMsg({ type: '', text: '' }), 4000);
     } catch (err) {
       setProfileMsg({ type: 'error', text: getUserErrorMessage(err, 'error.save') });
@@ -350,8 +356,9 @@ export function AccountModal() {
     }
   };
 
+  /** Tải bản sao lưu. Trả về thông báo lỗi, hoặc chuỗi rỗng khi đã tải xong. */
   const handleExportData = async () => {
-    if (isExporting) return;
+    if (isExporting) return '';
     setIsExporting(true);
     setExportError('');
     try {
@@ -368,11 +375,22 @@ export function AccountModal() {
       downloadAnchor.click();
       downloadAnchor.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return '';
     } catch (error) {
-      setExportError(getUserErrorMessage(error, 'settings.exportFailed'));
+      const problem = getUserErrorMessage(error, 'settings.exportFailed');
+      setExportError(problem);
+      return problem;
     } finally {
       setIsExporting(false);
     }
+  };
+
+  // Tài khoản không còn trên server: dọn dữ liệu riêng ở máy này và báo các tab khác, giống hệt đăng xuất.
+  const handleAccountDeleted = async () => {
+    setIsDeleteDialogOpen(false);
+    closeSettingsModal();
+    await logout();
+    navigate('/', { replace: true });
   };
 
   // Xác nhận Reset dữ liệu chi tiêu
@@ -482,7 +500,7 @@ export function AccountModal() {
             {<SettingsSecurityTab activeTab={activeTab} confirmPassword={confirmPassword} currentPassword={currentPassword} handleChangePassword={handleChangePassword} isPwdSaving={isPwdSaving} newPassword={newPassword} pwdMsg={pwdMsg} pwdStrength={pwdStrength} setConfirmPassword={setConfirmPassword} setCurrentPassword={setCurrentPassword} setNewPassword={setNewPassword} setShowConfirmPwd={setShowConfirmPwd} setShowCurrentPwd={setShowCurrentPwd} setShowNewPwd={setShowNewPwd} showConfirmPwd={showConfirmPwd} showCurrentPwd={showCurrentPwd} showNewPwd={showNewPwd} />}
 
             {/* ── TAB 3: DỮ LIỆU & SAO LƯU ── */}
-            {<SettingsDataTab activeTab={activeTab} exportError={exportError} handleExportData={handleExportData} isExporting={isExporting} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} setResetError={setResetError} />}
+            {<SettingsDataTab activeTab={activeTab} exportError={exportError} handleExportData={handleExportData} isExporting={isExporting} onDeleteAccount={() => setIsDeleteDialogOpen(true)} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} setResetError={setResetError} />}
 
             {<SettingsGeneralTab activeTab={activeTab} displayCurrency={displayCurrency} setDisplayCurrency={setDisplayCurrency} setLang={setLang} usdAvailable={usdAvailable} />}
 
@@ -505,6 +523,8 @@ export function AccountModal() {
 
       {/* ── Secondary Dialog: Confirmation Reset Financial Data ── */}
       <ResetDataDialog handleConfirmResetData={handleConfirmResetData} isResetDialogOpen={isResetDialogOpen} isResetting={isResetting} resetConfirmInput={resetConfirmInput} resetError={resetError} setIsResetDialogOpen={setIsResetDialogOpen} setResetConfirmInput={setResetConfirmInput} transactionCount={transactionCount} />
+      {isDeleteDialogOpen && <DeleteAccountDialog onClose={() => setIsDeleteDialogOpen(false)} onDownloadBackup={handleExportData}
+        onCreatePassword={() => { setIsDeleteDialogOpen(false); void handleSelectSection('security'); }} onDeleted={() => void handleAccountDeleted()} />}
     </>
   );
 }

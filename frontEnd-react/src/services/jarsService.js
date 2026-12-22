@@ -11,6 +11,7 @@ export const jarsService = {
   createInstallment: (data) => api.post('/api/jars/installments', data),
   updateInstallment: (id, data) => api.put(`/api/jars/installments/${id}`, data),
   payInstallment: (id, period, walletId = null) => api.patch(`/api/jars/installments/${id}/pay`, { period, walletId }),
+  undoInstallmentPayment: (id, period) => api.post(`/api/jars/installments/${id}/undo-pay`, { period }),
   toggleInstallment: (id) => api.patch(`/api/jars/installments/${id}/toggle`, {}),
   deleteInstallment: (id) => api.delete(`/api/jars/installments/${id}`)
 };

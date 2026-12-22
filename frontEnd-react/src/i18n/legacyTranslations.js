@@ -16,7 +16,6 @@ const entries = [
   ['Tải ảnh lên', 'Upload image', '上传图片'],
   ['Chọn avatar', 'Choose avatar', '选择头像'],
   ['Xóa ảnh', 'Remove image', '删除图片'],
-  ['Định dạng JPG, PNG hoặc WebP. Tối đa 1MB.', 'JPG, PNG or WebP. Maximum 1 MB.', '支持 JPG、PNG 或 WebP，最大 1 MB。'],
   ['Chọn biểu tượng đại diện', 'Choose a profile icon', '选择头像图标'],
   ['Tên hiển thị', 'Display name', '显示名称'],
   ['Nhập tên hiển thị', 'Enter a display name', '输入显示名称'],

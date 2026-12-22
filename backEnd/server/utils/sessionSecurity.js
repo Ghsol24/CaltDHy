@@ -33,6 +33,21 @@ function sessionLifetime() {
     }
     return seconds * 1000;
 }
+// Dùng liên tục thì phiên tự gia hạn, nhưng không quá 30 ngày kể từ lúc đăng nhập.
+const SESSION_MAX_AGE = 30 * 86400000;
+const EXTEND_AFTER = 3600000;
+/**
+ * Hạn mới của phiên; null khi chưa cần hoặc đã chạm trần. Gia hạn khi đã quá 1 giờ kể từ lần trước, nên thời hạn
+ * luôn tính từ lần dùng gần nhất mà mỗi phiên chỉ ghi tối đa một lần mỗi giờ. Thời hạn cấu hình ngắn (dưới 2
+ * giờ) thì gia hạn khi còn dưới một nửa.
+ */
+function extendedExpiry(session, now = Date.now()) {
+    const lifetime = sessionLifetime();
+    const current = new Date(session.expiresAt).getTime();
+    if (current - now >= Math.max(lifetime - EXTEND_AFTER, lifetime / 2)) return null;
+    const next = Math.min(now + lifetime, new Date(session.createdAt).getTime() + SESSION_MAX_AGE);
+    return next > current ? new Date(next) : null;
+}
 function csrfValue(nonce, token) {
     if (!process.env.JWT_SECRET || Buffer.byteLength(process.env.JWT_SECRET) < 32) {
         throw new Error('Session key is not configured.');
@@ -69,6 +84,24 @@ function setSession(req, res, issued) {
     res.cookie(names().session, issued.token, { ...cookieOptions(), expires: issued.expiresAt });
     return issueCsrf(req, res, issued.token);
 }
+/** Gửi lại đúng token đang dùng với hạn mới; nonce CSRF cũng giữ nguyên nên trang đang mở không phải làm gì. */
+function sendSessionCookie(req, res, expiresAt) {
+    const token = sessionToken(req);
+    if (token) res.cookie(names().session, token, { ...cookieOptions(), expires: new Date(expiresAt) });
+}
+/**
+ * Gia hạn phiên đang hoạt động. Nhiều request cùng lúc đều gửi lại cùng một token, và $max không bao giờ rút
+ * ngắn hạn, nên thứ tự các câu trả lời về tới trình duyệt không ảnh hưởng gì.
+ */
+async function extendSession(req, res, session) {
+    const expiresAt = extendedExpiry(session);
+    if (!expiresAt) return;
+    const updated = await AuthSession.updateOne({ _id: session._id }, { $max: { expiresAt } });
+    if (!updated.matchedCount) return; // vừa bị đăng xuất ở nơi khác
+    session.expiresAt = expiresAt;
+    sendSessionCookie(req, res, expiresAt);
+    if (readCookie(req, names().csrf)) issueCsrf(req, res);
+}
 async function revokeSession(req, session) {
     const token = sessionToken(req);
     if (token) await AuthSession.deleteOne({ tokenHash: hash(token) }, session ? { session } : {});
@@ -79,5 +112,5 @@ function clearSession(res) {
 }
 module.exports = {
     hash, sessionToken, sessionLifetime, issueCsrf, csrfProtection,
-    createSession, setSession, revokeSession, clearSession, secureCookies
+    createSession, setSession, sendSessionCookie, extendSession, revokeSession, clearSession, secureCookies
 };

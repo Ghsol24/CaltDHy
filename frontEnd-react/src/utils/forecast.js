@@ -1,4 +1,5 @@
 import { calculateAvailableToSpend } from './financeMath.js';
+import { unpaidDueDates } from './recurringPeriod.js';
 
 const pad = (value) => String(value).padStart(2, '0');
 const iso = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -30,8 +31,8 @@ export function forecastMonthEnd({ transactions = [], wallets = [], jars = [], i
   const projectedSpend = Math.round(dailyPace * remainingDays);
 
   const upcoming = installments
-    .filter((item) => item.isActive !== false && item.nextDueDate && item.nextDueDate.slice(0, 10) > today && item.nextDueDate.slice(0, 10) <= monthEnd)
-    .map((item) => ({ id: item.id, name: item.name, type: item.type, amount: item.monthlyAmount || item.amount, date: item.nextDueDate.slice(0, 10) }))
+    .flatMap((item) => unpaidDueDates(item, monthEnd).filter((date) => date > today)
+      .map((date) => ({ id: item.id, name: item.name, type: item.type, amount: item.monthlyAmount || item.amount, date })))
     .sort((a, b) => a.date.localeCompare(b.date));
   const upcomingExpense = upcoming.filter((item) => item.type !== 'income').reduce((sum, item) => sum + item.amount, 0);
   const upcomingIncome = upcoming.filter((item) => item.type === 'income').reduce((sum, item) => sum + item.amount, 0);

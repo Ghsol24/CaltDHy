@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { advanceDueDate, baseDueDay, dueDayOf, dayOfDueDate } = require('../utils/recurringSchedule');
+const { advanceDueDate, baseDueDay, dueDayOf, dayOfDueDate, isScheduledAfter } = require('../utils/recurringSchedule');
 
 /** Các kỳ kế tiếp của một khoản, tính từ ngày gốc như khi bấm "Đã trả" liên tục. */
 const periods = (first, cycle, count) => {
@@ -69,4 +69,22 @@ test('a yearly item never shows a day its month does not have, and the saved day
     assert.equal(baseDueDay({ ...item, cycle: 'yearly' }), 31);
     assert.equal(advanceDueDate('2026-02-28', 'yearly', 31), '2027-02-28');
     assert.equal(advanceDueDate('2026-02-28', 'monthly', 31), '2026-03-31');
+});
+
+test('a payment can be undone only while the next due date is still the one it produced', () => {
+    const item = { nextDueDate: '2026-02-28', cycle: 'monthly', dueDay: 31, history: paid('2026-01-31') };
+    assert.equal(isScheduledAfter(item, '2026-01-31'), true);
+    assert.equal(isScheduledAfter({ ...item, nextDueDate: '2026-03-31' }, '2026-02-28'), true);
+    assert.equal(isScheduledAfter({ ...item, nextDueDate: '2026-02-20', dueDay: 20 }, '2026-01-31'), false, 'the date was moved');
+    assert.equal(isScheduledAfter({ nextDueDate: '2026-02-20', cycle: 'monthly', dueDay: 20, history: paid('2026-01-05') }, '2026-01-05'), false,
+        'moved inside the same month');
+    assert.equal(isScheduledAfter({ ...item, cycle: 'quarterly' }, '2026-01-31'), false, 'the cycle was changed');
+    // Khoản cũ chưa lưu ngày gốc: lần trả trước đây tính theo ngày của chính kỳ đó.
+    const legacy = { nextDueDate: '2026-03-28', cycle: 'monthly', history: paid('2026-02-28', '2026-01-31') };
+    assert.equal(isScheduledAfter(legacy, '2026-02-28'), true);
+    assert.equal(isScheduledAfter({ ...legacy, nextDueDate: '2026-03-30' }, '2026-02-28'), false);
+    // Khoản đã trôi về 28 vừa được đưa lại ngày 31 ở lần trả này: vẫn hoàn tác được.
+    const recovered = { nextDueDate: '2026-04-30', cycle: 'monthly', dueDay: 31, history: paid('2026-03-28', '2026-02-28', '2026-01-31') };
+    assert.equal(isScheduledAfter(recovered, '2026-03-28'), true);
+    assert.equal(isScheduledAfter(item, 'không rõ'), false);
 });

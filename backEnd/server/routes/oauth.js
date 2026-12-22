@@ -19,15 +19,16 @@ const User = require('../models/User');
 const Invitation = require('../models/Invitation');
 const Wallet = require('../models/Wallet');
 const AuthSession = require('../models/AuthSession');
+const AuthThrottle = require('../models/AuthThrottle');
 const { protect } = require('../middleware/authMiddleware');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { createSession, setSession, revokeSession } = require('../utils/sessionSecurity');
-const { publicUser } = require('../utils/publicUser');
+const { PUBLIC_USER_FIELDS, publicUser } = require('../utils/publicUser');
 const { DEFAULT_SIDEBAR_PINNED_GROUPS } = require('../utils/cashFlowPreferences');
 const { PROVIDERS, providerConfig, enabledProviders, redirectBase, newAttempt, authorizationUrl, fetchProfile } = require('../utils/oauthProviders');
 const { writeTicket, readTicket, clearTicket } = require('../utils/oauthTickets');
 
-const USER_FIELDS = '+password +authVersion +oauth.googleId +oauth.facebookId';
+const USER_FIELDS = '+password +authVersion +pendingEmail +oauth.googleId +oauth.facebookId';
 const EXPIRED = 'Phiên liên kết đã hết hạn. Hãy đăng nhập lại bằng Google hoặc Facebook.';
 // Ngôn ngữ giao diện lúc bấm nút: tài khoản mới tạo qua Google/Facebook nhận thông báo bằng đúng ngôn ngữ đó.
 const LOCALES = ['vi', 'en', 'zh-CN'];
@@ -78,7 +79,7 @@ async function finishLink(req, res, config, attempt) {
     return linkResult(res, provider, null);
 }
 
-module.exports = function oauthRoutes({ consumeSecondFactor, TWO_FACTOR_FIELDS }) {
+module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooManyCodes, TWO_FACTOR_FIELDS }) {
     const router = express.Router();
 
     router.get('/providers', (req, res) => {
@@ -252,8 +253,7 @@ module.exports = function oauthRoutes({ consumeSecondFactor, TWO_FACTOR_FIELDS }
                 : Object.fromEntries(others.map(other => [field(other), user.oauth?.[other + 'Id'] ?? null]));
             const updated = await User.updateOne({ _id: user._id, [field(provider)]: sub, ...guard }, { $unset: { [field(provider)]: '' } });
             if (!updated.modifiedCount) return res.status(409).json({ success: false, message: 'Phiên đăng nhập đã thay đổi.' });
-            const fresh = await User.findById(user._id)
-                .select('name email avatar emailVerified preferences twoFactor.enabled ' + USER_FIELDS).lean();
+            const fresh = await User.findById(user._id).select(PUBLIC_USER_FIELDS).lean();
             return res.json({ success: true, message: UNLINKED[provider], user: publicUser(fresh) });
         } catch {
             console.error('[auth] oauth_unlink_failed');
@@ -275,17 +275,22 @@ module.exports = function oauthRoutes({ consumeSecondFactor, TWO_FACTOR_FIELDS }
                 (ticket.kind === 'totp' ? current !== ticket.sub : Boolean(current) && current !== ticket.sub)) return expired();
 
             if (ticket.kind === 'link') {
+                // Đây cũng là một lần đăng nhập bằng mật khẩu, nên dùng chung bộ đếm với /login.
+                if (!await AuthThrottle.take('login', user.email)) return tooManyLogins(res);
                 if (typeof password !== 'string' || !password || Buffer.byteLength(password, 'utf8') > 72 ||
                     !user.password || !await bcrypt.compare(password, user.password)) {
                     return res.status(401).json({ success: false, code: 'OAUTH_PASSWORD_INVALID', message: 'Mật khẩu không đúng.' });
                 }
+                await AuthThrottle.clear('login', user.email);
             }
             // Liên kết Google/Facebook không được trở thành đường vòng qua xác thực hai lớp.
             if (user.twoFactor?.enabled) {
                 if (totpCode === undefined || totpCode === null || totpCode === '') {
                     return res.status(401).json({ success: false, code: 'TOTP_REQUIRED', message: 'Nhập mã 6 số từ ứng dụng xác thực để tiếp tục.' });
                 }
-                if (!await consumeSecondFactor(user, totpCode)) {
+                const second = await checkSecondFactor(user, totpCode);
+                if (second === 'limited') return tooManyCodes(res);
+                if (second !== 'ok') {
                     return res.status(401).json({ success: false, code: 'TOTP_INVALID', message: 'Mã xác thực không đúng hoặc đã hết hạn.' });
                 }
             }

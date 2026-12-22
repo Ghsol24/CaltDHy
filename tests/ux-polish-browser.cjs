@@ -62,6 +62,8 @@ check('jar deposit dialog uses the themed wallet dropdown', async ({ browser, se
   await page.keyboard.press('ArrowDown');
   await expect(dialog.locator('.custom-wallet-menu')).toBeVisible();
   await page.keyboard.press('Home');
+  // The pointer still rests where MBbank was clicked, now over another wallet; it must not take the choice back.
+  await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await expect(trigger).toContainText('ZaloPay');
   // Typing an amount enables the confirm button and updates its label.

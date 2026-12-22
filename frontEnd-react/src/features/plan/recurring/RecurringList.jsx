@@ -1,6 +1,7 @@
 import React from 'react';
 import { isInstallmentEnded, isRecurringIncome } from '../../../utils/installmentTerm';
 import { formatCurrency, formatDate, getRecurringTier, parseDate } from '../../../utils/formatters';
+import { unpaidDueDates } from '../../../utils/recurringPeriod';
 import { CYCLE_SUFFIXES } from './recurringOptions';
 import { detectBrandInfo } from '../../../utils/brandDetection';
 import { translateLegacyText } from '../../../i18n/legacyTranslations';
@@ -11,7 +12,7 @@ import { MenuPopover } from '../../../components/ui/MenuPopover';
 
 // One row per item: name · category, then one line "Ngày 24 hằng tháng · còn 9 ngày · ZaloPay".
 // The wallet is plain text here; it is changed in the edit dialog, not by a stray tap (REC-02).
-export function RecurringList({ currentMonthStr, displayItems, handleDelete, handleOpenEdit, handlePay, handleToggle, isLoading, menuRef, menuTriggerRef, openActionMenuId, pendingActions, setOpenActionMenuId, wallets }) {
+export function RecurringList({ copy, currentMonthStr, displayItems, handleDelete, handleOpenEdit, handlePay, handleToggle, handleUndoPay, isLoading, menuRef, menuTriggerRef, openActionMenuId, pendingActions, setOpenActionMenuId, wallets }) {
   const { label, lang, t } = useTranslation();
   return (!isLoading && displayItems.length > 0 && (
     <div className="recurring-rows-list">
@@ -53,13 +54,16 @@ export function RecurringList({ currentMonthStr, displayItems, handleDelete, han
         // Xác nhận một chạm: chỉ hiện khi kỳ này đã tới gần (≤ 3 ngày), đến hạn hoặc quá hạn.
         const canQuickConfirm = isActive && !isEnded && !isPaidThisMonth && tierInfo.tier === 'danger';
 
+        // Nợ nhiều kỳ: nói rõ số kỳ, vì tổng "Còn phải trả" đếm đủ từng kỳ tới cuối tháng.
+        const unpaidPeriods = isIncome ? 0 : unpaidDueDates(item, `${currentMonthStr}-31`).length;
+
         const isMenuOpen = openActionMenuId === item.id;
         const pendingAction = pendingActions[item.id];
 
         return (
           <div
             key={item.id}
-            className={`recurring-row-card ${isIncome ? 'is-income' : ''} ${!isActive ? 'is-paused' : ''} ${isEnded ? 'is-ended' : ''} ${isMenuOpen ? 'has-open-dropdown' : ''} ${pendingAction ? 'is-processing' : ''}`}
+            className={`recurring-row-card ${isIncome ? 'is-income' : ''} ${!isActive ? 'is-paused' : ''} ${isEnded ? 'is-ended' : ''} ${pendingAction ? 'is-processing' : ''}`}
             aria-busy={Boolean(pendingAction)}
           >
             <div className="recurring-row-logo-col">
@@ -80,6 +84,12 @@ export function RecurringList({ currentMonthStr, displayItems, handleDelete, han
                 <span>{dayText}</span>
                 <span className="recurring-meta-sep" aria-hidden="true">·</span>
                 <span className={`recurring-status-text is-${status.tone}`}>{status.text}</span>
+                {unpaidPeriods > 1 && (
+                  <>
+                    <span className="recurring-meta-sep" aria-hidden="true">·</span>
+                    <span>{copy.unpaidPeriods(unpaidPeriods)}</span>
+                  </>
+                )}
                 {formattedEndDate && (
                   <>
                     <span className="recurring-meta-sep" aria-hidden="true">·</span>
@@ -145,6 +155,12 @@ export function RecurringList({ currentMonthStr, displayItems, handleDelete, han
                         ? (isPaidThisMonth ? 'Đánh dấu đã nhận kỳ tới' : 'Đánh dấu đã nhận kỳ này')
                         : (isPaidThisMonth ? 'Đánh dấu đã trả kỳ tới' : 'Đánh dấu đã trả kỳ này')}</span>
                     </button>
+                    {item.history?.[0]?.cycleDate && (
+                      <button type="button" className="actions-dropdown-item" role="menuitem" onClick={() => handleUndoPay(item)}>
+                        <Icon name="history" className="menu-action-icon" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        <span>{copy.undoLatest(isIncome)}</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="actions-dropdown-item"

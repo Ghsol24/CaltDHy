@@ -15,6 +15,8 @@ const Transaction = require('../models/Transaction');
 const TransactionRevision = require('../models/TransactionRevision');
 const FinanceSetting = require('../models/FinanceSetting');
 const User = require('../models/User');
+const AuthThrottle = require('../models/AuthThrottle');
+const PushSubscription = require('../models/PushSubscription');
 const totp = require('../utils/totp');
 const { getAllWalletBalances } = require('../utils/walletBalance');
 
@@ -242,7 +244,7 @@ describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency:
         assert.deepEqual(Object.values(await getAllWalletBalances(target.userId)).sort(), Object.values(await getAllWalletBalances(source.userId)).sort());
         assert.deepEqual(await snapshot(source), before, 'khôi phục không được đụng tài khoản nguồn');
 
-        await must(200, target.send('post', '/api/spending/reset-data', {}));
+        await must(200, target.send('post', '/api/spending/reset-data', { confirm: 'RESET' }));
         const cleared = await snapshot(target);
         for (const { backupKey, reset, zero } of FINANCIAL_DATA) {
             if (reset === 'delete') assert.equal(cleared[backupKey].length, 0, backupKey);
@@ -364,11 +366,77 @@ describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency:
         assert.equal((await signIn(c.email, { totpCode: recovery })).response.body.code, 'TOTP_INVALID');
         assert.equal((await signIn(c.email, { totpCode: 'x' })).response.body.code, 'TOTP_INVALID');
 
+        // P2-16: guesses are counted per account, whichever screen they are made on. The right password alone
+        // does not reset them, and neither does a code entered while the account is locked.
+        for (let i = 0; i < 8; i += 1) assert.equal((await signIn(c.email, { totpCode: wrong })).response.body.code, 'TOTP_INVALID');
+        for (const totpCode of [wrong, spare]) assert.equal((await signIn(c.email, { totpCode })).response.status, 429);
+        assert.equal((await signIn(c.email)).response.body.code, 'TOTP_REQUIRED');
+        assert.equal((await c.send('post', '/api/auth/2fa/disable', { currentPassword: PASSWORD, code: spare })).status, 429);
+        await AuthThrottle.deleteMany({});
+
         assert.equal((await c.send('post', '/api/auth/2fa/setup', { currentPassword: PASSWORD })).status, 409);
         assert.equal((await c.send('post', '/api/auth/2fa/disable', { currentPassword: PASSWORD, code: wrong })).status, 400);
         assert.equal((await c.send('post', '/api/auth/2fa/disable', { currentPassword: 'wrong-password-123', code: spare })).status, 400);
         assert.equal((await c.send('post', '/api/auth/2fa/disable', { currentPassword: PASSWORD, code: spare })).status, 200);
         assert.equal((await signIn(c.email)).response.status, 200);
         assert.equal((await c.agent.get('/api/auth/session')).body.user.twoFactorEnabled, false);
+    });
+
+    it('P3-1: deletes an account with everything it owns, only after password, 2FA and typed confirmation', async () => {
+        const { FINANCIAL_DATA, ACCOUNT_DATA } = require('../utils/userData');
+        const owned = [...FINANCIAL_DATA.map(({ model }) => ({ model, owner: 'userId' })), ...ACCOUNT_DATA];
+        const count = async userId => {
+            const id = new mongoose.Types.ObjectId(userId), counts = {};
+            for (const { model, owner } of owned) counts[model.modelName] = await model.collection.countDocuments({ [owner]: id });
+            counts.User = await User.countDocuments({ _id: id });
+            return counts;
+        };
+        const fill = async c => {
+            const walletId = await wallet(c), date = '2025-12-20', month = new Date().toISOString().slice(0, 7);
+            const made = await c.send('post', '/api/spending', { type: 'expense', amount: 50000, walletId, category: 'Food', date });
+            for (const [method, url, body] of [
+                ['put', '/api/spending/' + made.body.data.id, { type: 'expense', amount: 60000, walletId, category: 'Food', date }],
+                ['put', '/api/spending/budget', { month, budgets: { Food: 900000 } }],
+                ['post', '/api/jars', { name: 'Du lịch', target: 5000000, current: 0 }],
+                ['post', '/api/jars/installments', { name: 'Tiền nhà', amount: 100000, cycle: 'monthly', nextDueDate: '2026-01-05', walletId, category: 'Housing' }],
+                ['post', '/api/debts', { direction: 'lent', person: 'An', amount: 100000, startDate: date }]]) {
+                const response = await c.send(method, url, body);
+                assert.ok(response.status < 300, url + ' ' + JSON.stringify(response.body));
+            }
+            await PushSubscription.create({ userId: c.userId, endpoint: 'https://fcm.googleapis.com/fcm/send/' + crypto.randomUUID() });
+        };
+        const c = await client('Leaving'), other = await client('Staying');
+        await fill(c); await fill(other);
+        const setup = await c.send('post', '/api/auth/2fa/setup', { currentPassword: PASSWORD });
+        const { recoveryCodes } = (await c.send('post', '/api/auth/2fa/enable', { code: totp.codeAt(setup.body.secret, totp.currentStep()) })).body;
+        const before = await count(c.userId), othersBefore = await count(other.userId);
+        for (const name of ['Transaction', 'TransactionRevision', 'Budget', 'Wallet', 'Jar', 'Installment', 'Debt', 'AuthSession',
+            'PushSubscription', 'IdempotencyReceipt', 'MoneyLock', 'User']) assert.ok(before[name] > 0, name + ' must have something to delete');
+
+        const remove = body => c.send('delete', '/api/auth/account', body);
+        const [code, spare] = recoveryCodes;
+        for (const [body, expected] of [[{ currentPassword: PASSWORD, code }, undefined], [{ currentPassword: PASSWORD, code, confirm: 'delete' }, undefined],
+            [{ currentPassword: 'wrong-password-123', code, confirm: 'DELETE' }, undefined], [{ currentPassword: PASSWORD, confirm: 'DELETE' }, 'TOTP_REQUIRED'],
+            [{ currentPassword: PASSWORD, code: 'x', confirm: 'DELETE' }, 'TOTP_INVALID']]) {
+            const refused = await remove(body);
+            assert.deepEqual([refused.status, refused.body.code], [400, expected], JSON.stringify(body));
+        }
+
+        // The last step fails: every earlier deletion is undone.
+        const deleteOne = User.deleteOne, log = console.error;
+        User.deleteOne = () => { throw new Error('Synthetic failure'); };
+        console.error = () => {};
+        try { assert.equal((await remove({ currentPassword: PASSWORD, code, confirm: 'DELETE' })).status, 500); }
+        finally { User.deleteOne = deleteOne; console.error = log; }
+        assert.deepEqual(await count(c.userId), before);
+        assert.equal((await c.agent.get('/api/auth/session')).status, 200);
+
+        const removed = await remove({ currentPassword: PASSWORD, code: spare, confirm: 'DELETE' });
+        assert.equal(removed.status, 200, JSON.stringify(removed.body));
+        assert.ok(removed.headers['set-cookie'].some(value => /^caltdhy_session=;/.test(value)));
+        for (const [name, left] of Object.entries(await count(c.userId))) assert.equal(left, 0, name);
+        assert.deepEqual(await count(other.userId), othersBefore, 'nobody else loses anything');
+        assert.equal((await c.agent.get('/api/auth/session')).status, 401);
+        assert.equal((await signIn(c.email)).response.status, 401);
     });
 });

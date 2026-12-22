@@ -14,19 +14,31 @@ function parseTransactionDate(date) {
     return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date ? null : parsed;
 }
 
-// `unchangedDate` lets an edit keep a legacy future date (created before this rule)
-// so notes/amounts of old records stay editable; any other future date is rejected.
-function validateTransactionPayload({ type, amount, category, date }, { unchangedDate = null } = {}) {
+const MIN_TRANSACTION_DATE = '2000-01-01';
+const MAX_DESC_LENGTH = 200;
+const MAX_CATEGORY_LENGTH = 50;
+const MAX_CATEGORIES = 100;
+
+/**
+ * `unchanged` là bản đang có khi sửa: giao dịch cũ có thể vượt các giới hạn đặt ra sau nó (ngày tương lai, mô tả dài…),
+ * nên trường nào giữ nguyên giá trị thì không bị xét lại, để vẫn sửa được số tiền hay ghi chú.
+ * @param {{ type?: any, amount?: any, category?: any, date?: any, desc?: any }} payload
+ * @param {{ unchanged?: { date?: string, category?: string, desc?: string } }} [options]
+ */
+function validateTransactionPayload({ type, amount, category, date, desc }, { unchanged = {} } = {}) {
     if (!type || amount === undefined || amount === null || !category || !date) {
         return 'Vui lòng điền đầy đủ các thông tin bắt buộc.';
     }
     if (!['income', 'expense', 'transfer'].includes(type)) return 'Loại giao dịch không hợp lệ.';
     if (!isValidVNDAmount(amount)) return 'Số tiền phải là số nguyên lớn hơn 0 (VNĐ không có phần thập phân).';
     if (typeof category !== 'string' || !category.trim()) return 'Danh mục không hợp lệ.';
+    if (category.trim().length > MAX_CATEGORY_LENGTH && category.trim() !== unchanged.category) return 'Tên danh mục tối đa 50 ký tự.';
+    if (typeof desc === 'string' && desc.trim().length > MAX_DESC_LENGTH && desc.trim() !== unchanged.desc) return 'Mô tả tối đa 200 ký tự.';
     if (!parseTransactionDate(date)) return 'Định dạng ngày không hợp lệ (YYYY-MM-DD).';
-    if (date > getVietnamTodayString() && date !== unchangedDate) {
+    if (date > getVietnamTodayString() && date !== unchanged.date) {
         return 'Không thể ghi giao dịch cho ngày trong tương lai. Vui lòng chọn hôm nay hoặc một ngày đã qua.';
     }
+    if (date < MIN_TRANSACTION_DATE && date !== unchanged.date) return 'Ngày giao dịch phải từ 01/01/2000.';
     return null;
 }
 
@@ -92,6 +104,8 @@ async function validateTransactionOwnership({ jarId, installmentId, userId }) {
 }
 
 module.exports = {
+    MAX_CATEGORY_LENGTH,
+    MAX_CATEGORIES,
     isValidObjectId,
     parseTransactionDate,
     validateTransactionPayload,

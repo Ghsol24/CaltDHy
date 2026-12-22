@@ -8,7 +8,8 @@ import { spendingService } from '../../services/spendingService';
 import { useTranslation } from '../../i18n/useTranslation';
 import { formatCurrency, formatDate, getLocalDateString, getLocalMonthString } from '../../utils/formatters';
 import { forecastMonthEnd, monthRunway, PACE_FROM_DAY } from '../../utils/forecast';
-import { isInstallmentEnded, isRecurringIncome } from '../../utils/installmentTerm';
+import { isRecurringIncome } from '../../utils/installmentTerm';
+import { unpaidDueDates } from '../../utils/recurringPeriod';
 import { getForecastCopy } from './forecastCopy';
 import { RunwayChart } from './RunwayChart';
 import { markerFits } from './runwayGeometry';
@@ -26,6 +27,7 @@ export function ForecastSlip() {
   const copy = getForecastCopy(lang);
   const userId = useAuthStore((state) => state.user?.id);
   const transactions = useTransactionStore((state) => state.transactions);
+  const hasLoadedTransactions = useTransactionStore((state) => state.hasLoadedTransactions);
   const wallets = useWalletStore((state) => state.wallets);
   const jars = useJarStore((state) => state.jars);
   const installments = useJarStore((state) => state.installments);
@@ -37,13 +39,16 @@ export function ForecastSlip() {
   const [expectedDays, setExpectedDays] = useState(() => (expectedCache.key === cacheKey ? expectedCache.days : null));
 
   useEffect(() => {
+    // Mở app ở bất kỳ trang nào, SpendingPage cũng dựng Trang chủ một nhịp trước khi hiện khung chờ, nên hỏi
+    // ngay ở lần dựng đó là hỏi thừa. Chưa có giao dịch thì cũng chưa có gì để dự báo.
+    if (!hasLoadedTransactions) return undefined;
     let active = true;
     spendingService.getExpectedDays(month).then((response) => {
       expectedCache = { key: cacheKey, days: response.data || [] };
       if (active) setExpectedDays(expectedCache.days);
     }).catch(() => { if (active) setExpectedDays((days) => days || []); });
     return () => { active = false; };
-  }, [month, cacheKey]);
+  }, [hasLoadedTransactions, month, cacheKey]);
 
   const { forecast, runway } = useMemo(() => {
     const now = new Date(`${today}T12:00:00`);
@@ -52,9 +57,8 @@ export function ForecastSlip() {
   }, [transactions, wallets, jars, installments, expectedDays, today]);
 
   // Khoản đã tới hạn mà chưa xác nhận không nằm trong đường tiền (chỉ vẽ từ ngày mai), nên phải nói riêng.
-  const overdueCount = useMemo(() => (installments || []).filter((item) => item.isActive !== false && item.active !== false
-    && item.nextDueDate && item.nextDueDate.slice(0, 10) <= today && !isInstallmentEnded(item) && !isRecurringIncome(item)).length,
-  [installments, today]);
+  const overdueCount = useMemo(() => (installments || [])
+    .filter((item) => !isRecurringIncome(item) && unpaidDueDates(item, today).length > 0).length, [installments, today]);
 
   const { mode, early, paced, points, safePace } = runway;
   const { upcoming } = forecast;

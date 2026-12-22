@@ -6,7 +6,7 @@ const vi = {
   back: 'Quay lại', updatedLabel: 'Cập nhật lần cuối', otherDoc: { privacy: 'Xem Điều khoản sử dụng', terms: 'Xem Chính sách quyền riêng tư' },
   contactLabel: 'Liên hệ',
   privacy: {
-    title: 'Chính sách', highlight: 'quyền riêng tư', updated: '16/11/2026',
+    title: 'Chính sách', highlight: 'quyền riêng tư', updated: '22/12/2026',
     intro: 'CaltDHy là ứng dụng quản lý tài chính cá nhân. Trang này giải thích chúng tôi thu thập dữ liệu nào, dùng để làm gì và bạn kiểm soát nó ra sao.',
     sections: [
       { h: '1. Dữ liệu chúng tôi thu thập', list: [
@@ -28,19 +28,20 @@ const vi = {
         'Để vận hành dịch vụ, dữ liệu được lưu và xử lý bởi các nhà cung cấp hạ tầng (máy chủ, cơ sở dữ liệu, gửi email) theo đúng mục đích vận hành. Chúng tôi chỉ chia sẻ dữ liệu khi pháp luật yêu cầu.',
       ] },
       { h: '5. Cookie và lưu trữ trên thiết bị', p: [
-        'CaltDHy dùng cookie phiên đăng nhập (httpOnly) để giữ bạn đăng nhập và bảo vệ chống giả mạo yêu cầu, cùng bộ nhớ trình duyệt để nhớ ngôn ngữ và giao diện. Chúng tôi không dùng cookie quảng cáo hay công cụ theo dõi của bên thứ ba.',
+        'CaltDHy dùng cookie phiên đăng nhập (httpOnly) để giữ bạn đăng nhập (tối đa 7 ngày sau lần dùng gần nhất, tổng cộng không quá 30 ngày) và bảo vệ chống giả mạo yêu cầu, cùng bộ nhớ trình duyệt để nhớ ngôn ngữ và giao diện. Chúng tôi không dùng cookie quảng cáo hay công cụ theo dõi của bên thứ ba.',
       ] },
       { h: '6. Quyền của bạn và thời gian lưu trữ', list: [
         'Xem và sửa dữ liệu ngay trong ứng dụng; xuất dữ liệu giao dịch trong Cài đặt → Dữ liệu & sao lưu.',
         'Gỡ liên kết Google hoặc Facebook, tắt nhắc nhở và đăng xuất khỏi các thiết bị bất cứ lúc nào.',
-        'Yêu cầu xóa tài khoản và toàn bộ dữ liệu liên quan qua mục Liên hệ bên dưới. Chúng tôi giữ dữ liệu chừng nào tài khoản còn tồn tại và xóa sau khi xử lý yêu cầu của bạn.',
+        'Tự xóa tài khoản và toàn bộ dữ liệu trong Cài đặt → Dữ liệu & sao lưu → Vùng nguy hiểm. Dữ liệu bị xóa ngay khỏi hệ thống và không khôi phục được, nên hãy tải bản sao lưu trước nếu cần.',
+        'Chúng tôi giữ dữ liệu chừng nào tài khoản còn tồn tại. Nếu không đăng nhập được để tự xóa, hãy gửi yêu cầu qua mục Liên hệ bên dưới.',
       ] },
       { h: '7. Trẻ em', p: ['CaltDHy không dành cho người dưới 13 tuổi và chúng tôi không cố ý thu thập dữ liệu của trẻ em.'] },
       { h: '8. Thay đổi chính sách', p: ['Khi chính sách thay đổi, chúng tôi cập nhật ngày ở đầu trang. Thay đổi quan trọng sẽ được thông báo trong ứng dụng hoặc qua email.'] },
     ],
   },
   terms: {
-    title: 'Điều khoản', highlight: 'sử dụng', updated: '16/11/2026',
+    title: 'Điều khoản', highlight: 'sử dụng', updated: '22/12/2026',
     intro: 'Khi tạo tài khoản hoặc dùng CaltDHy, bạn đồng ý với các điều khoản dưới đây.',
     sections: [
       { h: '1. Dịch vụ', p: ['CaltDHy giúp bạn ghi chép thu chi và theo dõi tài chính cá nhân. Ứng dụng không phải là ngân hàng, không giữ hay chuyển tiền của bạn và không đưa ra tư vấn tài chính, đầu tư hay thuế.'] },
@@ -54,7 +55,7 @@ const vi = {
       { h: '5. Độ chính xác và giới hạn trách nhiệm', p: [
         'Các số liệu, biểu đồ và dự báo chỉ dựa trên dữ liệu bạn nhập và mang tính tham khảo. Dịch vụ được cung cấp “như hiện có”, có thể gián đoạn hoặc có lỗi. Trong phạm vi pháp luật cho phép, chúng tôi không chịu trách nhiệm cho tổn thất gián tiếp phát sinh từ việc dùng hoặc không thể dùng dịch vụ.',
       ] },
-      { h: '6. Chấm dứt', p: ['Bạn có thể ngừng dùng dịch vụ và yêu cầu xóa tài khoản bất cứ lúc nào. Chúng tôi có thể tạm khóa hoặc đóng tài khoản vi phạm điều khoản này.'] },
+      { h: '6. Chấm dứt', p: ['Bạn có thể ngừng dùng dịch vụ và tự xóa tài khoản trong Cài đặt bất cứ lúc nào. Chúng tôi có thể tạm khóa hoặc đóng tài khoản vi phạm điều khoản này.'] },
       { h: '7. Thay đổi điều khoản', p: ['Chúng tôi có thể cập nhật điều khoản này. Việc tiếp tục dùng CaltDHy sau khi thay đổi có hiệu lực nghĩa là bạn chấp nhận bản mới.'] },
     ],
   },
@@ -64,7 +65,7 @@ const en = {
   back: 'Back', updatedLabel: 'Last updated', otherDoc: { privacy: 'View Terms of Service', terms: 'View Privacy Policy' },
   contactLabel: 'Contact',
   privacy: {
-    title: 'Privacy', highlight: 'policy', updated: 'November 16, 2026',
+    title: 'Privacy', highlight: 'policy', updated: 'December 22, 2026',
     intro: 'CaltDHy is a personal finance app. This page explains what data we collect, what we use it for and how you stay in control.',
     sections: [
       { h: '1. Data we collect', list: [
@@ -86,19 +87,20 @@ const en = {
         'To run the service, data is stored and processed by infrastructure providers (hosting, database, email delivery) solely for that purpose. We disclose data otherwise only when the law requires it.',
       ] },
       { h: '5. Cookies and on-device storage', p: [
-        'CaltDHy uses an httpOnly session cookie to keep you signed in and guard against request forgery, plus browser storage to remember your language and theme. We use no advertising cookies or third-party trackers.',
+        'CaltDHy uses an httpOnly session cookie to keep you signed in (up to 7 days after your last visit, 30 days at most) and guard against request forgery, plus browser storage to remember your language and theme. We use no advertising cookies or third-party trackers.',
       ] },
       { h: '6. Your rights and retention', list: [
         'View and edit your data in the app, and export your transactions in Settings → Data & backup.',
         'Unlink Google or Facebook, turn reminders off and sign out of devices at any time.',
-        'Ask us to delete your account and all related data using the Contact section below. We keep data while your account exists and delete it after handling your request.',
+        'Delete your account and all of its data yourself in Settings → Data & backup → Danger zone. It is removed from our system right away and cannot be recovered, so download a backup first if you need one.',
+        'We keep data while your account exists. If you cannot sign in to delete it yourself, ask us using the Contact section below.',
       ] },
       { h: '7. Children', p: ['CaltDHy is not for children under 13 and we do not knowingly collect their data.'] },
       { h: '8. Changes', p: ['When this policy changes we update the date above. Significant changes are announced in the app or by email.'] },
     ],
   },
   terms: {
-    title: 'Terms of', highlight: 'service', updated: 'November 16, 2026',
+    title: 'Terms of', highlight: 'service', updated: 'December 22, 2026',
     intro: 'By creating an account or using CaltDHy you agree to the terms below.',
     sections: [
       { h: '1. The service', p: ['CaltDHy helps you record income and spending and track your personal finances. It is not a bank, does not hold or move your money and does not give financial, investment or tax advice.'] },
@@ -112,7 +114,7 @@ const en = {
       { h: '5. Accuracy and liability', p: [
         'Figures, charts and forecasts rely on the data you enter and are for reference only. The service is provided “as is” and may be interrupted or contain errors. To the extent the law allows, we are not liable for indirect losses arising from using or being unable to use the service.',
       ] },
-      { h: '6. Ending use', p: ['You may stop using the service and ask us to delete your account at any time. We may suspend or close accounts that breach these terms.'] },
+      { h: '6. Ending use', p: ['You may stop using the service and delete your account in Settings at any time. We may suspend or close accounts that breach these terms.'] },
       { h: '7. Changes', p: ['We may update these terms. Continuing to use CaltDHy after a change takes effect means you accept the new version.'] },
     ],
   },
@@ -123,7 +125,7 @@ const zhCN = {
   back: '返回', updatedLabel: '最后更新', otherDoc: { privacy: '查看使用条款', terms: '查看隐私政策' },
   contactLabel: '联系我们',
   privacy: {
-    title: '隐私政策', highlight: '', updated: '2026 年 11 月 16 日',
+    title: '隐私政策', highlight: '', updated: '2026 年 12 月 22 日',
     intro: 'CaltDHy 是一款个人财务管理应用。本页说明我们收集哪些数据、用于什么目的，以及你如何掌控这些数据。',
     sections: [
       { h: '1. 我们收集的数据', list: [
@@ -145,19 +147,20 @@ const zhCN = {
         '为运行本服务，数据由基础设施提供方（服务器托管、数据库、邮件发送）存储和处理，且仅用于此目的。除法律要求外，我们不会以其他方式披露数据。',
       ] },
       { h: '5. Cookie 与设备本地存储', p: [
-        'CaltDHy 使用 httpOnly 会话 Cookie 保持你的登录状态并防范跨站请求伪造，同时使用浏览器存储记住你的语言与主题。我们不使用广告 Cookie 或第三方追踪器。',
+        'CaltDHy 使用 httpOnly 会话 Cookie 保持你的登录状态（最后一次使用后最长 7 天，总计不超过 30 天）并防范跨站请求伪造，同时使用浏览器存储记住你的语言与主题。我们不使用广告 Cookie 或第三方追踪器。',
       ] },
       { h: '6. 你的权利与数据保留', list: [
         '在应用中查看和编辑你的数据，并在“设置 → 数据与备份”中导出交易记录。',
         '随时解除 Google 或 Facebook 关联、关闭提醒并退出各设备上的登录。',
-        '可通过下方联系方式要求删除你的账户及全部相关数据。账户存续期间我们会保留数据，处理你的请求后即予以删除。',
+        '你可以在“设置 → 数据与备份 → 危险区域”中自行删除账户及全部数据。数据会立即从我们的系统中删除且无法恢复，如有需要请先下载备份。',
+        '账户存续期间我们会保留数据。如果你无法登录自行删除，请通过下方联系方式提出请求。',
       ] },
       { h: '7. 儿童', p: ['CaltDHy 不面向 13 岁以下儿童，我们也不会有意收集其数据。'] },
       { h: '8. 政策变更', p: ['本政策变更时，我们会更新上方日期。重大变更将通过应用内或邮件通知。'] },
     ],
   },
   terms: {
-    title: '使用条款', highlight: '', updated: '2026 年 11 月 16 日',
+    title: '使用条款', highlight: '', updated: '2026 年 12 月 22 日',
     intro: '创建账户或使用 CaltDHy，即表示你同意以下条款。',
     sections: [
       { h: '1. 服务内容', p: ['CaltDHy 帮助你记录收入与支出、跟踪个人财务。它不是银行，不持有也不转移你的资金，也不提供财务、投资或税务建议。'] },
@@ -171,7 +174,7 @@ const zhCN = {
       { h: '5. 准确性与责任', p: [
         '数字、图表与预测基于你录入的数据，仅供参考。本服务按“现状”提供，可能出现中断或错误。在法律允许的范围内，我们不对因使用或无法使用本服务而产生的间接损失承担责任。',
       ] },
-      { h: '6. 停止使用', p: ['你可以随时停止使用本服务并要求删除账户。对于违反本条款的账户，我们可能暂停或关闭。'] },
+      { h: '6. 停止使用', p: ['你可以随时停止使用本服务，并在设置中自行删除账户。对于违反本条款的账户，我们可能暂停或关闭。'] },
       { h: '7. 条款变更', p: ['我们可能更新本条款。变更生效后继续使用 CaltDHy，即表示你接受新版本。'] },
     ],
   },

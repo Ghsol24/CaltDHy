@@ -5,6 +5,7 @@ import { useJarStore } from '../../stores/useJarStore';
 import { BUDGET_WARN_PERCENT, calculateMonthlyStats, getBudgetStatus } from '../../utils/financeMath';
 import { formatCurrency, getLocalMonthString, getDueStatus } from '../../utils/formatters';
 import { isInstallmentEnded, isRecurringIncome } from '../../utils/installmentTerm';
+import { getRecurringStatus } from '../../utils/recurringPeriod';
 import { useTranslation } from '../../i18n/useTranslation';
 import { HomeOnboardingCard } from './HomeOnboardingCard';
 import { useHomeOnboarding } from './useHomeOnboarding';
@@ -282,19 +283,9 @@ export const HomeQuickLinks = React.memo(function HomeQuickLinks() {
 
   const upcomingCount = React.useMemo(() => (installments || []).filter((item) => {
     if (item.active === false || isInstallmentEnded(item) || isRecurringIncome(item)) return false;
-
-    // 1. Đã thanh toán trong tháng hiện tại chưa
-    const isPaidInMonth = Array.isArray(item.history) && item.history.some(
-      (h) => h && typeof h.paidDate === 'string' && h.paidDate.startsWith(currentMonthPrefix)
-    );
-    if (isPaidInMonth) return false;
-
-    // 2. Kiểm tra hạn thanh toán: đến hạn trong tháng này (hoặc quá hạn) hoặc sắp tới hạn trong 7 ngày tới
-    const due = getDueStatus(item.nextDueDate);
-    const dueMonth = item.nextDueDate ? String(item.nextDueDate).slice(0, 7) : '';
-    const isDueThisMonth = dueMonth ? dueMonth <= currentMonthPrefix : true;
-
-    return isDueThisMonth || due.isSoon;
+    const status = getRecurringStatus(item, currentMonthPrefix);
+    // Chưa trả kỳ tháng này, hoặc kỳ đầu tháng sau chỉ còn 7 ngày.
+    return status === 'unpaid' || (status === 'later' && getDueStatus(item.nextDueDate).isSoon);
   }).length, [installments, currentMonthPrefix]);
   const jarsCount = (jars || []).length;
 

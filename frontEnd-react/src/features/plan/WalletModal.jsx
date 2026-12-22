@@ -5,6 +5,7 @@ import { useToastStore } from '../../stores/useToastStore';
 import { FormDialog, DialogBody, DialogFooter } from '../../components/ui/FormDialog';
 import { FormField } from '../../components/ui/FormField';
 import { Button } from '../../components/ui/Button';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { formatCurrency, formatInputNumber } from '../../utils/formatters';
 import { WalletOutlineIcon } from './WalletsTab';
 
@@ -381,12 +382,7 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
             </div>
 
             {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
-            {errorMsg && (
-              <div className="txn-error-banner" role="alert">
-                <Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            <FormErrorBanner message={errorMsg} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
           </DialogBody>
 
           <DialogFooter>

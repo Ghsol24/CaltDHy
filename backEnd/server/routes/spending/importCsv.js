@@ -6,7 +6,7 @@ const { financialRequest } = require('../../utils/financialRequest');
 const Transaction = require('../../models/Transaction');
 const Wallet = require('../../models/Wallet');
 const Category = require('../../models/Category');
-const { isValidObjectId, parseTransactionDate, validateTransactionPayload } = require('./validation');
+const { MAX_CATEGORIES, isValidObjectId, parseTransactionDate, validateTransactionPayload } = require('./validation');
 
 // =============================================
 // POST /api/spending/import – Nhập nhiều giao dịch thu/chi vào một ví (từ CSV đã đọc ở client)
@@ -35,8 +35,7 @@ router.post('/import', financialRequest(async (req, res) => {
             const valid = row && typeof row === 'object' && !Array.isArray(row) &&
                 ['income', 'expense'].includes(row.type) &&
                 !validateTransactionPayload(row) &&
-                row.category.trim().length <= 50 &&
-                (row.desc === undefined || (typeof row.desc === 'string' && row.desc.length <= 200));
+                (row.desc === undefined || typeof row.desc === 'string');
             if (!valid) { invalidRows.push(index + 1); return null; }
             return { type: row.type, amount: row.amount, category: row.category.trim(),
                 date: row.date, desc: typeof row.desc === 'string' ? row.desc.trim() : '' };
@@ -61,12 +60,14 @@ router.post('/import', financialRequest(async (req, res) => {
         }
 
         if (accepted.length) {
-            await Transaction.create(accepted.map(row => ({
+            // Một lệnh ghi cho cả file (P2-14). insertMany vẫn kiểm schema và chạy hook pre('validate') của từng giao
+            // dịch trước khi ghi, và tự dùng phiên transaction của financialRequest.
+            await Transaction.insertMany(accepted.map(row => ({
                 userId: req.user.id, walletId, type: row.type, amount: row.amount, fee: 0,
                 category: row.category, desc: row.desc, date: parseTransactionDate(row.date)
             })), { ordered: true });
-            for (const category of new Set(accepted.map(row => row.category))) {
-                await Category.ensureCategorySafe(req.user.id, category);
+            if (!await Category.ensureCategories(req.user.id, accepted.filter(row => row.type === 'expense').map(row => row.category), MAX_CATEGORIES)) {
+                return res.status(400).json({ success: false, message: 'Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.' });
             }
         }
         res.status(201).json({ success: true, message: 'Đã nhập giao dịch từ file.',

@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { ImportCsvDialog } from './ImportCsvDialog';
 import { RestoreBackupPanel } from './RestoreBackupPanel';
 import { SettingsGroup, SettingsRow, SettingsRowPanel } from './SettingsRow';
+import { getSecurityCopy } from './securityCopy';
 import { useTranslation } from '../../../i18n/useTranslation';
 
 /** Dữ liệu & sao lưu: mỗi việc một hàng bấm được; phần xoá dữ liệu tách thành nhóm riêng ở cuối. */
-export function SettingsDataTab({ activeTab, exportError, handleExportData, isExporting, setIsResetDialogOpen, setResetConfirmInput, setResetError }) {
-  const { t } = useTranslation();
+export function SettingsDataTab({ activeTab, exportError, handleExportData, isExporting, onDeleteAccount, setIsResetDialogOpen, setResetConfirmInput, setResetError }) {
+  const { t, lang } = useTranslation();
+  const copy = getSecurityCopy(lang);
   const [isImportOpen, setIsImportOpen] = useState(false);
   if (activeTab !== 'data') return null;
   return (
@@ -34,6 +36,7 @@ export function SettingsDataTab({ activeTab, exportError, handleExportData, isEx
             setResetError('');
             setIsResetDialogOpen(true);
           }} />
+        <SettingsRow icon="trash" tone="danger" title={copy.deleteTitle} hint={copy.deleteHint} onClick={onDeleteAccount} />
       </SettingsGroup>
     </div>
   );

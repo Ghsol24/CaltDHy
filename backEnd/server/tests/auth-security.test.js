@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
 const request = require('supertest');
+const bcrypt = require('bcryptjs');
 const nodemailer = require('nodemailer');
 const { MongoMemoryReplSet } = require('mongodb-memory-server');
 process.env.NODE_ENV = 'test';
@@ -16,7 +17,9 @@ for (const key of ['MONGODB_URI', 'GMAIL_USER', 'GMAIL_PASS', 'BREVO_API_KEY', '
 const app = require('../server');
 const User = require('../models/User');
 const AuthSession = require('../models/AuthSession');
+const AuthThrottle = require('../models/AuthThrottle');
 const security = require('../utils/sessionSecurity');
+const totp = require('../utils/totp');
 const password = 'Synthetic-password-1234';
 const defaultNotifications = { dueEmail: false, inactivityEmail: false, dailyReminder: { enabled: false, hour: 21 },
     locale: 'vi', emailPausedUntil: null, promptDismissed: false };
@@ -47,6 +50,29 @@ async function account() {
     return c;
 }
 
+/** Runs `work` with a fake mailbox; every message the app sends lands in the array it receives. */
+async function withMailbox(work) {
+    const original = nodemailer.createTransport, mails = [];
+    process.env.CLIENT_URL = 'http://127.0.0.1:24127';
+    process.env.GMAIL_USER = 'sender@example.test'; process.env.GMAIL_PASS = 'synthetic-mail-secret';
+    nodemailer.createTransport = () => ({ async sendMail(mail) { mails.push(mail); } });
+    try { return await work(mails); } finally {
+        nodemailer.createTransport = original;
+        for (const key of ['CLIENT_URL', 'GMAIL_USER', 'GMAIL_PASS']) delete process.env[key];
+    }
+}
+/** The token carried by the newest link sent to `to`. */
+function lastToken(mails, to, path) {
+    const links = mails.filter(mail => mail.to === to).map(mail => /href="([^"]+)"/.exec(mail.html)?.[1])
+        .filter(Boolean).map(href => new URL(href.replaceAll('&amp;', '&'))).filter(url => url.pathname === path);
+    assert.ok(links.length, 'no ' + path + ' link was sent to the expected mailbox');
+    assert.equal(links.at(-1).searchParams.get('email'), to);
+    return links.at(-1).searchParams.get('token');
+}
+
+/** As if the pause required between two emails to the same address had passed. */
+const afterMailPause = () => AuthThrottle.updateMany({}, { $set: { nextAt: new Date(0) } });
+
 describe('Account security regressions', { concurrency: false }, () => {
     let db;
     before(async () => {
@@ -68,23 +94,131 @@ describe('Account security regressions', { concurrency: false }, () => {
         assert.equal(await User.countDocuments({ email }), 0);
     });
 
-    it('changing sensitive profile fields requires the current password and revokes other sessions', async () => {
+    it('changing sensitive profile fields requires the current password and revokes other sessions', () => withMailbox(async mails => {
         const c = await account(), second = await anonymous();
         assert.equal((await second.send('post', 'login', { email: c.email, password })).status, 200);
         const email = crypto.randomUUID() + '@example.test';
         assert.equal((await c.send('put', 'profile', { email })).status, 400);
-        assert.equal((await User.findById(c.userId)).email, c.email);
+        assert.equal((await c.send('put', 'profile', { email, currentPassword: password + '-wrong' })).status, 400);
+        assert.equal(mails.length, 0);
         const changed = await c.send('put', 'profile', { email, currentPassword: password, newPassword: password + '-new' });
         assert.equal(changed.status, 200);
-        assert.equal(changed.body.user.emailVerified, false);
+        assert.deepEqual([changed.body.user.email, changed.body.user.pendingEmail], [c.email, email]);
         assert.equal((await c.agent.get('/api/auth/session')).status, 200);
         assert.equal((await second.agent.get('/api/auth/session')).status, 401);
         const fresh = await anonymous();
-        assert.equal((await fresh.send('post', 'login', { email, password })).status, 401);
-        assert.equal((await fresh.send('post', 'login', { email, password: password + '-new' })).status, 200);
+        assert.equal((await fresh.send('post', 'login', { email: c.email, password })).status, 401);
+        assert.equal((await fresh.send('post', 'login', { email: c.email, password: password + '-new' })).status, 200);
+    }));
+
+    it('P0-1: a new email replaces the old one only after the link sent to it is used, once', () => withMailbox(async mails => {
+        const c = await account(), email = crypto.randomUUID() + '@example.test';
+        assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200);
+        const asked = await c.send('put', 'profile', { email: email.toUpperCase(), currentPassword: password });
+        assert.deepEqual([asked.status, asked.body.user.email, asked.body.user.pendingEmail], [200, c.email, email]);
+        assert.equal((await c.agent.get('/api/auth/session')).body.user.pendingEmail, email);
+        assert.equal((await (await anonymous()).send('post', 'login', { email, password })).status, 401);
+
+        const mail = mails.at(-1), token = lastToken(mails, email, '/verify-email');
+        assert.equal(mail.to, email);
+        // Someone else may own this mailbox: no free text chosen by the account, and the old address stays masked.
+        for (const secret of ['Synthetic', c.email]) assert.equal((mail.html + mail.text + mail.subject).includes(secret), false);
+        const stored = await User.findById(c.userId).select('+pendingEmailToken').lean();
+        assert.equal(stored.pendingEmailToken, crypto.createHash('sha256').update(token).digest('hex'));
+
+        const anyone = await anonymous();
+        assert.equal((await anyone.send('post', 'verify-email', { email: c.email, token })).status, 400);
+        assert.equal((await anyone.send('post', 'verify-email', { email, token })).status, 200);
+        assert.equal((await anyone.send('post', 'verify-email', { email, token })).status, 400);
+        const session = await c.agent.get('/api/auth/session');
+        assert.deepEqual([session.body.user.email, session.body.user.emailVerified, session.body.user.pendingEmail], [email, true, null]);
+        assert.equal((await anyone.send('post', 'login', { email: c.email, password })).status, 401);
+        assert.equal((await anyone.send('post', 'login', { email, password })).status, 200);
+        assert.equal((await User.findById(c.userId).select('+resetPasswordToken').lean()).resetPasswordToken, undefined);
+    }));
+
+    it('P0-1: a link sent to the current mailbox cannot confirm a different, pending address', () => withMailbox(async mails => {
+        const c = await account(), victim = crypto.randomUUID() + '@example.test';
+        assert.equal((await c.send('put', 'profile', { email: victim, currentPassword: password })).status, 200);
+        assert.equal((await c.send('post', 'resend-verification', { email: c.email })).status, 200);
+        const mine = lastToken(mails, c.email, '/verify-email');
+        assert.equal((await c.send('post', 'verify-email', { email: victim, token: mine })).status, 400);
+        assert.equal((await User.findById(c.userId)).email, c.email);
+        assert.equal((await c.send('post', 'verify-email', { email: c.email, token: mine })).status, 200);
+        assert.equal((await User.findById(c.userId).select('+pendingEmail')).pendingEmail, victim);
+    }));
+
+    it('P0-1: an address that already belongs to someone is refused, also when it is taken while waiting', () => withMailbox(async mails => {
+        const c = await account(), other = await account(), rival = await account();
+        const taken = await c.send('put', 'profile', { email: other.email, currentPassword: password });
+        assert.deepEqual([taken.status, taken.body.code], [409, 'EMAIL_TAKEN']);
+        const email = crypto.randomUUID() + '@example.test';
+        for (const client of [c, rival]) {
+            await afterMailPause();
+            assert.equal((await client.send('put', 'profile', { email, currentPassword: password })).status, 200);
+        }
+        const [first, second] = mails.filter(mail => mail.to === email)
+            .map(mail => new URL(/href="([^"]+)"/.exec(mail.html)[1].replaceAll('&amp;', '&')).searchParams.get('token'));
+        assert.equal((await rival.send('post', 'verify-email', { email, token: second })).status, 200);
+        const late = await c.send('post', 'verify-email', { email, token: first });
+        assert.deepEqual([late.status, late.body.code], [409, 'EMAIL_TAKEN']);
+        const stored = await User.findById(c.userId).select('+pendingEmail').lean();
+        assert.deepEqual([stored.email, stored.pendingEmail], [c.email, undefined]);
+    }));
+
+    it('P0-1: a pending address can be re-sent, renewed from an expired link, or dropped', () => withMailbox(async mails => {
+        const c = await account(), email = crypto.randomUUID() + '@example.test';
+        assert.equal((await c.send('post', 'email-change/resend', {})).status, 400);
+        assert.equal((await c.send('put', 'profile', { email, currentPassword: password })).status, 200);
+        const original = lastToken(mails, email, '/verify-email');
+        // Signed in, so a refusal is said out loud; nothing about the waiting address changes.
+        assert.equal((await c.send('post', 'email-change/resend', {})).status, 429);
+        assert.equal(lastToken(mails, email, '/verify-email'), original);
+        await afterMailPause();
+        assert.equal((await c.send('post', 'email-change/resend', {})).status, 200);
+        const resent = lastToken(mails, email, '/verify-email');
+        assert.equal((await c.send('post', 'verify-email', { email, token: original })).status, 400);
+
+        await User.updateOne({ _id: c.userId }, { $set: { pendingEmailExpiry: new Date(Date.now() - 1000) } });
+        await afterMailPause();
+        const visitor = await anonymous();
+        assert.equal((await visitor.send('post', 'verify-email', { email, token: resent })).status, 400);
+        const before = mails.length;
+        assert.equal((await visitor.send('post', 'resend-verification', { email, token: 'f'.repeat(64) })).status, 200);
+        assert.equal(mails.length, before);
+        assert.equal((await visitor.send('post', 'resend-verification', { email, token: resent })).status, 200);
+        const renewed = lastToken(mails, email, '/verify-email');
+        assert.notEqual(renewed, resent);
+
+        assert.equal((await c.send('post', 'email-change/cancel', {})).status, 200);
+        assert.equal((await c.agent.get('/api/auth/session')).body.user.pendingEmail, null);
+        assert.equal((await visitor.send('post', 'verify-email', { email, token: renewed })).status, 400);
+
+        // Changing the password is how a compromised account is recovered: it drops a waiting address too.
+        await afterMailPause();
+        assert.equal((await c.send('put', 'profile', { email, currentPassword: password })).status, 200);
+        assert.equal((await c.send('put', 'profile', { currentPassword: password, newPassword: password + '-new' })).status, 200);
+        assert.equal((await visitor.send('post', 'verify-email', { email, token: lastToken(mails, email, '/verify-email') })).status, 400);
+    }));
+
+    it('P0-1: without working mail the email stays as it is and nothing is left waiting', async () => {
+        const c = await account(), email = crypto.randomUUID() + '@example.test';
+        const refused = await c.send('put', 'profile', { name: 'Renamed', email, currentPassword: password });
+        assert.equal(refused.status, 503);
+        const log = console.error;
+        console.error = () => {};
+        try {
+            await withMailbox(async () => {
+                nodemailer.createTransport = () => ({ async sendMail() { throw new Error('Synthetic delivery failure'); } });
+                assert.equal((await c.send('put', 'profile', { name: 'Renamed', email, currentPassword: password })).status, 503);
+            });
+        } finally { console.error = log; }
+        const stored = await User.findById(c.userId).select('+pendingEmail').lean();
+        assert.deepEqual([stored.name, stored.email, stored.pendingEmail], ['Synthetic <name>', c.email, undefined]);
+        assert.equal((await c.agent.get('/api/auth/session')).status, 200);
     });
 
-    it('rotates the active cookie on password/email changes so a copied cookie cannot survive recovery', async () => {
+    it('rotates the active cookie on password/email changes so a copied cookie cannot survive recovery', () => withMailbox(async () => {
         for (const field of ['password', 'email']) {
             const c = await account();
             const copiedCookie = c.response.headers['set-cookie']
@@ -100,7 +234,7 @@ describe('Account security regressions', { concurrency: false }, () => {
             assert.equal((await c.agent.get('/api/auth/session')).status, 200);
             assert.equal((await c.send('put', 'preferences', { analyticsExcludeRecurring: true })).status, 200);
         }
-    });
+    }));
 
     it('rolls back the password change and cookie revocation if issuing the replacement session fails', async () => {
         const c = await account();
@@ -159,7 +293,8 @@ describe('Account security regressions', { concurrency: false }, () => {
                     assert.equal(result.status, 200);
                     assert.equal(interleaved, true);
                     assert.equal(changeResponse?.status, 200);
-                    assert.equal(delivered.length, 0, 'a stale token request must not send a link');
+                    // An email change sends its own link to the new address; a password change sends a notice without one.
+                    assert.equal(delivered.filter(mail => mail.to === c.email && mail.html.includes('href=')).length, 0, 'a stale token request must not send a link');
                     const stored = await User.findById(c.userId).select('+' + tokenField);
                     assert.equal(stored[tokenField], undefined);
                 }
@@ -333,6 +468,29 @@ describe('Account security regressions', { concurrency: false }, () => {
         assert.equal((await User.findById(c.userId)).avatar, '💼');
     });
 
+    it('P2-13: ordinary requests never read the profile picture, and every screen that shows it still receives it', async () => {
+        const c = await account();
+        const avatar = 'data:image/png;base64,' + Buffer.alloc(3000, 7).toString('base64');
+        const saved = await c.send('put', 'profile', { avatar });
+        assert.deepEqual([saved.status, saved.body.user.avatar], [200, avatar]);
+        assert.equal((await c.send('put', 'profile', { name: 'Renamed' })).body.user.avatar, avatar);
+
+        const reads = [];
+        mongoose.set('debug', (collection, method, filter, options) => {
+            if (collection === 'users' && /^find/.test(method)) reads.push(options?.projection);
+        });
+        try {
+            assert.equal((await c.agent.get('/api/wallets')).status, 200);
+            assert.equal((await c.agent.get('/api/auth/sessions')).status, 200);
+        } finally { mongoose.set('debug', false); }
+        assert.equal(reads.length, 2);
+        for (const projection of reads) assert.ok(projection && !projection.avatar, JSON.stringify(projection));
+
+        for (const path of ['session', 'profile']) assert.equal((await c.agent.get('/api/auth/' + path)).body.user.avatar, avatar, path);
+        const login = await (await anonymous()).send('post', 'login', { email: c.email, password });
+        assert.equal(login.body.user.avatar, avatar);
+    });
+
     it('mail transport receives only an escaped trusted link; verification token is hashed and single-use', async () => {
         const c = await account();
         const original = nodemailer.createTransport;
@@ -471,6 +629,193 @@ describe('Account security regressions', { concurrency: false }, () => {
             for (const key of ['CLIENT_URL', 'EMAIL_PROVIDER', 'BREVO_API_KEY']) delete process.env[key];
         }
     });
+
+    it('keeps an active session alive past its first deadline, also when many requests arrive together', async () => {
+        const c = await account(), hour = 3600000, sessionId = (await AuthSession.findOne({ userId: c.userId }).lean())._id;
+        const cookiesOf = response => (response.headers['set-cookie'] || []).filter(value => /^caltdhy_(session|csrf)=/.test(value));
+        const place = fields => AuthSession.collection.updateOne({ _id: sessionId }, { $set: fields });
+        const expiry = async () => (await AuthSession.findById(sessionId).lean()).expiresAt.getTime();
+
+        // A one-hour lifetime with more than half of it left: nothing is written and no cookie is sent.
+        await place({ expiresAt: new Date(Date.now() + hour * 0.6) });
+        const untouched = await expiry();
+        assert.deepEqual(cookiesOf(await c.agent.get('/api/wallets')), []);
+        assert.equal(await expiry(), untouched);
+
+        await place({ expiresAt: new Date(Date.now() + hour * 0.2) });
+        const started = Date.now();
+        const responses = await Promise.all(Array.from({ length: 12 }, () => c.agent.get('/api/wallets')));
+        assert.deepEqual([...new Set(responses.map(response => response.status))], [200]);
+        assert.ok(await expiry() >= started + hour - 1000, 'the session was extended by a full lifetime');
+        const renewed = responses.map(cookiesOf).filter(list => list.length);
+        assert.ok(renewed.length >= 1);
+        for (const list of renewed) {
+            assert.equal(list.length, 2, 'the session and the CSRF cookie are renewed together');
+            for (const cookie of list) {
+                assert.match(cookie, /HttpOnly/i); assert.match(cookie, /SameSite=Strict/i);
+                assert.ok(Date.parse(/Expires=([^;]+)/i.exec(cookie)[1]) >= started + hour - 2000);
+            }
+        }
+        // Same token and same CSRF nonce: what the page already holds keeps working.
+        assert.equal((await c.send('put', 'preferences', { analyticsExcludeRecurring: true })).status, 200);
+        assert.equal(await AuthSession.countDocuments({ userId: c.userId }), 1);
+        // A response that never arrived cannot strand the browser: opening the app sends the cookie again.
+        assert.ok(cookiesOf(await c.agent.get('/api/auth/session')).some(value => value.startsWith('caltdhy_session=')));
+    });
+
+    it('counts the 7 days from the last visit, with at most one write an hour', async () => {
+        const c = await account(), hour = 3600000, day = 24 * hour, previous = process.env.JWT_EXPIRES_IN;
+        const filter = { userId: new mongoose.Types.ObjectId(c.userId) };
+        const place = left => AuthSession.collection.updateOne(filter, { $set: { expiresAt: new Date(Date.now() + left) } });
+        const left = async () => (await AuthSession.findOne(filter).lean()).expiresAt.getTime() - Date.now();
+        process.env.JWT_EXPIRES_IN = '7d';
+        try {
+            // Opened again half an hour after the last extension: nothing to write yet.
+            await place(7 * day - hour / 2);
+            const before = (await AuthSession.findOne(filter).lean()).expiresAt.getTime();
+            assert.equal((await c.agent.get('/api/wallets')).headers['set-cookie'], undefined);
+            assert.equal((await AuthSession.findOne(filter).lean()).expiresAt.getTime(), before);
+            // Opened an hour later, or on day 3: 7 full days start again.
+            for (const elapsed of [hour + 1000, 3 * day]) {
+                await place(7 * day - elapsed);
+                assert.equal((await c.agent.get('/api/wallets')).status, 200);
+                assert.ok(await left() > 7 * day - 60000, 'after ' + elapsed / hour + ' hours');
+            }
+        } finally { process.env.JWT_EXPIRES_IN = previous; }
+    });
+
+    it('never extends a session beyond 30 days after sign-in, nor one that has already ended', async () => {
+        const c = await account(), minute = 60000, day = 86400000;
+        const filter = { userId: new mongoose.Types.ObjectId(c.userId) };
+        const place = fields => AuthSession.collection.updateOne(filter, { $set: fields });
+        const createdAt = new Date(Date.now() - 30 * day + 20 * minute);
+        await place({ createdAt, expiresAt: new Date(Date.now() + 5 * minute) });
+        assert.equal((await c.agent.get('/api/auth/session')).status, 200);
+        assert.equal((await AuthSession.findOne(filter).lean()).expiresAt.getTime(), createdAt.getTime() + 30 * day);
+        await place({ createdAt: new Date(Date.now() - 31 * day), expiresAt: new Date(Date.now() + 5 * minute) });
+        const last = (await AuthSession.findOne(filter).lean()).expiresAt.getTime();
+        assert.equal((await c.agent.get('/api/auth/session')).status, 200);
+        assert.equal((await AuthSession.findOne(filter).lean()).expiresAt.getTime(), last);
+        await place({ createdAt: new Date(), expiresAt: new Date(Date.now() - 1000) });
+        assert.equal((await c.agent.get('/api/auth/session')).status, 401);
+    });
+
+    it('P2-16: wrong passwords are counted per email from any address, known or not, and a correct one starts over', async () => {
+        const c = await account(), unknown = crypto.randomUUID() + '@example.test';
+        const guess = async (email, value = 'wrong-password-1234') => (await anonymous()).send('post', 'login', { email, password: value });
+        for (let i = 0; i < 5; i += 1) assert.equal((await guess(c.email)).status, 401);
+        assert.equal((await guess(c.email, password)).status, 200);
+        const blocked = {};
+        for (const email of [c.email.toUpperCase(), unknown]) {
+            // Sent together: the count is taken before the password is checked, so none slips through.
+            const statuses = (await Promise.all(Array.from({ length: 25 }, () => guess(email)))).map(response => response.status);
+            assert.deepEqual([statuses.filter(status => status === 401).length, statuses.filter(status => status === 429).length], [20, 5]);
+            const next = await guess(email, password);
+            assert.equal(next.status, 429);
+            blocked[email] = next.body;
+        }
+        assert.deepEqual(...Object.values(blocked), 'the answer does not tell which email has an account');
+        assert.equal((await c.agent.get('/api/auth/session')).status, 200, 'people already signed in are not affected');
+        const stored = JSON.stringify(await AuthThrottle.find().lean());
+        assert.equal(stored.includes(c.email) || stored.includes(unknown), false);
+
+        // The count ends with its window, without waiting for the TTL job; recovering by email ends it at once.
+        await AuthThrottle.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+        assert.equal((await guess(c.email)).status, 401);
+        await Promise.all(Array.from({ length: 20 }, () => guess(c.email)));
+        assert.equal((await guess(c.email, password)).status, 429);
+        await withMailbox(async mails => {
+            const visitor = await anonymous();
+            await visitor.send('post', 'forgot-password', { email: c.email });
+            assert.equal((await visitor.send('post', 'reset-password', { email: c.email,
+                token: lastToken(mails, c.email, '/reset-password'), newPassword: password + '-new' })).status, 200);
+        });
+        assert.equal((await guess(c.email, password + '-new')).status, 200);
+    });
+
+    it('P3-2: tells the owner when the password, the email or 2FA changes, and never fails the change itself', () => withMailbox(async mails => {
+        const c = await account(), email = crypto.randomUUID() + '@example.test';
+        const notices = to => mails.filter(mail => mail.to === to && !mail.html.includes('href=')).map(mail => mail.subject);
+        await c.send('put', 'preferences', { notifications: { locale: 'en' } });
+        assert.equal((await c.send('put', 'profile', { name: 'Only a name' })).status, 200);
+        assert.equal(mails.length, 0);
+
+        assert.equal((await c.send('put', 'profile', { currentPassword: password, newPassword: password + '-2' })).status, 200);
+        assert.deepEqual(notices(c.email), ['Your CaltDHy password was changed']);
+        await c.send('post', 'forgot-password', { email: c.email });
+        assert.equal((await c.send('post', 'reset-password', { email: c.email, token: lastToken(mails, c.email, '/reset-password'), newPassword: password })).status, 200);
+        assert.deepEqual(notices(c.email), ['Your CaltDHy password was changed', 'Your CaltDHy password was changed']);
+
+        // The old address hears about a new sign-in email, once it has really changed.
+        assert.equal((await c.send('post', 'login', { email: c.email, password })).status, 200);
+        assert.equal((await c.send('put', 'profile', { email, currentPassword: password })).status, 200);
+        assert.equal(notices(c.email).length, 2);
+        assert.equal((await c.send('post', 'verify-email', { email, token: lastToken(mails, email, '/verify-email') })).status, 200);
+        assert.equal(notices(c.email).at(-1), 'Your CaltDHy sign-in email was changed');
+        assert.equal(mails.at(-1).text.includes(email), false, 'the new address stays masked');
+        assert.deepEqual(notices(email), []);
+
+        // 2FA switched off, with a mail provider that is down: the change still succeeds and nothing leaks into the log.
+        await User.updateOne({ _id: c.userId }, { $set: { 'twoFactor.enabled': true, 'twoFactor.secret': totp.encryptSecret(totp.generateSecret()),
+            'twoFactor.recoveryCodes': ['ABCDE-FGHJK', 'KKKKK-22222'].map(totp.hashRecoveryCode) } });
+        assert.equal((await c.send('post', '2fa/disable', { currentPassword: password, code: 'ABCDE-FGHJK' })).status, 200);
+        assert.deepEqual(notices(email), ['Two-factor sign-in was turned off']);
+        const log = console.error, logs = [];
+        nodemailer.createTransport = () => ({ async sendMail() { throw new Error('SENSITIVE_SENTINEL ' + email); } });
+        console.error = (...args) => logs.push(args.join(' '));
+        try { assert.equal((await c.send('put', 'profile', { currentPassword: password, newPassword: password + '-3' })).status, 200); }
+        finally { console.error = log; }
+        assert.deepEqual(logs, ['[auth] notice_delivery_failed']);
+        assert.equal((await (await anonymous()).send('post', 'login', { email, password: password + '-3' })).status, 200);
+    }));
+
+    it('P3-11: a sign-in that cannot succeed still pays for one password check of the same cost', async () => {
+        const c = await account(), passwordless = await account(), original = bcrypt.compare;
+        await User.updateOne({ _id: passwordless.userId }, { $unset: { password: '' } });
+        const cost = async email => {
+            const checked = [];
+            bcrypt.compare = (value, stored) => { checked.push(bcrypt.getRounds(stored)); return original.call(bcrypt, value, stored); };
+            try {
+                const response = await (await anonymous()).send('post', 'login', { email, password: 'wrong-password-1234' });
+                assert.deepEqual([response.status, response.body.message], [401, 'Email hoặc mật khẩu không đúng.']);
+            } finally { bcrypt.compare = original; }
+            return checked;
+        };
+        const expected = await cost(c.email);
+        assert.equal(expected.length, 1);
+        assert.deepEqual(await cost(crypto.randomUUID() + '@example.test'), expected);
+        assert.deepEqual(await cost(passwordless.email), expected);
+    });
+
+    it('P2-16: at most one email a minute and five a day per address, with the same answer every time', () => withMailbox(async mails => {
+        const c = await account(), visitor = await anonymous();
+        const ask = path => visitor.send('post', path, { email: c.email });
+        const sent = () => mails.filter(mail => mail.to === c.email).length;
+        const answers = [await ask('forgot-password'), await ask('forgot-password')];
+        assert.equal(sent(), 1);
+        const first = lastToken(mails, c.email, '/reset-password');
+        // A verification email must not swallow the recovery email someone is waiting for, or the other way round.
+        answers.push(await ask('resend-verification'));
+        assert.equal(sent(), 2);
+        for (let i = 0; i < 7; i += 1) { await afterMailPause(); answers.push(await ask('forgot-password')); }
+        assert.equal(sent(), 6, 'five recovery emails and one verification email');
+        answers.push(await visitor.send('post', 'forgot-password', { email: crypto.randomUUID() + '@example.test' }));
+        for (const answer of answers) assert.deepEqual([answer.status, answer.body], [200, answers[0].body]);
+        // Refused requests leave the newest link that was really delivered usable.
+        assert.notEqual(lastToken(mails, c.email, '/reset-password'), first);
+        assert.equal((await visitor.send('post', 'reset-password', { email: c.email,
+            token: lastToken(mails, c.email, '/reset-password'), newPassword: password + '-new' })).status, 200);
+    }));
+
+    it('P2-16: an email that could not be delivered does not use up a turn', () => withMailbox(async mails => {
+        const c = await account(), working = nodemailer.createTransport, log = console.error;
+        nodemailer.createTransport = () => ({ async sendMail() { throw new Error('Synthetic delivery failure'); } });
+        console.error = () => {};
+        try { assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200); }
+        finally { nodemailer.createTransport = working; console.error = log; }
+        assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200);
+        assert.equal(mails.length, 1);
+    }));
 
     it('rotating the session key invalidates copied cookies immediately', async () => {
         const c = await account();

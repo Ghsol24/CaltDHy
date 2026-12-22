@@ -2,9 +2,10 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../../../components/ui/AppIcons';
 import { CategoryMark } from '../../../components/ui/CategoryMark';
 import { CalendarPanel, CustomDatePicker } from '../../../components/ui/CustomDatePicker';
+import { MIN_TRANSACTION_DATE } from './dateLimits';
 import { CustomWalletDropdown } from '../../../components/ui/CustomWalletDropdown';
 import { useAnchoredPlacement } from '../../../hooks/useAnchoredPlacement';
-import { CategoryOutlineIcon, CheckOutlineIcon } from '../../../utils/categoryIcons';
+import { CheckOutlineIcon } from '../../../utils/categoryIcons';
 import { useTranslation } from '../../../i18n/useTranslation';
 import { CategoryPickerList } from '../TransactionMobileFields';
 import { shiftIsoDays } from './relativeDay';
@@ -122,7 +123,7 @@ export function TransactionCategoryRow({ type, category, categories, metrics, se
         disabled={empty}
         onClick={() => setOpen(!open)}
       >
-        <span className="txn-row__icon" aria-hidden="true"><CategoryOutlineIcon name={category} size={18} /></span>
+        <span className="txn-row__icon" aria-hidden="true"><CategoryMark name={category} size={18} /></span>
         <span className="txn-row__label">{rowLabel}</span>
         <span className="txn-row__value">{empty ? copy.noCategories : category ? label(category) : copy.chooseCategory}</span>
         <Chevron open={open} />
@@ -233,6 +234,7 @@ export function TransactionDateRow({ date, setDate, maxDate, invalid, describedB
           inputClassName="txn-row__input"
           value={date}
           onChange={setDate}
+          min={MIN_TRANSACTION_DATE}
           max={maxDate}
           required
           invalid={invalid}
@@ -248,7 +250,7 @@ export function TransactionDateRow({ date, setDate, maxDate, invalid, describedB
           role="region" aria-label={copy.rowDate} inert={open ? undefined : true}>
           <div className="txn-row__calendar-clip">
             <div className="txn-row__calendar-body">
-              <CalendarPanel id="txn-date-input" value={date} max={maxDate}
+              <CalendarPanel id="txn-date-input" value={date} min={MIN_TRANSACTION_DATE} max={maxDate}
                 onSelect={(iso) => { setDate(iso); setOpen(false); focusInput(); }}
                 onEscape={() => { setOpen(false); focusInput(); }} />
             </div>

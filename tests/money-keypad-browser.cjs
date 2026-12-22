@@ -240,6 +240,125 @@ function daysAgo(days) {
     await expect(editor.locator('.blimit-foot')).toBeVisible();
   });
 
+  await check('a save that fails offline shows its reason on screen, above the pad, on every retry', async () => {
+    const offline = (route) => (route.request().method() === 'GET' ? route.continue() : route.abort('internetdisconnected'));
+    // Đủ cả dòng (mép trên lẫn mép dưới) không bị bàn phím, chân form hay mép màn hình che.
+    const expectInView = async (dialog, selector) => {
+      const banner = dialog.locator(selector);
+      await expect(banner).toBeVisible();
+      await expect.poll(() => banner.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const pad = el.closest('[role=dialog]').querySelector('.money-keypad')?.getBoundingClientRect();
+        const painted = (y) => el.contains(document.elementFromPoint(box.x + box.width / 2, y));
+        return box.top >= 0 && box.bottom <= (pad ? pad.top + 1 : innerHeight) && painted(box.top + 2) && painted(box.bottom - 2)
+          ? 'in view' : `${Math.round(box.top)}–${Math.round(box.bottom)}, pad from ${pad ? Math.round(pad.top) : '-'}`;
+      }), { message: `${selector} is fully in view` }).toBe('in view');
+    };
+    const tapKeys = async (dialog, ...names) => { for (const name of names) await dialog.locator(`.money-keypad [data-key="${name}"]`).tap(); };
+    await mutate('post', '/api/jars', { name: 'Hũ kiểm thử', target: 2000000, color: '#078A59', category: 'Mục tiêu chung', current: 0 });
+    await page.route('**/api/**', offline);
+    try {
+      await openAdd();
+      await press('5', '000', 'action');
+      await expectInView(sheet, '.txn-error-banner');
+      // Cùng một câu lỗi lần thứ hai, sau khi người dùng đã cuộn đi chỗ khác.
+      await sheet.locator('.txn-modal-body').evaluate((el) => el.scrollTo({ top: 0, behavior: 'instant' }));
+      await press('action');
+      await expectInView(sheet, '.txn-error-banner');
+      await sheet.locator('.txn-modal-close-btn').tap();
+
+      await page.goto('/spending/plan/wallets');
+      await page.getByRole('button', { name: 'Chuyển tiền', exact: true }).first().tap();
+      const transfer = page.getByRole('dialog', { name: 'Chuyển tiền giữa các ví', exact: true });
+      await tapKeys(transfer, '5', '000', 'action');
+      await expectInView(transfer, '.txn-error-banner');
+      await transfer.locator('.txn-modal-close-btn').tap();
+
+      await page.goto('/spending/plan/budgets');
+      await page.getByRole('button', { name: /Sửa hạn mức/ }).first().tap();
+      const editor = page.locator('.blimit-dialog');
+      await editor.locator('.blimit-amount__input').first().tap();
+      await tapKeys(editor, '000', 'action');
+      await editor.locator('button[type=submit]').tap();
+      await expectInView(editor, '.blimit-error');
+
+      await page.goto('/spending/jars');
+      await page.getByRole('button', { name: /Nạp tiền/ }).first().tap();
+      const jar = page.locator('.jar-transaction-dialog');
+      await tapKeys(jar, '5', '000', 'action');
+      await expectInView(jar, '.jar-transfer-server-error');
+    } finally { await page.unroute('**/api/**', offline); }
+    assert.equal((await ledger()).filter((txn) => txn.amount === 5000).length, 0, 'nothing was saved while offline');
+  });
+
+  await check('a session that ends mid-entry gives the entry back to the same account only', async () => {
+    const AuthSession = backend('./models/AuthSession');
+    const keep = await AuthSession.distinct('_id');
+    const context = await browser.newContext(phoneOptions);
+    try {
+      const own = await context.newPage();
+      own.on('pageerror', error => errors.push(error.message));
+      const signIn = async (address) => {
+        await own.locator('#emailIn').fill(address);
+        await own.locator('#pwIn').fill('Browser-test-1234');
+        await own.locator('#loginForm button[type=submit]').tap();
+        await own.waitForURL('**/spending/home', { timeout: 15000 });
+      };
+      const addDialog = own.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true });
+      const type5000AndExpire = async (note) => {
+        await openAdd(own);
+        for (const name of ['5', '000']) await addDialog.locator(`.money-keypad [data-key="${name}"]`).tap();
+        await addDialog.locator('#txn-desc-input').fill(note);
+        await AuthSession.deleteMany({ _id: { $nin: keep } });
+        await addDialog.locator('.txn-btn-submit').tap();
+        await own.waitForURL('**/login**');
+      };
+
+      await own.goto('/login');
+      await signIn(email);
+      await type5000AndExpire('giữ lại giúp');
+      const stored = await own.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+      assert.ok(!stored.includes('giữ lại giúp') && !stored.includes('5000'), 'the draft stays out of browser storage');
+      await signIn(email);
+      await expect(addDialog).toBeVisible();
+      await expect(addDialog.locator('#txn-amount-input')).toHaveValue('5.000');
+      await expect(addDialog.locator('#txn-desc-input')).toHaveValue('giữ lại giúp');
+      await expect(addDialog.getByText('Đã giữ lại khoản bạn đang nhập dở', { exact: false })).toBeVisible();
+      // Đóng chủ động thì bản nháp mất hẳn.
+      await addDialog.locator('.txn-modal-close-btn').tap();
+      await expect(addDialog).toHaveCount(0);
+
+      // Tài khoản khác đăng nhập: không thấy gì, và chủ cũ quay lại cũng không còn.
+      const other = 'keypad-other-' + crypto.randomUUID() + '@example.test';
+      await backend('./models/User').collection.insertOne({
+        ...(await backend('./models/User').collection.findOne({ email })), _id: new mongoose.Types.ObjectId(), email: other });
+      await type5000AndExpire('của riêng tôi');
+      await signIn(other);
+      await own.waitForTimeout(1200);
+      await expect(own.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true })).toHaveCount(0);
+
+      // Đăng xuất chủ động ở tab khác trong lúc form đang mở: không giữ lại.
+      await own.goto('/login');
+      await own.waitForURL('**/login**');
+      await context.clearCookies();
+      await own.goto('/login');
+      await signIn(email);
+      await openAdd(own);
+      for (const name of ['5', '000']) await addDialog.locator(`.money-keypad [data-key="${name}"]`).tap();
+      const elsewhere = await context.newPage();
+      await elsewhere.goto('/login');
+      await elsewhere.evaluate(() => {
+        localStorage.setItem('caltdhy_logout_pending', '1');
+        localStorage.setItem('caltdhy_session_event', crypto.randomUUID());
+      });
+      await own.waitForURL('**/login**');
+      await elsewhere.close();
+      await signIn(email);
+      await own.waitForTimeout(1200);
+      await expect(own.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true })).toHaveCount(0);
+    } finally { await context.close(); }
+  });
+
   await check('the Settings switch goes back to the phone keyboard', async () => {
     await page.evaluate(() => localStorage.setItem('caltdhy_money_keypad', 'off'));
     await openAdd();
@@ -265,6 +384,73 @@ function daysAgo(days) {
       await deskPage.keyboard.type('12345');
       await expect(dialog.locator('#txn-amount-input')).toHaveValue('12.345');
       await expect(dialog.locator('.money-keypad')).toHaveCount(0);
+    } finally { await desk.close(); }
+  });
+
+  await check('an entry another device changed offers the newer version instead of failing forever', async () => {
+    const today = daysAgo(0);
+    const lastMonth = `${new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 15)).toISOString().slice(0, 7)}-15`;
+    // Khoản tháng này lưu thẳng; khoản tháng trước qua hộp xác nhận trước khi lưu. Cả hai phải ra cùng một chỗ.
+    for (const [desc, date] of [['sửa hai nơi', today], ['sửa hai nơi tháng trước', lastMonth]]) {
+      const base = { type: 'expense', category: 'Food & Dining', walletId: primary.id, date, desc };
+      const { data } = await mutate('post', '/api/spending', { ...base, amount: 41000 });
+      const id = data._id || data.id;
+      await page.goto('/spending/analytics/transactions');
+      await page.locator('.txn-item', { has: page.getByText(desc, { exact: true }) }).tap();
+      const form = page.getByRole('dialog').first();
+      await expect(form.locator('#txn-amount-input')).toHaveValue('41.000');
+      await mutate('put', `/api/spending/${id}`, { ...base, amount: 77000 });
+      await page.route(`**/api/spending/${id}`, route => (route.request().method() === 'PUT'
+        ? route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ success: false,
+          code: 'TRANSACTION_CHANGED', message: 'Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.' }) })
+        : route.continue()), { times: 1 });
+      // Bớt một chữ số rồi lưu bằng phím Cập nhật trên bàn phím số.
+      const trimAndSave = async () => {
+        await form.locator('#txn-amount-input').tap();
+        await form.locator('.money-keypad [data-key="back"]').tap();
+        await form.locator('.money-keypad [data-key="action"]').tap();
+        if (date === lastMonth) await page.getByRole('button', { name: 'Xác nhận và lưu', exact: true }).tap();
+      };
+      await trimAndSave();
+      const banner = form.locator('.txn-error-banner');
+      await expect(banner).toContainText('Giao dịch vừa được sửa ở nơi khác.');
+      await expect(form.locator('#txn-amount-input')).toHaveValue('4.100');
+      await banner.getByRole('button', { name: 'Xem bản mới', exact: true }).tap();
+      await expect(form.locator('#txn-amount-input')).toHaveValue('77.000');
+      await expect(banner).toHaveCount(0);
+      await trimAndSave();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      // 7.700 đi ra từ bản mới 77.000, không phải từ bản cũ 41.000.
+      assert.equal((await backend('./models/Transaction').findById(id)).amount, 7700, 'the edit starts from the newer entry');
+    }
+  });
+
+  await check('no date picker offers a day before 2000, typed or picked', async () => {
+    // Điện thoại: lịch trong tờ chọn ngày, lùi hai mươi mấy năm bằng bàn phím.
+    await openAdd();
+    await sheet.locator('#txn-date-input').tap();
+    await page.locator('.txn-sheet-calendar [role=gridcell][tabindex="0"]').focus();
+    for (let step = 0; step < 30; step++) await page.keyboard.press('Shift+PageUp');
+    await expect(page.locator('.txn-sheet-calendar [role=gridcell][data-iso^="19"]:not([disabled])')).toHaveCount(0);
+    await page.goto('/spending/home');
+
+    const desk = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block', timezoneId: 'Asia/Ho_Chi_Minh',
+      viewport: { width: 1280, height: 900 }, storageState: await phone.storageState() });
+    try {
+      const deskPage = await desk.newPage();
+      deskPage.on('pageerror', error => errors.push(error.message));
+      const refuses = async (input) => {
+        const before = await input.inputValue();
+        await input.fill('31/12/1999');
+        await input.press('Tab');
+        await expect(input).toHaveValue(before);
+      };
+      await deskPage.goto('/spending/home');
+      await deskPage.getByRole('button', { name: 'Thêm giao dịch', exact: true }).first().click();
+      await refuses(deskPage.getByRole('dialog').locator('#txn-date-input'));
+      await deskPage.goto('/spending/plan/wallets');
+      await deskPage.getByRole('button', { name: /Chuyển tiền/ }).first().click();
+      await refuses(deskPage.getByRole('dialog').locator('#transfer-date'));
     } finally { await desk.close(); }
   });
 

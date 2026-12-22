@@ -14,12 +14,30 @@ const Budget = require('../models/Budget');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { isValidVNDAmount } = require('../utils/money');
 const { getVietnamTodayString, nowAsVietnamDateAnchor, isValidDateString } = require('../utils/localDate');
-const { advanceDueDate, baseDueDay, dayOfDueDate } = require('../utils/recurringSchedule');
+const { advanceDueDate, baseDueDay, dayOfDueDate, isScheduledAfter } = require('../utils/recurringSchedule');
+const { getWalletBalance } = require('../utils/walletBalance');
+const { transactionSnapshot, recordTransactionRevision } = require('../utils/transactionRevision');
 
 const RECURRING_TYPES = ['expense', 'income'];
 const recurringDesc = (type, name) => `${type === 'income' ? 'Thu nhập định kỳ' : 'Thanh toán định kỳ'}: ${name}`;
 
 const isValidObjectId = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) || id instanceof mongoose.Types.ObjectId;
+
+/**
+ * Câu báo lỗi khi chữ gửi lên sai kiểu hoặc quá dài; null khi hợp lệ hoặc không gửi. Mức tên và biểu tượng theo
+ * models/Installment.js: để tới lúc lưu mới bị từ chối thì người dùng chỉ thấy lỗi máy chủ.
+ * @param {{ name?: unknown, icon?: unknown, category?: unknown }} body
+ * @param {string} [savedCategory] Danh mục cũ dài quá mức vẫn được gửi lại nguyên vẹn
+ */
+function invalidText({ name, icon, category }, savedCategory) {
+    const isText = (value, max) => typeof value === 'string' && value.trim().length <= max;
+    if (name !== undefined && !isText(name, 60)) return 'Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.';
+    if (icon && (typeof icon !== 'string' || icon.length > 8)) return 'Biểu tượng khoản định kỳ không hợp lệ.';
+    if (category !== undefined && category !== savedCategory && !isText(category, 50)) {
+        return 'Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.';
+    }
+    return null;
+}
 
 /* =============================================
    INSTALLMENTS (TRẢ GÓP & HÓA ĐƠN ĐỊNH KỲ)
@@ -49,9 +67,11 @@ router.post('/installments', financialRequest(async (req, res) => {
         if (!RECURRING_TYPES.includes(type)) {
             return res.status(400).json({ success: false, message: 'Loại khoản định kỳ không hợp lệ.' });
         }
-        if (!category || typeof category !== 'string' || !category.trim()) {
+        if (!category || (typeof category === 'string' && !category.trim())) {
             return res.status(400).json({ success: false, message: 'Danh mục khoản định kỳ không được để trống.' });
         }
+        const textError = invalidText(req.body);
+        if (textError) return res.status(400).json({ success: false, message: textError });
         if (!['monthly', 'quarterly', 'yearly'].includes(cycle)) {
             return res.status(400).json({ success: false, message: 'Chu kỳ không hợp lệ.' });
         }
@@ -88,8 +108,8 @@ router.post('/installments', financialRequest(async (req, res) => {
 
         const item = await Installment.create(itemPayload);
 
-        // Tự động đảm bảo category có trong collection Category của user (best-effort, không chặn response)
-        await Category.ensureCategorySafe(req.user.id, category);
+        // Danh sách Category là danh mục CHI: khoản thu mà ghi vào đây thì "Lương" lẫn vào hạn mức chi tiêu.
+        if (type === 'expense') await Category.ensureCategorySafe(req.user.id, category);
 
         res.status(201).json({ success: true, message: 'Đã thêm khoản định kỳ!', data: item.toJSON() });
     } catch (error) {
@@ -123,6 +143,8 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         if (req.body.type !== undefined && req.body.type !== itemType) {
             return res.status(400).json({ success: false, message: 'Không thể đổi loại của khoản định kỳ đã tạo.' });
         }
+        const textError = invalidText(req.body, oldCategory);
+        if (textError) return res.status(400).json({ success: false, message: textError });
         if (endDate !== undefined) {
             if (endDate !== null && !isValidDateString(endDate)) {
                 return res.status(400).json({ success: false, message: 'Ngày kết thúc không hợp lệ.' });
@@ -165,7 +187,7 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         if (category !== undefined) {
             if (!category.trim()) return res.status(400).json({ success: false, message: 'Danh mục không được để trống.' });
             item.category = category.trim();
-            await Category.ensureCategorySafe(req.user.id, category);
+            if (itemType === 'expense') await Category.ensureCategorySafe(req.user.id, category);
         }
         if (walletId !== undefined) {
             item.walletId = isValidObjectId(walletId) ? walletId : null;
@@ -188,38 +210,31 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
 
         await item.save();
 
-        // 1. Nếu thay đổi category: Cập nhật toàn bộ giao dịch đã sinh từ khoản định kỳ này
-        if (category !== undefined && category.trim() !== oldCategory) {
-            const newCategory = category.trim();
-            await Transaction.updateMany(
-                { installmentId: item._id, userId: req.user.id },
-                { $set: { category: newCategory } }
-            );
-
-            // Dọn dẹp danh mục cũ nếu không còn giao dịch, khoản định kỳ hoặc ngân sách nào sử dụng
-            try {
-                const isUsedInTx = await Transaction.exists({ userId: req.user.id, category: oldCategory });
-                const isUsedInInst = await Installment.exists({ userId: req.user.id, category: oldCategory });
-                const isUsedInBudget = await Budget.exists({ userId: req.user.id, category: oldCategory });
-                if (!isUsedInTx && !isUsedInInst && !isUsedInBudget) {
-                    await Category.deleteOne({ userId: req.user.id, nameLower: oldCategory.toLowerCase() });
-                    await User.updateOne(
-                        { _id: req.user.id },
-                        { $pull: { customCategories: oldCategory } }
-                    );
-                }
-            } catch (cleanupErr) {
-                throw cleanupErr;
+        // Đổi danh mục hoặc tên thì các giao dịch đã sinh ra đổi theo, và mỗi giao dịch có một dòng lịch sử
+        // như khi sửa tay. Tên chỉ thay ở giao dịch còn giữ đúng mô tả tự sinh.
+        const oldDesc = recurringDesc(itemType, oldName), newDesc = recurringDesc(itemType, item.name);
+        const categoryChanged = item.category !== oldCategory;
+        if (categoryChanged || newDesc !== oldDesc) {
+            const mine = { installmentId: item._id, userId: req.user.id };
+            const linked = await Transaction.find(categoryChanged ? mine : { ...mine, desc: oldDesc });
+            if (categoryChanged) await Transaction.updateMany(mine, { $set: { category: item.category } });
+            if (newDesc !== oldDesc) await Transaction.updateMany({ ...mine, desc: oldDesc }, { $set: { desc: newDesc } });
+            for (const transaction of linked) {
+                const before = transactionSnapshot(transaction);
+                const after = { ...before, category: item.category, desc: before.desc === oldDesc ? newDesc : before.desc };
+                await recordTransactionRevision(req, before, after);
             }
         }
 
-        // 2. Nếu thay đổi name: Cập nhật desc cho các giao dịch liên quan
-        if (name !== undefined && name.trim() !== oldName) {
-            const newName = name.trim();
-            await Transaction.updateMany(
-                { installmentId: item._id, userId: req.user.id, desc: recurringDesc(itemType, oldName) },
-                { $set: { desc: recurringDesc(itemType, newName) } }
-            );
+        // Dọn danh mục chi cũ nếu không còn giao dịch, khoản định kỳ hoặc ngân sách nào dùng. Khoản thu không
+        // ghi vào danh sách này nên cũng không được xóa khỏi đó danh mục chi trùng tên.
+        if (categoryChanged && itemType === 'expense') {
+            const using = { userId: req.user.id, category: oldCategory };
+            if (!await Transaction.exists(using) && !await Installment.exists(using)
+                && !await Budget.exists({ ...using, limit: { $gt: 0 } })) { // hạn mức 0 nghĩa là đã bỏ
+                await Category.deleteOne({ userId: req.user.id, nameLower: oldCategory.toLowerCase() });
+                await User.updateOne({ _id: req.user.id }, { $pull: { customCategories: oldCategory } });
+            }
         }
 
         res.json({ success: true, message: 'Đã cập nhật khoản định kỳ!', data: item.toJSON() });
@@ -374,6 +389,55 @@ router.patch('/installments/:id/pay', financialRequest(async (req, res) => {
         }
         console.error('[finance] route_failed');
         res.status(error.status || 500).json({ success: false, message: 'Lỗi khi cập nhật kỳ thanh toán.' });
+    }
+}));
+
+// POST /api/jars/installments/:id/undo-pay — Hoàn tác lần trả gần nhất: xóa giao dịch của kỳ đó và lùi hạn về kỳ đó.
+// financialRequest đã mở transaction và giữ khóa tiền, nên mọi bước dưới đây cùng lưu hoặc cùng hủy.
+router.post('/installments/:id/undo-pay', financialRequest(async (req, res) => {
+    const refuse = (status, message) => res.status(status).json({ success: false, message });
+    try {
+        if (!isValidObjectId(req.params.id)) return refuse(400, 'ID khoản định kỳ không hợp lệ.');
+        const { period } = req.body || {};
+        if (!isValidDateString(period)) return refuse(400, 'Kỳ cần hoàn tác không hợp lệ.');
+
+        const item = await Installment.findOne({ _id: req.params.id, userId: req.user.id });
+        if (!item) return refuse(404, 'Không tìm thấy khoản định kỳ.');
+        // Lùi một kỳ ở giữa sẽ để lại lỗ trong lịch, nên chỉ lần trả mới nhất được hoàn tác.
+        if (item.history[0]?.cycleDate !== period) return refuse(409, 'Chỉ hoàn tác được lần trả gần nhất.');
+        if (!isScheduledAfter(item, period)) {
+            return refuse(409, 'Lịch của khoản này đã được sửa sau lần trả đó, nên không hoàn tác được.');
+        }
+        const payment = await Transaction.findOne({ userId: req.user.id, installmentId: item._id, period });
+        if (!payment) return refuse(409, 'Không còn giao dịch của lần trả này trong sổ, nên không hoàn tác được.');
+
+        // Bước kiểm số dư cuối request cũng chặn hai trường hợp này; kiểm ở đây để nói rõ lý do.
+        const wallet = payment.walletId && await Wallet.findOne({ _id: payment.walletId, userId: req.user.id });
+        if (wallet?.archived) return refuse(409, 'Ví của lần trả này đã đóng. Hãy mở lại ví trước khi hoàn tác.');
+        if (wallet && payment.type === 'income') {
+            const lowest = wallet.type === 'credit' ? -(wallet.creditLimit || 0) : 0;
+            if (await getWalletBalance(req.user.id, wallet._id) - payment.amount < lowest) {
+                return refuse(409, 'Tiền của khoản thu này đã được dùng, số dư ví không đủ để hoàn tác.');
+            }
+        }
+
+        await recordTransactionRevision(req, transactionSnapshot(payment), null);
+        await Transaction.deleteOne({ _id: payment._id, userId: req.user.id });
+        // Trừ theo số tiền đã thật sự ghi sổ: số tiền của khoản có thể đã được sửa sau lần trả.
+        item.totalPaid = Math.max(0, (item.totalPaid || 0) - payment.amount);
+        item.history.shift();
+        item.nextDueDate = period;
+        await item.save();
+
+        res.json({
+            success: true,
+            message: item.type === 'income' ? 'Đã hoàn tác lần nhận gần nhất.' : 'Đã hoàn tác lần trả gần nhất.',
+            data: item.toJSON()
+        });
+    } catch (error) {
+        if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
+        console.error('[finance] route_failed');
+        refuse(500, 'Lỗi khi hoàn tác lần trả.');
     }
 }));
 

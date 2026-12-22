@@ -185,6 +185,9 @@
   .plan-feature-view .banner-stat-block:first-child { grid-column: 1 / -1; }
   .plan-feature-view .banner-stat-divider { display: none; }
   .plan-feature-view .banner-stat-val { overflow-wrap: anywhere; font-family: var(--font-sans); }
+  /* Số khoản xuống hẳn dòng dưới, không để dấu chấm đứng đầu dòng. */
+  .plan-feature-view .banner-stat-sub { display: block; }
+  .plan-feature-view .banner-stat-sub > [aria-hidden] { display: none; }
   /* "Thêm" sits in the title row (it is part of the page header). */
   .plan-feature-view .recurring-btn-create-primary {
     justify-content: center;
@@ -214,44 +217,38 @@
 }
 
 /* ── Recurring cards on phones and tablets (REC-07) ──
-   Two lines: name · category | amount | ⋮, then "Ngày 24 hằng tháng · còn 9 ngày · ZaloPay".
-   "Đã trả" lives in the ⋮ menu here. */
+   Tên khoản có trọn một dòng; dưới là số tiền rồi danh mục, nút "Đã trả" nằm bên phải hai dòng đó; cuối là ngày và ví.
+   Nút chỉ có khi kỳ đã tới gần (canQuickConfirm); không có nút thì ô đó trống và không chiếm chỗ. */
 @media (max-width: 960px) {
   .plan-feature-view .recurring-row-card {
     grid-template-columns: 40px minmax(0, 1fr) auto 44px;
-    grid-template-areas: 'logo title amount actions' 'logo meta meta meta';
+    grid-template-areas: 'logo title title actions' 'logo amount confirm confirm' 'logo category confirm confirm' 'logo meta meta meta';
     align-items: center;
     gap: 2px 10px;
     padding: 12px;
     box-shadow: none;
   }
-  .plan-feature-view .recurring-row-logo-col { grid-area: logo; }
+  .plan-feature-view .recurring-row-logo-col { grid-area: logo; align-self: start; margin-top: 2px; }
   .plan-feature-view .recurring-row-logo-col .brand-icon-tile {
     width: 40px;
     height: 40px;
     border-radius: 10px;
   }
   .plan-feature-view .recurring-row-logo-col .brand-icon-tile svg { width: 26px; height: 26px; }
-  .plan-feature-view .recurring-row-main-col { display: contents; }
-  .plan-feature-view .recurring-title-row { grid-area: title; display: block; min-width: 0; }
-  .plan-feature-view .recurring-title-row .recurring-main-name { display: inline; margin-right: 4px; }
-  .plan-feature-view .recurring-category-text { white-space: normal; }
+  .plan-feature-view .recurring-row-main-col,
+  .plan-feature-view .recurring-title-row { display: contents; }
+  .plan-feature-view .recurring-main-name { grid-area: title; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
+  .plan-feature-view .recurring-category-text { grid-area: category; white-space: normal; font-size: var(--font-xs); }
+  .plan-feature-view .recurring-category-text::before { content: none; }
+  .plan-feature-view .recurring-income-badge { grid-area: confirm; justify-self: end; }
   .plan-feature-view .recurring-meta-line { grid-area: meta; font-size: var(--font-xs); }
-  .plan-feature-view .recurring-main-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
-  .plan-feature-view .recurring-row-amount-col { grid-area: amount; }
+  .plan-feature-view .recurring-row-amount-col { grid-area: amount; align-items: flex-start; text-align: start; }
   .plan-feature-view .recurring-row-price { font: 700 16px/1.35 var(--font-sans); }
-  .plan-feature-view .recurring-row-confirm-col { display: none; }
+  .plan-feature-view .recurring-row-confirm-col { grid-area: confirm; }
+  /* Cách nút ⋮ phía trên để không chạm nhầm. */
+  .plan-feature-view .recurring-row-confirm-col:not(:empty) { margin-top: 6px; }
+  .plan-feature-view .recurring-quick-confirm-btn { min-height: 44px; padding: 4px 16px; font-size: var(--font-sm); }
   .plan-feature-view .recurring-row-actions-col { grid-area: actions; width: 44px; }
+  /* Thẻ cuối: mở xuống thì các mục dưới nằm sau thanh điều hướng, cuộn hết trang vẫn không bấm được. */
+  .plan-feature-view .recurring-row-card:last-child .recurring-actions-dropdown { top: auto; bottom: calc(100% + 4px); }
 }
-
-
-/* Small phones (≤380px): the amount moves under the name so the name column keeps
-   room for the date line instead of wrapping word by word. */
-@media (max-width: 380px) {
-  .plan-feature-view .recurring-row-card {
-    grid-template-columns: 40px minmax(0, 1fr) 44px;
-    grid-template-areas: 'logo title actions' 'logo amount amount' 'logo meta meta';
-  }
-  .plan-feature-view .recurring-row-amount-col { align-items: flex-start; text-align: start; }
-}
-

@@ -14,6 +14,7 @@ import { historicalImpactMessage } from '../../utils/transactionMessages';
 import { useToastStore } from '../../stores/useToastStore';
 import { FormDialog, DialogBody } from '../../components/ui/FormDialog';
 import { FormField } from '../../components/ui/FormField';
+import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
 import { DEFAULT_INCOME_CATEGORIES } from '../../utils/categories';
 import { ArrowUpRightOutlineIcon, ArrowDownLeftOutlineIcon } from '../../utils/categoryIcons';
 import { formatCurrency, formatInputNumber, formatDate, getLocalDateString, getLocalMonthString } from '../../utils/formatters';
@@ -36,6 +37,7 @@ import { TransactionDateField } from './modal/TransactionDateField';
 import { TransactionCategoryField } from './modal/TransactionCategoryField';
 import { TransactionAmountField } from './modal/TransactionAmountField';
 import { KeepAddingToggle, SavedRunStatus } from './modal/TransactionKeepAdding';
+import { useTransactionDraft } from './modal/useTransactionDraft';
 import { focusAfterOpen } from '../../utils/focusAfterOpen';
 const EMPTY_EXPENSE_CATS = [];
 const EMPTY_SAVED_RUN = Object.freeze({ count: 0, last: null, undone: false });
@@ -55,6 +57,7 @@ export function TransactionModal() {
   const undoAddTransaction = useTransactionStore((s) => s.undoAddTransaction);
   const deleteTransaction = useTransactionStore((s) => s.deleteTransaction);
   const editingTransaction = useTransactionStore((s) => s.editingTransaction);
+  const openEditTransaction = useTransactionStore((s) => s.openEditTransaction);
   const expenseCategories = useTransactionStore((s) => s.expenseCategories);
   const incomeCategories = useTransactionStore((s) => s.incomeCategories);
   const transactions = useTransactionStore((s) => s.transactions);
@@ -80,6 +83,9 @@ export function TransactionModal() {
   const [desc, setDesc] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  // Câu lỗi nào đang đi kèm nút "Xem bản mới" (thiết bị khác vừa sửa đúng khoản đang mở).
+  const [conflictMsg, setConflictMsg] = useState('');
+  const [isReloading, setIsReloading] = useState(false);
   // Lỗi nhập gắn vào ô (date / category); errorMsg chỉ còn cho lỗi lưu.
   const [fieldErrors, setFieldErrors] = useState({});
   const [amountError, setAmountError] = useState('');
@@ -132,6 +138,11 @@ export function TransactionModal() {
   });
 
 
+  useTransactionDraft(isOpen && !isEditing, {
+    type, amount: String(amount).replace(/\D/g, ''), category, walletId, date, desc, keepAdding,
+    title: addTxnInitialState?.title,
+  });
+
   // Fetch wallets if list is empty
   useEffect(() => {
     if (isOpen && wallets.length === 0) {
@@ -139,13 +150,17 @@ export function TransactionModal() {
     }
   }, [isOpen, wallets.length, fetchWallets]);
 
+  // Khoản đang sửa, hay khoản nháp vừa mở lại (danh mục có thể chưa tải xong), giữ được danh mục của nó.
+  const restored = !isEditing && Boolean(addTxnInitialState?.restored);
+  const carried = editingTransaction || (restored ? addTxnInitialState : null);
+  const carriedCategory = carried?.type === 'expense' ? carried.category : null;
+
   // Categories list based on selected transaction type
   const activeExpenseCats = useMemo(() => {
     const list = expenseCategories || EMPTY_EXPENSE_CATS;
-    if (editingTransaction?.type !== 'expense' || !editingTransaction.category ||
-        list.some((cat) => cat.name === editingTransaction.category)) return list;
-    return [...list, { name: editingTransaction.category }];
-  }, [expenseCategories, editingTransaction]);
+    if (!carriedCategory || list.some((cat) => cat.name === carriedCategory)) return list;
+    return [...list, { name: carriedCategory }];
+  }, [expenseCategories, carriedCategory]);
   const activeIncomeCats = incomeCategories && incomeCategories.length > 0
     ? incomeCategories
     : DEFAULT_INCOME_CATEGORIES;
@@ -180,7 +195,7 @@ export function TransactionModal() {
     if (isFirstOpen || isEditTargetChanged) {
       prevOpenRef.current = true;
       prevEditIdRef.current = editingTransaction?.id || null;
-      setKeepAdding(false);
+      setKeepAdding(!editingTransaction && Boolean(addTxnInitialState?.keepAdding));
       setSavedRun(EMPTY_SAVED_RUN);
       savedCountRef.current = 0;
       confirmedMonthsRef.current = new Set();
@@ -225,7 +240,7 @@ export function TransactionModal() {
         const defaultCat = addTxnInitialState?.category || preferredCat || initialCats[0]?.name || '';
         setCategory(defaultCat);
         setPicker(null);
-        setDate(getLocalDateString());
+        setDate(addTxnInitialState?.date || getLocalDateString());
         setDesc(addTxnInitialState?.desc || '');
         setErrorMsg('');
         setFieldErrors({});
@@ -478,20 +493,60 @@ export function TransactionModal() {
           confirmVariant: 'primary',
           onConfirm: async () => {
             if (!isEditing) confirmedMonthsRef.current.add(month);
-            await persist();
+            try {
+              await persist();
+            } catch (err) {
+              // Khoản đã đổi ở nơi khác thì xác nhận lại cũng vô ích: đóng hộp hỏi, báo ngay trên form.
+              if (err?.code !== 'TRANSACTION_CHANGED') throw err;
+              showSaveError(err);
+            }
           }
         });
       } else {
         await persist();
       }
     } catch (err) {
-      setErrorMsg(getUserErrorMessage(err, 'error.save'));
+      showSaveError(err);
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const showSaveError = (err) => {
+    const changed = isEditing && err?.code === 'TRANSACTION_CHANGED';
+    const message = changed ? formCopy.conflict : getUserErrorMessage(err, 'error.save');
+    setConflictMsg(changed ? message : '');
+    setErrorMsg(message);
+  };
+
+  // Bấm Lưu lại với bản cũ sẽ bị từ chối mãi: nạp bản mới vào form, không tự ghi đè, không tự đóng.
+  const viewLatest = async () => {
+    const id = editingTransaction.id;
+    setIsReloading(true);
+    const result = await useTransactionStore.getState().fetchTransactions();
+    setIsReloading(false);
+    const { editingTransaction: stillOpen, transactions: fresh } = useTransactionStore.getState();
+    if (stillOpen?.id !== id) return;
+    if (!result?.success) {
+      setConflictMsg(result?.error || '');
+      setErrorMsg(result?.error || '');
+      return;
+    }
+    const latest = fresh.find((item) => item.id === id);
+    if (!latest) {
+      setConflictMsg('');
+      setErrorMsg(formCopy.conflictGone);
+      return;
+    }
+    // Cùng id nên form không tự nạp lại: quên id đang giữ rồi mở bản mới.
+    prevEditIdRef.current = null;
+    openEditTransaction(latest);
+  };
+
   const formCopy = getTransactionFormCopy(lang);
+  const errorAction = isEditing && errorMsg && errorMsg === conflictMsg
+    ? { label: formCopy.viewLatest, onClick: viewLatest, disabled: isReloading }
+    : null;
   const quickCategories = useMemo(
     () => pickQuickCategories(type === 'expense' ? sortedCategories : activeIncomeCats, transactions, type, category),
     [type, sortedCategories, activeIncomeCats, transactions, category]
@@ -528,6 +583,9 @@ export function TransactionModal() {
         {/* Form Body */}
         <form onSubmit={handleSubmit} noValidate inert={activePicker ? true : undefined}>
           <DialogBody className={`txn-modal-body--transaction${isPhone ? '' : ' txn-p3'}`}>
+          {restored && savedRun.count === 0 && <div className="txn-period-notice" role="status">
+            <span>{formCopy.draftRestored}</span>
+          </div>}
           {!isEditing && <SavedRunStatus run={savedRun} copy={formCopy} onUndo={handleUndoLast}
             disabled={isSubmitting || isUndoing || confirmationOpen} />}
           {isPhone ? (<>
@@ -602,12 +660,7 @@ export function TransactionModal() {
               transactionId={editingTransaction.id} wallets={[...wallets, ...archivedWallets]} />}
 
             {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
-            {errorMsg && (
-              <div className="txn-error-banner" role="alert">
-                <Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            <FormErrorBanner message={errorMsg} action={errorAction} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
           </>) : (<>
             {/* Máy tính, "Phương án 3": số tiền lớn → chip nhanh → danh sách nhóm. Điện thoại giữ bố cục cũ. */}
             <div className="txn-type-toggle txn-type-toggle--segmented" role="group" aria-label={t('transaction.type')}>
@@ -677,12 +730,7 @@ export function TransactionModal() {
             {isEditing && <TransactionRevisionHistory key={editingTransaction.id}
               transactionId={editingTransaction.id} wallets={[...wallets, ...archivedWallets]} />}
 
-            {errorMsg && (
-              <div className="txn-error-banner" role="alert">
-                <Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                <span>{errorMsg}</span>
-              </div>
-            )}
+            <FormErrorBanner message={errorMsg} action={errorAction} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />
           </>)}
           </DialogBody>
 

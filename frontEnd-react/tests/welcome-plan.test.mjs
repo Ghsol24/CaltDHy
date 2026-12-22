@@ -1,3 +1,4 @@
+import { setup, ok, THIS_MONTH, useTransactionStore } from './helpers/store-harness.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -105,4 +106,30 @@ test('the emergency fund aims for three months of spending, at the chosen pace',
   assert.equal(getEmergencyFund(plan(12000000, 3000000, 9), new Date(2026, 0, 31)).targetDate, '2027-06-30');
   // Góp quá ít để có hạn hợp lý thì hũ không đặt hạn.
   assert.equal(getEmergencyFund(plan(12000000, 3000000, 1), today).targetDate, null);
+});
+
+test('saving the plan after a first salary keeps every default category', async (t) => {
+  // useAuthStore đăng ký một sự kiện của trình duyệt lúc được nạp.
+  globalThis.window ||= { addEventListener() {} };
+  const { saveWelcomePlan } = await import('../src/features/welcome/saveWelcomePlan.js');
+  let used = [];
+  const api = setup(t, {
+    'GET /api/spending/budget': () => ok({}),
+    'GET /api/spending/categories': () => ok(used, { configured: false }),
+    'PUT /api/spending/budget': ({ body }) => { used = Object.keys(body.budgets || body); return ok(null); }
+  });
+  const names = () => useTransactionStore.getState().expenseCategories.map((category) => category.name);
+  const defaults = DEFAULT_EXPENSE_CATEGORIES.map((category) => category.name);
+  await useTransactionStore.getState().fetchBudgets();
+
+  const limits = getWelcomeLimits(plan(12000000, 3000000), shareCoins(plan(12000000, 3000000).pocketCoins));
+  await saveWelcomePlan({ limits, fund: null, fundName: 'Quỹ', fundId: null, retrying: false });
+  const [sent] = api.sent('PUT /api/spending/budget');
+  assert.equal(sent.query.month, THIS_MONTH);
+  assert.equal(sent.body.categories, undefined, 'no list is saved, so nothing can shrink it');
+  assert.deepEqual(names(), defaults);
+
+  useTransactionStore.setState({ budgetsByMonth: {}, budgetCategoryBase: null });
+  await useTransactionStore.getState().fetchBudgets();
+  assert.deepEqual(names(), defaults);
 });

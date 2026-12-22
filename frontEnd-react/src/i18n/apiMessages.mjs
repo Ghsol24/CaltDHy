@@ -494,6 +494,66 @@ export const apiMessages = {
     "Recurring item not found.",
     "未找到周期项目。"
   ],
+  "Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.": [
+    "Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.",
+    "The recurring item name must be text of at most 60 characters.",
+    "周期项目名称必须为文字，最多 60 个字符。"
+  ],
+  "Biểu tượng khoản định kỳ không hợp lệ.": [
+    "Biểu tượng khoản định kỳ không hợp lệ.",
+    "The recurring item icon is invalid.",
+    "周期项目图标无效。"
+  ],
+  "Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.": [
+    "Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.",
+    "The recurring item category must be text of at most 50 characters.",
+    "周期项目分类必须为文字，最多 50 个字符。"
+  ],
+  "Kỳ cần hoàn tác không hợp lệ.": [
+    "Kỳ cần hoàn tác không hợp lệ.",
+    "The payment period to undo is invalid.",
+    "要撤销的期次无效。"
+  ],
+  "Chỉ hoàn tác được lần trả gần nhất.": [
+    "Chỉ hoàn tác được lần trả gần nhất.",
+    "Only the latest payment can be undone.",
+    "只能撤销最近一次付款。"
+  ],
+  "Lịch của khoản này đã được sửa sau lần trả đó, nên không hoàn tác được.": [
+    "Lịch của khoản này đã được sửa sau lần trả đó, nên không hoàn tác được.",
+    "This item's schedule was changed after that payment, so it can't be undone.",
+    "该项目的日程在那次付款后已更改，无法撤销。"
+  ],
+  "Không còn giao dịch của lần trả này trong sổ, nên không hoàn tác được.": [
+    "Không còn giao dịch của lần trả này trong sổ, nên không hoàn tác được.",
+    "The transaction for this payment is no longer in your records, so it can't be undone.",
+    "账本中已没有这次付款的交易，无法撤销。"
+  ],
+  "Ví của lần trả này đã đóng. Hãy mở lại ví trước khi hoàn tác.": [
+    "Ví của lần trả này đã đóng. Hãy mở lại ví trước khi hoàn tác.",
+    "The wallet used for this payment is closed. Reopen it before undoing.",
+    "这次付款所用的钱包已关闭，请先重新开启再撤销。"
+  ],
+  "Tiền của khoản thu này đã được dùng, số dư ví không đủ để hoàn tác.": [
+    "Tiền của khoản thu này đã được dùng, số dư ví không đủ để hoàn tác.",
+    "This income has already been spent, so the wallet balance is too low to undo it.",
+    "这笔收入已被使用，钱包余额不足以撤销。"
+  ],
+  "Đã hoàn tác lần trả gần nhất.": [
+    "Đã hoàn tác lần trả gần nhất.",
+    "Latest payment undone.",
+    "已撤销最近一次付款。"
+  ],
+  "Đã hoàn tác lần nhận gần nhất.": [
+    "Đã hoàn tác lần nhận gần nhất.",
+    "Latest receipt undone.",
+    "已撤销最近一次收款。"
+  ],
+  "Lỗi khi hoàn tác lần trả.": [
+    "Lỗi khi hoàn tác lần trả.",
+    "Unable to undo the payment.",
+    "无法撤销付款。"
+  ],
   "ID khoản định kỳ không hợp lệ.": [
     "Không thể mở khoản định kỳ đã chọn. Vui lòng tải lại danh sách.",
     "Could not open the selected recurring item. Please reload the list.",
@@ -603,6 +663,46 @@ export const apiMessages = {
     "Giao dịch này vẫn còn trong sổ, không cần khôi phục.",
     "This transaction still exists, so there is nothing to restore.",
     "该交易仍然存在，无需恢复。"
+  ],
+  "Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.": [
+    "Giao dịch vừa được sửa ở nơi khác. Hãy mở lại để xem bản mới.",
+    "This transaction was just edited somewhere else. Reopen it to see the latest version.",
+    "该交易刚在其他地方被修改。请重新打开以查看最新版本。"
+  ],
+  "Cần xác nhận trước khi đặt lại dữ liệu. Hãy tải lại trang rồi thử lại.": [
+    "Cần xác nhận trước khi đặt lại dữ liệu. Hãy tải lại trang rồi thử lại.",
+    "Resetting your data needs confirmation. Reload the page and try again.",
+    "重置数据前需要确认。请刷新页面后重试。"
+  ],
+  "Đây là khoản chuyển số dư khi đóng ví nên không thể sửa hoặc xóa.": [
+    "Đây là khoản chuyển số dư khi đóng ví nên không thể sửa hoặc xóa.",
+    "This transfer moved the balance when a wallet was closed, so it cannot be edited or deleted.",
+    "这是关闭钱包时转出余额的记录，无法修改或删除。"
+  ],
+  "Giao dịch này do ứng dụng tự tạo nên không thể sửa hoặc xóa.": [
+    "Giao dịch này do ứng dụng tự tạo nên không thể sửa hoặc xóa.",
+    "The app created this transaction, so it cannot be edited or deleted.",
+    "此交易由应用自动生成，无法修改或删除。"
+  ],
+  "Mô tả tối đa 200 ký tự.": [
+    "Mô tả tối đa 200 ký tự.",
+    "The description can have at most 200 characters.",
+    "描述最多 200 个字符。"
+  ],
+  "Tên danh mục tối đa 50 ký tự.": [
+    "Tên danh mục tối đa 50 ký tự.",
+    "A category name can have at most 50 characters.",
+    "分类名称最多 50 个字符。"
+  ],
+  "Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.": [
+    "Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.",
+    "You can have at most 100 categories. Delete some you do not use before adding more.",
+    "最多 100 个分类。请先删除不用的分类再添加。"
+  ],
+  "Ngày giao dịch phải từ 01/01/2000.": [
+    "Ngày giao dịch phải từ 01/01/2000.",
+    "The transaction date must be 1 January 2000 or later.",
+    "交易日期不能早于 2000 年 1 月 1 日。"
   ],
   "Không tìm thấy giao dịch đã xóa để khôi phục.": [
     "Không tìm thấy giao dịch đã xóa để khôi phục.",
@@ -769,20 +869,20 @@ export const apiMessages = {
     "This transaction belongs to a savings jar. Use Withdraw in Jars to reverse it instead of editing it here.",
     "此交易属于储蓄罐。请在储蓄罐页面使用“取出”撤销，而不要在此直接编辑。"
   ],
-  "Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì sửa trực tiếp ở đây.": [
-    "Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì sửa trực tiếp ở đây.",
-    "This transaction belongs to a recurring item. Edit it in Recurring items instead.",
-    "此交易属于周期项目。请在周期项目页面编辑。"
+  "Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần trả gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn \"Hoàn tác lần trả gần nhất\".": [
+    "Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần trả gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn \"Hoàn tác lần trả gần nhất\".",
+    "This transaction belongs to a recurring item, so it cannot be edited or deleted here. If it is the latest payment, open the ⋮ menu in Recurring items and choose \"Undo latest payment\".",
+    "此交易属于周期项目，无法在此修改或删除。如果是最近一次付款，请在周期项目页面打开 ⋮ 菜单，选择“撤销最近一次付款”。"
+  ],
+  "Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần nhận gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn \"Hoàn tác lần nhận gần nhất\".": [
+    "Giao dịch này thuộc về một Khoản định kỳ nên không thể sửa hoặc xóa ở đây. Nếu là lần nhận gần nhất, hãy vào trang Khoản định kỳ, mở menu ⋮ và chọn \"Hoàn tác lần nhận gần nhất\".",
+    "This transaction belongs to a recurring item, so it cannot be edited or deleted here. If it is the latest receipt, open the ⋮ menu in Recurring items and choose \"Undo latest receipt\".",
+    "此交易属于周期项目，无法在此修改或删除。如果是最近一次收款，请在周期项目页面打开 ⋮ 菜单，选择“撤销最近一次收款”。"
   ],
   "Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút \"Rút\" để hoàn tác thay vì xóa trực tiếp ở đây.": [
     "Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút \"Rút\" để hoàn tác thay vì xóa trực tiếp ở đây.",
     "This transaction belongs to a savings jar. Use Withdraw in Jars to reverse it instead of deleting it here.",
     "此交易属于储蓄罐。请在储蓄罐页面使用“取出”撤销，而不要在此直接删除。"
-  ],
-  "Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì xóa trực tiếp ở đây.": [
-    "Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì xóa trực tiếp ở đây.",
-    "This transaction belongs to a recurring item. Edit it in Recurring items instead of deleting it here.",
-    "此交易属于周期项目。请在周期项目页面编辑，而不要在此删除。"
   ],
   "Đã xóa toàn bộ giao dịch, ngân sách, và đặt lại số dư hũ tiết kiệm, tiến độ khoản định kỳ về 0.": [
     "Đã xóa toàn bộ giao dịch, ngân sách, và đặt lại số dư hũ tiết kiệm, tiến độ khoản định kỳ về 0.",
@@ -1143,5 +1243,65 @@ export const apiMessages = {
     "Đây là cách đăng nhập duy nhất. Hãy tạo mật khẩu trước khi gỡ.",
     "This is your only way to sign in. Create a password before unlinking it.",
     "这是您唯一的登录方式。请先创建密码再解除关联。"
+  ],
+  "Đã đổi email đăng nhập. Từ giờ hãy đăng nhập bằng email mới.": [
+    "Đã đổi email đăng nhập. Từ giờ hãy đăng nhập bằng email mới.",
+    "Your sign-in email has been changed. Use the new email from now on.",
+    "登录邮箱已更改。请从现在起使用新邮箱登录。"
+  ],
+  "Email này đã được dùng cho một tài khoản khác.": [
+    "Email này đã được dùng cho một tài khoản khác.",
+    "This email is already used by another account.",
+    "此邮箱已被其他账户使用。"
+  ],
+  "Chưa gửi được thư tới email mới nên email đăng nhập chưa thay đổi. Vui lòng thử lại sau.": [
+    "Chưa gửi được thư tới email mới nên email đăng nhập chưa thay đổi. Vui lòng thử lại sau.",
+    "The email to your new address could not be sent, so your sign-in email has not changed. Please try again later.",
+    "未能向新邮箱发送邮件，因此登录邮箱未更改。请稍后重试。"
+  ],
+  "Không có email nào đang chờ xác minh.": [
+    "Không có email nào đang chờ xác minh.",
+    "No email is waiting to be verified.",
+    "没有等待验证的邮箱。"
+  ],
+  "Đã gửi lại liên kết xác minh.": [
+    "Đã gửi lại liên kết xác minh.",
+    "The verification link was sent again.",
+    "验证链接已重新发送。"
+  ],
+  "Đã hủy yêu cầu đổi email.": [
+    "Đã hủy yêu cầu đổi email.",
+    "The email change was cancelled.",
+    "已取消更改邮箱。"
+  ],
+  "Đã đặt lại mật khẩu. Email này trước đó chưa được xác minh nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Vui lòng đăng nhập lại.": [
+    "Đã đặt lại mật khẩu. Email này trước đó chưa được xác minh nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Vui lòng đăng nhập lại.",
+    "Your password has been reset. This email had never been verified, so linked Google/Facebook sign-in and two-factor sign-in were removed. Please sign in again.",
+    "密码已重置。此邮箱此前从未验证，因此已移除关联的 Google/Facebook 登录和两步验证。请重新登录。"
+  ],
+  "Vừa gửi thư tới địa chỉ này. Hãy đợi một phút rồi thử lại; mỗi ngày gửi được tối đa 5 thư.": [
+    "Vừa gửi thư tới địa chỉ này. Hãy đợi một phút rồi thử lại; mỗi ngày gửi được tối đa 5 thư.",
+    "An email was just sent to this address. Wait a minute and try again; at most 5 emails can be sent per day.",
+    "刚刚已向此地址发送邮件。请等待一分钟后重试；每天最多可发送 5 封邮件。"
+  ],
+  "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc đặt lại mật khẩu.": [
+    "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút hoặc đặt lại mật khẩu.",
+    "Too many failed sign-in attempts. Try again in 15 minutes or reset your password.",
+    "登录失败次数过多。请 15 分钟后重试，或重置密码。"
+  ],
+  "Nhập sai mã xác thực quá nhiều lần. Vui lòng thử lại sau 15 phút.": [
+    "Nhập sai mã xác thực quá nhiều lần. Vui lòng thử lại sau 15 phút.",
+    "Too many wrong verification codes. Please try again in 15 minutes.",
+    "验证码错误次数过多。请 15 分钟后重试。"
+  ],
+  "Cần nhập chữ DELETE để xác nhận xóa tài khoản.": [
+    "Cần nhập chữ DELETE để xác nhận xóa tài khoản.",
+    "Type DELETE to confirm that you want to delete the account.",
+    "请输入 DELETE 以确认删除账户。"
+  ],
+  "Đã xóa tài khoản và toàn bộ dữ liệu.": [
+    "Đã xóa tài khoản và toàn bộ dữ liệu.",
+    "Your account and all of its data have been deleted.",
+    "您的账户及全部数据已删除。"
   ]
 };

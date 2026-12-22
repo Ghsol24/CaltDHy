@@ -85,10 +85,12 @@ export function PlanOverviewKpis({
         <div className="metric-card-bottom-row">
           {activeInstallments.length === 0 ? (
             <span className="metric-sub-left">{copy.recurringNone}</span>
+          ) : unpaidRecurringCount === 0 && paidRecurringCount === 0 ? (
+            <span className="metric-sub-left">{copy.recurringNoneDue(currentMonthNum)}</span>
           ) : unpaidRecurringCount === 0 ? (
             <span className="metric-sub-trend trend-positive">
               <Icon name="check" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-              <span>{copy.recurringPaidAll(paidRecurringCount, activeInstallments.length)}</span>
+              <span>{copy.recurringPaidAll(paidRecurringCount)}</span>
             </span>
           ) : (
             <span className="metric-sub-left">

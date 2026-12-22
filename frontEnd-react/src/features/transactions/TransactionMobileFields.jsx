@@ -2,7 +2,7 @@ import React, { useId, useMemo, useRef, useState } from 'react';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { CalendarPanel } from '../../components/ui/CustomDatePicker';
-import { CategoryOutlineIcon, CheckOutlineIcon } from '../../utils/categoryIcons';
+import { CheckOutlineIcon } from '../../utils/categoryIcons';
 import { formatCurrency } from '../../utils/formatters';
 import { formatDisplayDate } from '../../utils/datePicker';
 import { moneyNumber } from '../../utils/moneyPrecision.js';
@@ -12,6 +12,8 @@ import { describeBudgetLine } from './modal/transactionModalHelpers';
 import { relativeDayLabel, shiftIsoDays } from './modal/relativeDay';
 
 import { Icon } from '../../components/ui/AppIcons';
+import { CategoryMark } from '../../components/ui/CategoryMark';
+import { MIN_TRANSACTION_DATE } from './modal/dateLimits';
 /*
  * Phone-only pieces of the transaction dialog. On narrow screens the category grid and
  * the anchored calendar popover do not fit, so both become rows that open a sheet
@@ -103,7 +105,7 @@ export function CategorySummaryButton({ labelId, type, category, metric, baselin
     >
       <span className="txn-category-summary__row">
         <span className="txn-category-summary__icon" aria-hidden="true">
-          <CategoryOutlineIcon name={category} size={20} />
+          <CategoryMark name={category} size={20} />
         </span>
         <span className="txn-category-summary__text">
           <span id={nameId} className="txn-category-summary__name">{category ? label(category) : t('transaction.chooseCategory')}</span>
@@ -159,7 +161,7 @@ export function CategoryPickerList({ type, categories, selected, metrics, onPick
               className={`txn-cat-option${isSelected ? ' is-selected' : ''}`}
               onClick={() => onPick(cat.name)}
             >
-              <span className="txn-cat-option__icon" aria-hidden="true"><CategoryOutlineIcon name={cat.name} size={19} /></span>
+              <span className="txn-cat-option__icon" aria-hidden="true"><CategoryMark name={cat.name} size={19} /></span>
               <span className="txn-cat-option__text">
                 <span className="txn-cat-option__name">{label(cat.name)}</span>
                 {metric && (
@@ -231,6 +233,7 @@ export function DateSheetContent({ value, todayIso, onPick, onEscape }) {
       </div>
       <CalendarPanel
         value={value}
+        min={MIN_TRANSACTION_DATE}
         max={todayIso}
         onSelect={(iso) => { if (iso) onPick(iso); }}
         onEscape={onEscape}
