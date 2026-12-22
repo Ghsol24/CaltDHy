@@ -70,7 +70,8 @@
 /* Ordinary spending reads in the text colour with its "−" sign; red is kept for
    over-limit / overdue / negative balances (X-07). */
 .txn-item__amount.is-expense { color: var(--color-text, var(--text-primary)); }
-.txn-item__amount.is-transfer { color: #2563EB; }
+/* Pulled a little towards the text colour: the green theme's --color-info alone is 3.8:1 here. */
+.txn-item__amount.is-transfer { color: color-mix(in srgb, var(--color-info) 80%, var(--color-text, var(--text-primary))); }
 .txn-item__amount small { margin-right: 4px; color: var(--color-text-muted); font-size: var(--font-xs); font-weight: 600; }
 
 .txn-item__actions { display: flex; align-items: center; gap: 4px; }
