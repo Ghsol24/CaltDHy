@@ -88,7 +88,10 @@ function receiptBody(body) {
     if (Buffer.byteLength(bodyJson) > RECEIPT_GZIP_BYTES) return { bodyGzip: zlib.gzipSync(bodyJson) };
     return { body, ...(needsExactJson ? { bodyJson } : {}) };
 }
-/** Đọc biên nhận dạng lean, gồm cả biên nhận tạo từ trước khi có bodyJson hay bodyGzip. */
+/**
+ * Đọc biên nhận dạng lean, gồm cả biên nhận tạo từ trước khi có bodyJson hay bodyGzip.
+ * @param {{ body?: any, bodyJson?: string, bodyGzip?: any }} saved
+ */
 function replayBody({ body, bodyJson, bodyGzip }) {
     if (bodyGzip) return JSON.parse(zlib.gunzipSync(Buffer.isBuffer(bodyGzip) ? bodyGzip : bodyGzip.value()).toString('utf8'));
     return bodyJson === undefined ? body : JSON.parse(bodyJson);

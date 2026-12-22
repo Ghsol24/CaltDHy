@@ -1,3 +1,5 @@
+import { translations } from '../i18n/translations.js';
+
 export const DEFAULT_EXPENSE_CATEGORIES = [
   { name: 'Food & Dining', icon: 'food' },
   { name: 'Shopping', icon: 'shopping' },
@@ -47,4 +49,15 @@ export function withExpenseNames(list, names) {
     merged.push({ name, icon: getCategoryIcon(name, 'expense') });
   }
   return merged;
+}
+
+/**
+ * Bộ mặc định cộng các danh mục đã dùng, cho người chưa tự lập danh sách. Ai đã gõ tay "Ăn uống" thì tên đó thay cho
+ * "Food & Dining" (vốn cũng hiện là "Ăn uống"), để danh sách không có hai dòng đọc giống hệt nhau.
+ */
+export function defaultsWithUsed(names) {
+  const used = new Set(names.map((name) => name.toLowerCase()));
+  const isReplaced = ({ name }) => !used.has(name.toLowerCase()) &&
+    Object.values(translations).some((texts) => used.has(texts[`category.${name}`]?.toLowerCase()));
+  return withExpenseNames(DEFAULT_EXPENSE_CATEGORIES.filter((category) => !isReplaced(category)), names);
 }

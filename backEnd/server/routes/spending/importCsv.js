@@ -6,7 +6,7 @@ const { financialRequest } = require('../../utils/financialRequest');
 const Transaction = require('../../models/Transaction');
 const Wallet = require('../../models/Wallet');
 const Category = require('../../models/Category');
-const { isValidObjectId, parseTransactionDate, validateTransactionPayload } = require('./validation');
+const { MAX_CATEGORIES, isValidObjectId, parseTransactionDate, validateTransactionPayload } = require('./validation');
 
 // =============================================
 // POST /api/spending/import – Nhập nhiều giao dịch thu/chi vào một ví (từ CSV đã đọc ở client)
@@ -66,7 +66,7 @@ router.post('/import', financialRequest(async (req, res) => {
                 userId: req.user.id, walletId, type: row.type, amount: row.amount, fee: 0,
                 category: row.category, desc: row.desc, date: parseTransactionDate(row.date)
             })), { ordered: true });
-            if (!await Category.ensureCategories(req.user.id, accepted.filter(row => row.type === 'expense').map(row => row.category))) {
+            if (!await Category.ensureCategories(req.user.id, accepted.filter(row => row.type === 'expense').map(row => row.category), MAX_CATEGORIES)) {
                 return res.status(400).json({ success: false, message: 'Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.' });
             }
         }

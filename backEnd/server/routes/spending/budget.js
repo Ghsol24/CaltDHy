@@ -7,6 +7,7 @@ const Budget = require('../../models/Budget');
 const User = require('../../models/User');
 const Category = require('../../models/Category');
 const { getVietnamTodayString } = require('../../utils/localDate');
+const { MAX_CATEGORIES } = require('./validation');
 const { readExpenseCategories, checkCategoryNames } = require('./categories');
 
 /**
@@ -178,7 +179,7 @@ router.put('/budget', financialRequest(async (req, res) => {
         }
 
         // Danh mục có hạn mức phải có trong Category. Có gửi kèm danh sách thì số lượng đã được kiểm ở trên.
-        if (!await Category.ensureCategories(req.user.id, validCategories, categories ? { max: Infinity } : {})) {
+        if (!await Category.ensureCategories(req.user.id, validCategories, categories ? Infinity : MAX_CATEGORIES)) {
             return res.status(400).json({ success: false, message: 'Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.' });
         }
 

@@ -36,7 +36,12 @@ export const spendingService = {
     return await api.get(url);
   },
 
-  /** `base`, `baseCategories`: bản đã mở ra sửa; server chỉ áp phần khác đi, không ghi đè thay đổi từ thiết bị khác. */
+  /**
+   * `base`, `baseCategories`: bản đã mở ra sửa; server chỉ áp phần khác đi, không ghi đè thay đổi từ thiết bị khác.
+   * @param {Record<string, number>} budgetsObj
+   * @param {string | null} [month]
+   * @param {{ categories?: string[], base?: Record<string, number>, baseCategories?: string[] }} [options]
+   */
   updateBudgets: async (budgetsObj, month = null, { categories, base, baseCategories } = {}) => {
     const url = month ? `/api/spending/budget?month=${encodeURIComponent(month)}` : '/api/spending/budget';
     if (!categories && !base) return await api.put(url, budgetsObj);

@@ -17,6 +17,7 @@ function parseTransactionDate(date) {
 const MIN_TRANSACTION_DATE = '2000-01-01';
 const MAX_DESC_LENGTH = 200;
 const MAX_CATEGORY_LENGTH = 50;
+const MAX_CATEGORIES = 100;
 
 /**
  * `unchanged` là bản đang có khi sửa: giao dịch cũ có thể vượt các giới hạn đặt ra sau nó (ngày tương lai, mô tả dài…),
@@ -104,6 +105,7 @@ async function validateTransactionOwnership({ jarId, installmentId, userId }) {
 
 module.exports = {
     MAX_CATEGORY_LENGTH,
+    MAX_CATEGORIES,
     isValidObjectId,
     parseTransactionDate,
     validateTransactionPayload,

@@ -288,7 +288,7 @@ const digits = (text) => String(text || '').replace(/\D/g, '');
 
   await check('a limit removed from a month that inherits it stays removed after a reload', async () => {
     await page.getByRole('button', { name: 'Sửa hạn mức', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Hạn mức cho Ăn uống', exact: true }).nth(0).fill('');
+    await page.getByRole('textbox', { name: 'Hạn mức cho Ăn uống', exact: true }).fill('');
     await page.getByRole('textbox', { name: 'Hạn mức cho Mua sắm', exact: true }).fill('200000');
     await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
     await expect(page.locator('.blimit-dialog')).toHaveCount(0);

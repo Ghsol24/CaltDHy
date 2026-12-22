@@ -12,6 +12,7 @@ const { cleanTags, cleanNote } = require('../utils/transactionExtras');
 const { transactionSnapshot, recordTransactionRevision } = require('../utils/transactionRevision');
 const { isValidVNDAmount } = require('../utils/money');
 const {
+    MAX_CATEGORIES,
     isValidObjectId,
     parseTransactionDate,
     validateTransactionPayload,
@@ -223,7 +224,7 @@ router.post('/', financialRequest(async (req, res) => {
         if (isValidObjectId(installmentId)) createPayload.installmentId = installmentId;
 
         // Category là danh sách danh mục chi tiêu: danh mục của khoản thu/chuyển tiền không thuộc về nó (P1-1).
-        if (type === 'expense' && !await Category.ensureCategories(req.user.id, [createPayload.category])) {
+        if (type === 'expense' && !await Category.ensureCategories(req.user.id, [createPayload.category], MAX_CATEGORIES)) {
             return res.status(400).json({ success: false, message: 'Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.' });
         }
         const newRecord = await Transaction.create(createPayload);

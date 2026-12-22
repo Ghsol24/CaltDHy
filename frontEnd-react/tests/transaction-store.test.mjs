@@ -332,6 +332,12 @@ test('until the person sets up a list, used categories add to the defaults inste
   await store().fetchBudgets();
   assert.deepEqual(names(), [...defaults, 'Thú cưng', 'Coffee']);
 
+  // "Ăn uống" gõ tay hiện giống hệt "Food & Dining": chỉ giữ tên đang dùng.
+  api.routes['GET /api/spending/categories'] = () => ok(['Ăn uống'], { configured: false });
+  useTransactionStore.setState({ budgetsByMonth: {}, budgetCategoryBase: null });
+  await store().fetchBudgets();
+  assert.deepEqual(names(), [...defaults.slice(1), 'Ăn uống', 'Coffee']);
+
   api.routes['GET /api/spending/categories'] = () => ok(['Shopping'], { configured: true });
   useTransactionStore.setState({ budgetsByMonth: {}, budgetCategoryBase: null });
   await store().fetchBudgets();

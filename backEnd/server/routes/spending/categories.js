@@ -9,7 +9,7 @@ const User = require('../../models/User');
 const Category = require('../../models/Category');
 const Budget = require('../../models/Budget');
 const Installment = require('../../models/Installment');
-const { MAX_CATEGORY_LENGTH } = require('./validation');
+const { MAX_CATEGORY_LENGTH, MAX_CATEGORIES } = require('./validation');
 
 // Danh mục thu nhập mặc định (frontEnd-react/src/utils/categories.js) và nhãn của giao dịch chuyển tiền
 // (TransferModal, đóng ví, nạp/rút hũ), cùng hai tên hay gặp do người dùng gõ. Trước 12/2026 mọi loại giao dịch
@@ -75,13 +75,13 @@ async function checkCategoryNames(userId, raw) {
     if (raw.some(name => typeof name !== 'string')) return { names: [], error: 'Danh mục không hợp lệ.' };
     const names = /** @type {string[]} */ (raw).map(name => name.trim()).filter(Boolean);
     const isLong = name => name.length > MAX_CATEGORY_LENGTH;
-    if (names.length > Category.MAX_CATEGORIES || names.some(isLong)) {
+    if (names.length > MAX_CATEGORIES || names.some(isLong)) {
         const user = await User.findById(userId).select('customCategories').lean();
         const saved = await Category.find({ userId }).select('name').lean();
         const known = new Set([...(user?.customCategories || []), ...saved.map(({ name }) => name)].map(name => name.toLowerCase()));
         const isNew = name => !known.has(name.toLowerCase());
         if (names.some(name => isLong(name) && isNew(name))) return { names, error: 'Tên danh mục tối đa 50 ký tự.' };
-        if (names.length > Category.MAX_CATEGORIES && names.some(isNew)) {
+        if (names.length > MAX_CATEGORIES && names.some(isNew)) {
             return { names, error: 'Tối đa 100 danh mục. Hãy xóa bớt danh mục không dùng trước khi thêm.' };
         }
     }
@@ -134,7 +134,7 @@ router.put('/categories', financialRequest(async (req, res) => {
         }
 
         // Danh sách đã được kiểm số lượng ở trên; danh mục cũ còn giao dịch dùng tới không tính vào mức tối đa.
-        await Category.ensureCategories(req.user.id, cleanCategories, { max: Infinity });
+        await Category.ensureCategories(req.user.id, cleanCategories, Infinity);
 
         // Dọn dẹp các Category documents bị xoá khỏi danh mục nếu không còn giao dịch nào sử dụng
         try {

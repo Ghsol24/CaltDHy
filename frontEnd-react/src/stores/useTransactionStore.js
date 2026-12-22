@@ -7,7 +7,7 @@ import { registerMonthLoader, useSpendingStore } from './useSpendingStore';
 import { ledger, registerLedgerLinks } from './ledgerLinks';
 import { useToastStore } from './useToastStore';
 import { registerSessionStore } from './sessionStores';
-import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, withExpenseNames } from '../utils/categories';
+import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, defaultsWithUsed, withExpenseNames } from '../utils/categories';
 import { getLocalDateString, getLocalMonthString } from '../utils/formatters';
 import { isMonthString, shiftMonth, withBudgetEdit } from '../utils/budgetPeriod';
 
@@ -58,12 +58,12 @@ const categoryBase = (names, configured) => ({ names, configured: configured !==
 
 /** Tên danh mục người dùng đã thấy trước khi sửa, gửi kèm lúc lưu; undefined khi chưa tải được danh sách. */
 const seenCategories = (base) => (!base ? undefined
-  : base.configured ? base.names : withExpenseNames(DEFAULT_EXPENSE_CATEGORIES, base.names).map((c) => c.name));
+  : base.configured ? base.names : defaultsWithUsed(base.names).map((c) => c.name));
 
 // Danh mục từ server, cộng danh mục có hạn mức trong tháng. Người dùng chưa tự lập danh sách
 // (`configured: false`) thì tên từ server chỉ là danh mục đã dùng: gộp vào bộ mặc định, không thay nó.
 function mergeExpenseCategories(base, current, budgetMap) {
-  if (base && !base.configured) return withExpenseNames(DEFAULT_EXPENSE_CATEGORIES, [...base.names, ...Object.keys(budgetMap || {})]);
+  if (base && !base.configured) return defaultsWithUsed([...base.names, ...Object.keys(budgetMap || {})]);
   const serverCats = base?.names.length
     ? withExpenseNames([], base.names)
     : current?.length ? current : DEFAULT_EXPENSE_CATEGORIES;
@@ -284,6 +284,10 @@ return ({
   /**
    * Lưu hạn mức của tháng, kèm danh sách danh mục nếu có. `base` là hạn mức lúc người dùng bắt đầu sửa; không truyền
    * thì lấy bản đang có trong bộ nhớ. Server chỉ áp phần khác với `base` và trả về bản đã gộp.
+   * @param {Record<string, number>} budgetsObj
+   * @param {{ name: string, icon?: string }[] | null} expenseCats
+   * @param {string | null} [month]
+   * @param {{ base?: Record<string, number>, baseCategories?: string[] }} [seen]
    */
   updateBudgetsAndCategories: async (budgetsObj, expenseCats, month = null, { base, baseCategories } = {}) => {
     budgetMutationSeq += 1;
