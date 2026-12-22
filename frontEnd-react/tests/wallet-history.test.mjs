@@ -53,3 +53,27 @@ test('failed requests and late replies from a signed-out account cannot add hist
   assert.deepEqual(store.getState().walletHistory, []);
   assert.deepEqual(store.getState().wallets, []);
 });
+
+const { transactionParties } = await import('../src/utils/transactionTitle.js');
+
+test('rows name the jar and the wallet the money really moved between, never a stand-in "Tiền mặt"', () => {
+  const parties = transactionParties({
+    wallets: [{ id: 'w1', name: 'Vietcombank' }],
+    archivedWallets: [{ id: 'w2', name: 'Ví cũ' }],
+    jars: [{ id: 'j1', name: 'Du lịch' }, { id: 'j2', name: 'Hũ heo' }],
+  });
+  const jarRow = (extra) => ({ type: 'transfer', systemGenerated: true, category: 'Chuyển vào hũ', ...extra });
+  assert.deepEqual(parties.jarRoute(jarRow({ jarId: 'j1', walletId: 'w1' })), ['Vietcombank', 'Hũ Du lịch']);
+  assert.deepEqual(parties.jarRoute(jarRow({ jarId: 'j2', toWalletId: 'w1', category: 'Chuyển từ hũ' })), ['Hũ heo', 'Vietcombank']);
+  // Xoá hũ: server bỏ jarId, chỉ còn danh mục.
+  assert.deepEqual(parties.jarRoute(jarRow({ toWalletId: 'w1', category: 'Chuyển từ hũ' })), ['Hũ tiết kiệm', 'Vietcombank']);
+  assert.equal(parties.jarRoute({ type: 'transfer', category: 'Chuyển tiền', walletId: 'w1', toWalletId: 'w2' }), null);
+  // Người dùng tự ghi danh mục trùng tên không biến khoản chi thành tiền của hũ.
+  assert.equal(parties.jarRoute({ type: 'expense', category: 'Chuyển vào hũ', walletId: 'w1' }), null);
+
+  assert.equal(parties.wallet('w2'), 'Ví cũ');
+  assert.equal(parties.wallet('deleted'), 'Ví đã xóa');
+  assert.equal(parties.wallet(null), 'Không gắn ví');
+  assert.equal(transactionParties({}).wallet('w1'), '', 'say nothing until the wallets have loaded');
+  assert.equal(transactionParties({ lang: 'en' }).jarRoute(jarRow({ jarId: 'x' }))[1], 'Savings jar');
+});

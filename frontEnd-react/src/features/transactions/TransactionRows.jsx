@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { useWalletStore } from '../../stores/useWalletStore';
+import { useJarStore } from '../../stores/useJarStore';
+import { transactionParties } from '../../utils/transactionTitle';
 import { useTranslation } from '../../i18n/useTranslation';
 import { formatCurrency, formatDate, formatRelativeDate } from '../../utils/formatters';
 import { transactionTotal } from '../../utils/transactionInsights';
@@ -12,13 +14,14 @@ export function TransactionRows({ transactions, onEdit, onManage, showDate = fal
   const { t, label, lang } = useTranslation();
   const wallets = useWalletStore((state) => state.wallets);
   const archivedWallets = useWalletStore((state) => state.archivedWallets);
-  const walletNames = new Map([...wallets, ...archivedWallets].map((wallet) => [wallet.id, wallet.name]));
+  const jars = useJarStore((state) => state.jars);
+  const parties = transactionParties({ wallets, archivedWallets, jars, lang });
 
   if (transactions.length === 0) return <div className={variant === 'ledger' ? 'transaction-ledger-table' : undefined}>
     {emptyState || <p className="transaction-inspection-empty">{t('history.empty')}</p>}
   </div>;
 
-  if (variant === 'ledger') return <LedgerDays transactions={transactions} onEdit={onEdit} onManage={onManage} walletNames={walletNames} />;
+  if (variant === 'ledger') return <LedgerDays transactions={transactions} onEdit={onEdit} onManage={onManage} parties={parties} />;
 
   return <div className="transaction-inspection-list">
     {transactions.map((transaction) => {
@@ -27,7 +30,8 @@ export function TransactionRows({ transactions, onEdit, onManage, showDate = fal
       const source = transaction.jarId ? 'jars' : transaction.installmentId ? 'recurring' : null;
       const action = locked ? (source && onManage ? () => onManage(source) : null) : () => onEdit(transaction);
       const amount = transaction.type === 'expense' ? transactionTotal(transaction) : Number(transaction.amount) || 0;
-      const walletName = walletNames.get(transaction.walletId) || transaction.walletName || t('home.cash');
+      const walletName = parties.jarRoute(transaction)?.join(' → ')
+        || parties.wallet(transaction.walletId, transaction.walletName);
       const description = transaction.desc || label(transaction.category);
       const categoryIcon = <span className={`transaction-inspection-icon is-${transaction.type}`} aria-hidden="true">
         {isWalletCreation ? <WalletOutlineIcon size={19} />
@@ -88,7 +92,7 @@ function useStuckDayHeaders(ref, transactions) {
 }
 
 /** History: transactions grouped by day, each day with its net total, built on the shared row. */
-function LedgerDays({ transactions, onEdit, onManage, walletNames }) {
+function LedgerDays({ transactions, onEdit, onManage, parties }) {
   const { t, label, lang } = useTranslation();
   const tableRef = useRef(null);
   useStuckDayHeaders(tableRef, transactions);
@@ -117,8 +121,9 @@ function LedgerDays({ transactions, onEdit, onManage, walletNames }) {
           const source = transaction.jarId ? 'jars' : transaction.installmentId ? 'recurring' : null;
           const action = locked ? (source && onManage ? () => onManage(source) : null) : () => onEdit(transaction);
           const amount = transaction.type === 'expense' ? transactionTotal(transaction) : Number(transaction.amount) || 0;
-          const walletName = walletNames.get(transaction.walletId) || transaction.walletName || t('home.cash');
-          const toName = transaction.toWalletId ? walletNames.get(transaction.toWalletId) : null;
+          const route = parties.jarRoute(transaction)
+            || (transaction.toWalletId ? [parties.wallet(transaction.walletId), parties.wallet(transaction.toWalletId)] : null);
+          const place = route ? route.join(' → ') : parties.wallet(transaction.walletId, transaction.walletName);
           const tone = isWalletCreation ? 'neutral' : transaction.type;
           const lockedNote = locked && !isWalletCreation && t(transaction.jarId ? 'history.lockedJar'
             : transaction.installmentId ? 'history.lockedRecurring' : 'history.lockedGeneric');
@@ -129,7 +134,7 @@ function LedgerDays({ transactions, onEdit, onManage, walletNames }) {
             icon={isWalletCreation ? <WalletOutlineIcon size={19} /> : undefined}
             markName={transaction.category || transaction.type}
             title={transaction.desc || label(transaction.category)}
-            meta={[label(transaction.category), toName ? `${walletName} → ${toName}` : walletName]}
+            meta={[label(transaction.category), place]}
             extra={<>
               {Number(transaction.fee) > 0 && <small className="txn-item__note">{t('history.fee', { amount: formatCurrency(transaction.fee) })}</small>}
               {lockedNote && <small className="txn-item__note">{lockedNote}</small>}

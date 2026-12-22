@@ -1,8 +1,15 @@
 import React from 'react';
 import { Icon } from '../../../components/ui/AppIcons';
 import { formatCurrency, formatRelativeDateTime } from '../../../utils/formatters';
+import { useWalletStore } from '../../../stores/useWalletStore';
+import { useTranslation } from '../../../i18n/useTranslation';
+import { transactionParties } from '../../../utils/transactionTitle';
 
 export function WalletRecentActivityCard({ handleGoToFullHistory, walletActivities, walletMap }) {
+  const { lang } = useTranslation();
+  const archivedWallets = useWalletStore((state) => state.archivedWallets);
+  const parties = transactionParties({ wallets: Object.values(walletMap), archivedWallets, lang });
+
   return (
     <div className="wallets-side-card">
       <div className="side-card-header">
@@ -40,10 +47,8 @@ export function WalletRecentActivityCard({ handleGoToFullHistory, walletActiviti
           </div>
         ) : (
           walletActivities.map((tx) => {
-            const fromW = walletMap[tx.walletId];
-            const toW = walletMap[tx.toWalletId];
-            const fromName = fromW ? fromW.name : 'Ví nguồn';
-            const toName = toW ? toW.name : 'Ví đích';
+            const fromName = parties.wallet(tx.walletId);
+            const toName = parties.wallet(tx.toWalletId);
     
             return (
               <div key={tx.id || tx._id} className="wallet-activity-row">

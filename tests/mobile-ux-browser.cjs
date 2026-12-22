@@ -545,6 +545,61 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     }
   });
   await require('./jars-ux-scenarios.cjs')({ page, check, backend, user, wallet, evidence, fit });
+
+  await check('jar money names its jar on Home, History and Wallets, never "Tiền mặt" or "Ví nguồn"', async () => {
+    const api = context.request;
+    const { csrfToken } = await (await api.get('/api/auth/csrf')).json();
+    const send = async (method, url, data) => {
+      const response = await api[method](url, { headers: { 'X-CSRF-Token': csrfToken, 'Idempotency-Key': crypto.randomUUID() }, data });
+      assert.ok(response.ok(), `${method} ${url}: ${response.status()} ${await response.text()}`);
+      return (await response.json()).data;
+    };
+    const walletId = String(wallet._id);
+    const jar = async (name) => {
+      const made = await send('post', '/api/jars', { name, target: 5000000, color: '#3B82F6', category: 'Mục tiêu chung', current: 0 });
+      return made._id || made.id;
+    };
+    const move = (id, action, amount, reason) => send('patch', `/api/jars/${id}/${action}`, { amount, walletId, reason });
+    const trip = await jar('Du lịch Đà Lạt'), gone = await jar('Hũ sắp xoá');
+    await move(gone, 'deposit', 20000, '');
+    await move(gone, 'withdraw', 20000, '');
+    await send('delete', `/api/jars/${gone}`);
+    await move(trip, 'deposit', 300000, 'Nạp định kỳ');
+    await move(trip, 'withdraw', 100000, '');
+    const bill = await send('post', '/api/jars/installments', { name: 'Tiền nhà trọ sinh viên', icon: 'home', cycle: 'monthly',
+      amount: 4200000, walletId, category: 'Housing & Bills', nextDueDate: '2026-12-28' });
+    await send('patch', `/api/jars/installments/${bill._id || bill.id}/pay`, { walletId, period: '2026-12-28' });
+
+    const phone = await context.newPage();
+    const desk = await browser.newContext({ baseURL: 'http://127.0.0.1:' + server.address().port, locale: 'vi-VN',
+      timezoneId: 'Asia/Ho_Chi_Minh', serviceWorkers: 'block', viewport: { width: 1280, height: 900 },
+      storageState: await context.storageState() });
+    try {
+      phone.on('pageerror', error => errors.push(error.message));
+      const name = wallet.name;
+      const wrong = /Tiền mặt →|Ví nguồn|Ví đích/;
+      await phone.goto('/spending/analytics/transactions');
+      const history = phone.locator('.transaction-ledger-table');
+      await expect(history).toContainText(`${name} → Hũ Du lịch Đà Lạt`);
+      await expect(history).toContainText(`Hũ Du lịch Đà Lạt → ${name}`);
+      await expect(history).toContainText(`${name} → Hũ tiết kiệm`);
+      await expect(history).toContainText(`Hũ tiết kiệm → ${name}`);
+      assert.doesNotMatch(await history.innerText(), wrong);
+      await fit(history, 'history with jar routes');
+
+      await phone.goto('/spending/home');
+      const recent = phone.locator('.home-txns-list');
+      await expect(recent).toContainText(`Hũ Du lịch Đà Lạt → ${name}`);
+      assert.doesNotMatch(await recent.innerText(), wrong);
+
+      const wide = await desk.newPage();
+      await wide.goto(`/spending/plan/wallets?wallet=${walletId}`);
+      const pane = wide.locator('.wallet-pane-txns');
+      await expect(pane).toContainText('Chuyển đến Hũ Du lịch Đà Lạt');
+      await expect(pane).toContainText('Nhận từ Hũ Du lịch Đà Lạt');
+      assert.doesNotMatch(await pane.innerText(), wrong);
+    } finally { await phone.close(); await desk.close(); }
+  });
   assert.deepEqual(errors, [], 'No unhandled browser errors in normal flows');
   console.log(`PASS ${passed} mobile UX scenarios; screenshots: ${evidence}`);
   await context.close();

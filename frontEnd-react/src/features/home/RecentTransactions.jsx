@@ -2,6 +2,8 @@ import React from 'react';
 import { TransactionItem } from '../transactions/TransactionItem';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useWalletStore } from '../../stores/useWalletStore';
+import { useJarStore } from '../../stores/useJarStore';
+import { isJarTransaction, transactionParties } from '../../utils/transactionTitle';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useConfirmStore } from '../../stores/useConfirmStore';
 import { EmptyState } from '../../components/ui/EmptyState';
@@ -12,7 +14,7 @@ import { useTranslation } from '../../i18n/useTranslation';
 
 import { Icon } from '../../components/ui/AppIcons';
 export const RecentTransactions = React.memo(function RecentTransactions({ limit = 5 }) {
-  const { t, label } = useTranslation();
+  const { t, label, lang } = useTranslation();
   const transactions = useTransactionStore((s) => s.transactions);
   const openEditTransaction = useTransactionStore((s) => s.openEditTransaction);
   const requestDelete = useDeleteTransaction();
@@ -22,16 +24,9 @@ export const RecentTransactions = React.memo(function RecentTransactions({ limit
   const navigateTo = useSpendingStore((s) => s.navigateTo);
   const confirm = useConfirmStore((s) => s.confirm);
 
-  // Create a map of walletId -> wallet object
-  const walletMap = React.useMemo(() => {
-    const map = {};
-    wallets.forEach((w) => {
-      if (w && w.id) {
-        map[w.id] = w;
-      }
-    });
-    return map;
-  }, [wallets]);
+  const archivedWallets = useWalletStore((s) => s.archivedWallets);
+  const jars = useJarStore((s) => s.jars);
+  const parties = transactionParties({ wallets, archivedWallets, jars, lang });
 
   // Keep the dashboard glanceable; the full ledger lives in History.
   const recentList = React.useMemo(() => {
@@ -54,7 +49,7 @@ export const RecentTransactions = React.memo(function RecentTransactions({ limit
 
   // A locked row explains why it cannot be edited here and offers the screen that can.
   const openLockedSource = (txn) => {
-    const isJar = Boolean(txn.jarId);
+    const isJar = isJarTransaction(txn);
     const key = isJar ? 'Jar' : 'Recurring';
     void confirm({
       title: t(`home.locked${key}Title`),
@@ -95,11 +90,9 @@ export const RecentTransactions = React.memo(function RecentTransactions({ limit
               const isTransfer = txn.type === 'transfer';
               const isLocked = isLockedTransaction(txn);
               
-              const walletName = txn.walletId && walletMap[txn.walletId]
-                ? walletMap[txn.walletId].name
-                : (txn.toWalletId && walletMap[txn.toWalletId]
-                  ? walletMap[txn.toWalletId].name
-                  : (isTransfer ? t('type.transfer') : t('home.cash')));
+              const isJar = isJarTransaction(txn);
+              const place = parties.jarRoute(txn)?.join(' → ')
+                || parties.wallet(txn.walletId || txn.toWalletId, txn.walletName);
               
               const amountText = isIncome ? `+${formatCurrency(txn.amount)}` : isTransfer ? `⇄ ${formatCurrency(txn.amount)}` : `−${formatCurrency(txn.amount)}`;
               const tone = isIncome ? 'income' : isTransfer ? 'transfer' : 'expense';
@@ -110,14 +103,14 @@ export const RecentTransactions = React.memo(function RecentTransactions({ limit
                   markName={isTransfer ? 'transfer' : txn.category}
                   tone={tone}
                   title={txn.desc || label(txn.category)}
-                  meta={[label(txn.category || 'Other Expense'), walletName, formatRelativeDate(txn.date)]}
+                  meta={[label(txn.category || 'Other Expense'), place, formatRelativeDate(txn.date)]}
                   amount={<span className={`txn-item__amount is-${tone}`}>{amountText}</span>}
                   onOpen={isLocked ? () => openLockedSource(txn) : () => openEditTransaction(txn)}
                   ariaLabel={t(isLocked ? 'home.lockedOpenAria' : 'home.transactionAria', { name: txn.desc || label(txn.category), amount: formatCurrency(txn.amount) })}
                   lockedHint={isLocked ? (
-                    <span className="txn-item__locked" title={t(txn.jarId ? 'home.jarLocked' : 'home.recurringLocked')}>
+                    <span className="txn-item__locked" title={t(isJar ? 'home.jarLocked' : 'home.recurringLocked')}>
                       <Icon name="lock" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                      <span>{t(txn.jarId ? 'nav.jarShort' : 'nav.recurring')}</span>
+                      <span>{t(isJar ? 'nav.jarShort' : 'nav.recurring')}</span>
                     </span>
                   ) : undefined}
                   actions={isLocked ? undefined : (
