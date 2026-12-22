@@ -16,7 +16,10 @@ const Wallet = require('../models/Wallet');
 const Jar = require('../models/Jar');
 const Installment = require('../models/Installment');
 const Transaction = require('../models/Transaction');
+const TransactionRevision = require('../models/TransactionRevision');
 const Receipt = require('../models/IdempotencyReceipt');
+const Category = require('../models/Category');
+const Budget = require('../models/Budget');
 const MoneyLock = require('../models/MoneyLock');
 const Category = require('../models/Category');
 const Budget = require('../models/Budget');
@@ -754,6 +757,166 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         const item = await Installment.findById(id);
         assert.equal(item.nextDueDate, date); assert.equal(item.totalPaid, 0);
         assert.equal(item.type, 'expense');
+    });
+
+    /** Khoản định kỳ đã trả một kỳ, kèm hàm gọi nhanh cho các ca hoàn tác. */
+    async function paidItem(c, walletId, extra = {}) {
+        const created = await c.send('post', '/api/jars/installments', { name: 'Rent', amount: 100, category: 'Bills',
+            cycle: 'monthly', nextDueDate: '2026-01-31', walletId, ...extra });
+        assert.equal(created.status, 201, JSON.stringify(created.body));
+        const url = '/api/jars/installments/' + created.body.data.id;
+        const pay = period => c.send('patch', url + '/pay', { period });
+        const undo = (period, key) => c.send('post', url + '/undo-pay', { period }, key);
+        const paid = await pay(created.body.data.nextDueDate);
+        assert.equal(paid.status, 200, JSON.stringify(paid.body));
+        return { id: created.body.data.id, url, pay, undo };
+    }
+
+    it('undoing the latest payment restores the wallet, schedule and history once, and the period can be paid again', async () => {
+        const c = await client(), w = await wallet(c, 1000), bill = await paidItem(c, w);
+        assert.equal((await bill.pay('2026-02-28')).status, 200);
+        const [first, second] = await Transaction.find({ installmentId: bill.id }).sort({ period: 1 });
+        const key = crypto.randomUUID();
+        const undone = await bill.undo('2026-02-28', key);
+        assert.equal(undone.status, 200, JSON.stringify(undone.body));
+        assert.deepEqual((await bill.undo('2026-02-28', key)).body, undone.body, 'a retry replays the answer');
+        assert.equal((await getAllWalletBalances(c.userId))[w], 900);
+        assert.deepEqual((await Transaction.find({ installmentId: bill.id })).map(tx => tx.id), [first.id]);
+        const item = await Installment.findById(bill.id);
+        assert.deepEqual([item.nextDueDate, item.dueDay, item.totalPaid, item.history.map(entry => entry.cycleDate)],
+            ['2026-02-28', 31, 100, ['2026-01-31']]);
+        const revisions = await TransactionRevision.find({ userId: c.userId, transactionId: second.id });
+        assert.deepEqual(revisions.map(({ action, before, after }) => [action, before.period, before.amount, after]),
+            [['delete', '2026-02-28', 100, null]]);
+        // Bản ghi xoá này không khôi phục được từ Lịch sử, nếu không kỳ đó sẽ có hai lần trả.
+        assert.equal((await c.send('post', '/api/spending/' + second.id + '/restore', {})).status, 400);
+
+        const again = await bill.pay('2026-02-28');
+        assert.equal(again.status, 200, JSON.stringify(again.body));
+        assert.equal(again.body.data.nextDueDate, '2026-03-31');
+        assert.equal((await getAllWalletBalances(c.userId))[w], 800);
+        assert.equal((await Installment.findById(bill.id)).totalPaid, 200);
+    });
+
+    it('two undo requests racing for one payment refund it once', async () => {
+        const c = await client(), w = await wallet(c, 1000), bill = await paidItem(c, w);
+        // Sửa số tiền sau khi trả: hoàn tác vẫn theo số tiền đã ghi sổ.
+        assert.equal((await c.send('put', bill.url, { amount: 250 })).status, 200);
+        const responses = await Promise.all([bill.undo('2026-01-31'), bill.undo('2026-01-31')]);
+        assert.deepEqual(responses.map(r => r.status).sort(), [200, 409]);
+        assert.equal((await getAllWalletBalances(c.userId))[w], 1000);
+        assert.equal((await Installment.findById(bill.id)).totalPaid, 0);
+        assert.equal(await Transaction.countDocuments({ installmentId: bill.id }), 0);
+    });
+
+    it('undo is refused for another payment, an edited schedule, a foreign item and a bad period, without writing anything', async () => {
+        const c = await client(), other = await client(), w = await wallet(c, 1000), bill = await paidItem(c, w);
+        assert.equal((await bill.pay('2026-02-28')).status, 200);
+        const refuse = async (response, status, message) => {
+            assert.deepEqual([response.status, response.body.message], [status, message]);
+            assert.equal((await getAllWalletBalances(c.userId))[w], 800);
+            assert.equal(await Transaction.countDocuments({ installmentId: bill.id }), 2);
+        };
+        await refuse(await bill.undo('2026-01-31'), 409, 'Chỉ hoàn tác được lần trả gần nhất.');
+        await refuse(await bill.undo('2026-02-30'), 400, 'Kỳ cần hoàn tác không hợp lệ.');
+        await refuse(await bill.undo({ $ne: null }), 400, 'Kỳ cần hoàn tác không hợp lệ.');
+        await refuse(await other.send('post', bill.url + '/undo-pay', { period: '2026-02-28' }), 404, 'Không tìm thấy khoản định kỳ.');
+        // Dời trong cùng tháng với kỳ kế: 31/3 → 15/3.
+        assert.equal((await c.send('put', bill.url, { nextDueDate: '2026-03-15' })).status, 200);
+        await refuse(await bill.undo('2026-02-28'), 409,
+            'Lịch của khoản này đã được sửa sau lần trả đó, nên không hoàn tác được.');
+    });
+
+    it('undo is refused once the wallet is closed or the received money has been spent', async () => {
+        const c = await client();
+        await wallet(c, 0, { isDefault: true });
+        const closing = await wallet(c, 100), bill = await paidItem(c, closing, { endDate: '2026-01-31' });
+        assert.equal((await c.send('post', '/api/wallets/' + closing + '/archive', {})).status, 200);
+        const closed = await bill.undo('2026-01-31');
+        assert.deepEqual([closed.status, closed.body.message],
+            [409, 'Ví của lần trả này đã đóng. Hãy mở lại ví trước khi hoàn tác.']);
+
+        const w = await wallet(c, 0), wage = await paidItem(c, w, { type: 'income', name: 'Wage', amount: 500, category: 'Salary' });
+        const spent = await c.send('post', '/api/spending', spending(w, 200));
+        assert.equal(spent.status, 201, JSON.stringify(spent.body));
+        const short = await wage.undo('2026-01-31');
+        assert.deepEqual([short.status, short.body.message],
+            [409, 'Tiền của khoản thu này đã được dùng, số dư ví không đủ để hoàn tác.']);
+        assert.equal((await getAllWalletBalances(c.userId))[w], 300);
+        assert.equal((await Installment.findById(wage.id)).nextDueDate, '2026-02-28');
+
+        assert.equal((await c.send('delete', '/api/spending/' + spent.body.data.id)).status, 200);
+        assert.equal((await wage.undo('2026-01-31')).status, 200);
+        assert.equal((await getAllWalletBalances(c.userId))[w], 0);
+    });
+
+    it('a recurring item with text that is too long or of the wrong type is refused with a reason, not a server error', async () => {
+        const c = await client(), w = await wallet(c, 1000), id = await installment(c, w);
+        const valid = { name: 'Rent', icon: 'home', amount: 100, category: 'Bills', cycle: 'monthly', nextDueDate: date, walletId: w };
+        const cases = [
+            [{ name: 'x'.repeat(61) }, 'Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.'],
+            [{ name: { a: 1 } }, 'Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.'],
+            [{ icon: 'x'.repeat(9) }, 'Biểu tượng khoản định kỳ không hợp lệ.'],
+            [{ icon: ['a'] }, 'Biểu tượng khoản định kỳ không hợp lệ.'],
+            [{ category: 'x'.repeat(51) }, 'Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.'],
+            [{ category: 7 }, 'Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.']
+        ];
+        for (const [body, message] of cases) {
+            for (const response of [await c.send('post', '/api/jars/installments', { ...valid, ...body }),
+                await c.send('put', '/api/jars/installments/' + id, body)]) {
+                assert.deepEqual([response.status, response.body.message], [400, message], JSON.stringify(body));
+            }
+        }
+        assert.equal(await Installment.countDocuments({ userId: c.userId }), 1);
+        const longest = { name: ' ' + 'n'.repeat(60) + ' ', icon: '12345678', category: 'c'.repeat(50) };
+        assert.equal((await c.send('post', '/api/jars/installments', { ...valid, ...longest })).status, 201);
+        // Khoản cũ có danh mục dài hơn vẫn sửa được những chỗ khác, vì form gửi lại mọi trường.
+        await Installment.updateOne({ _id: id }, { $set: { category: 'c'.repeat(70) } });
+        assert.equal((await c.send('put', '/api/jars/installments/' + id, { name: 'Rent', category: 'c'.repeat(70), icon: 'x' })).status, 200);
+    });
+
+    it('renaming or recategorising a recurring item records what changed in each of its transactions', async () => {
+        const c = await client(), w = await wallet(c, 1000), bill = await paidItem(c, w);
+        assert.equal((await bill.pay('2026-02-28')).status, 200);
+        const manual = (await c.send('post', '/api/spending', spending(w, 10))).body.data.id;
+        const history = async () => (await TransactionRevision.find({ userId: c.userId }).sort({ _id: 1 })).map(
+            ({ action, changedFields, before, after }) => [action, [...changedFields], before.category, after.category, before.desc, after.desc]);
+        const edit = async body => {
+            const response = await c.send('put', bill.url, body);
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+        };
+        await edit({ name: 'Home', category: 'Housing' });
+        const row = ['update', ['desc', 'category'], 'Bills', 'Housing', 'Thanh toán định kỳ: Rent', 'Thanh toán định kỳ: Home'];
+        assert.deepEqual(await history(), [row, row]);
+        assert.deepEqual((await Transaction.find({ installmentId: bill.id })).map(tx => [tx.category, tx.desc]),
+            Array(2).fill(['Housing', 'Thanh toán định kỳ: Home']));
+        await edit({ name: 'Home', category: 'Housing', amount: 120 });
+        assert.equal((await history()).length, 2, 'nothing changed in the ledger');
+        assert.equal((await Transaction.findById(manual)).category, 'Food');
+    });
+
+    it('only recurring expenses add their category to the spending categories', async () => {
+        const c = await client(), w = await wallet(c, 1000);
+        const names = async () => (await Category.find({ userId: c.userId }).sort({ name: 1 })).map(category => category.name);
+        const wage = await paidItem(c, w, { type: 'income', name: 'Wage', category: 'Salary' });
+        assert.deepEqual(await names(), []);
+        assert.equal((await c.send('put', wage.url, { category: 'Bonus' })).status, 200);
+        assert.deepEqual(await names(), []);
+        const bill = await paidItem(c, w);
+        assert.deepEqual(await names(), ['Bills']);
+        // Đổi danh mục của khoản thu không được xóa danh mục chi trùng tên mà người dùng đã đặt.
+        assert.equal((await c.send('put', '/api/spending/categories', { categories: ['Bills', 'Bonus'] })).status, 200);
+        assert.equal((await c.send('put', wage.url, { category: 'Salary' })).status, 200);
+        assert.deepEqual(await names(), ['Bills', 'Bonus']);
+        assert.equal((await c.send('put', bill.url, { category: 'Housing' })).status, 200);
+        assert.deepEqual(await names(), ['Bonus', 'Housing']);
+        // Hạn mức đã bỏ được lưu là 0 nên không giữ danh mục lại; hạn mức còn hiệu lực thì có.
+        await Budget.create({ userId: c.userId, category: 'Housing', month: '2026-12', limit: 0 });
+        assert.equal((await c.send('put', bill.url, { category: 'Rent' })).status, 200);
+        assert.deepEqual(await names(), ['Bonus', 'Rent']);
+        await Budget.create({ userId: c.userId, category: 'Rent', month: '2026-12', limit: 500 });
+        assert.equal((await c.send('put', bill.url, { category: 'Home' })).status, 200);
+        assert.deepEqual(await names(), ['Bonus', 'Home', 'Rent']);
     });
 
     it('CSV import is all-or-nothing, skips rows already in the ledger and never overdraws the wallet', async () => {

@@ -91,4 +91,23 @@ function dueDayOf(item) {
  */
 const dayOfDueDate = dateStr => parseDueDate(dateStr)?.day ?? null;
 
-module.exports = { advanceDueDate, baseDueDay, dueDayOf, dayOfDueDate };
+/**
+ * Hạn hiện tại có đúng là kỳ kế của `period` không, tức lịch chưa bị sửa kể từ khi trả kỳ đó (`history[0]`).
+ * Dời hạn trong cùng tháng (5/2 → 20/2) đổi luôn ngày gốc nên kỳ kế vẫn khớp; vì vậy phải xét thêm ngày gốc
+ * có phải là ngày của chính `period` không.
+ * @param {RecurringItem} item
+ * @param {string} period
+ */
+function isScheduledAfter(item, period) {
+    const paid = parseDueDate(period);
+    if (!paid) return false;
+    // Trả trước khi có `dueDay`: kỳ sau được tính theo ngày của chính kỳ đó.
+    if (!isDueDay(item.dueDay)) return item.nextDueDate === advanceDueDate(period, item.cycle);
+    const day = Number(item.dueDay);
+    const onBaseDay = paid.day === Math.min(day, daysInMonth(paid.year, paid.month));
+    // Kỳ đã trôi từ trước (28/3 của khoản ngày 31): ngày gốc được suy ra từ các lần trả cũ hơn.
+    const recovered = () => baseDueDay({ ...item, dueDay: null, nextDueDate: period, history: (item.history || []).slice(1) });
+    return item.nextDueDate === advanceDueDate(period, item.cycle, day) && (onBaseDay || recovered() === day);
+}
+
+module.exports = { advanceDueDate, baseDueDay, dueDayOf, dayOfDueDate, isScheduledAfter };

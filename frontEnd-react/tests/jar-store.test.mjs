@@ -209,6 +209,25 @@ test('a rejected payment throws, keeps the item unpaid and does not refresh anyt
   assert.equal(api.sent('GET /api/spending').length, 0);
 });
 
+test('undoing a payment sends its period, puts the due date back, then refreshes transactions and wallets', async (t) => {
+  const api = await loaded(t, {
+    'POST /api/jars/installments/rent/undo-pay': ({ body }) => (body.period === inThisMonth('10')
+      ? ok({ ...rent, nextDueDate: body.period, history: [] }) : fail(409, 'Chỉ hoàn tác được lần trả gần nhất.'))
+  });
+
+  await store().undoInstallmentPayment('rent', inThisMonth('10'));
+  await api.settle();
+  assert.equal(store().installments[0].nextDueDate, inThisMonth('10'));
+  assert.equal(api.sent('GET /api/spending').length, 1);
+  assert.equal(api.sent('GET /api/wallets').length, 1);
+
+  const before = structuredClone(store().installments);
+  await assert.rejects(store().undoInstallmentPayment('rent', '2020-01-10'), { status: 409 });
+  await api.settle();
+  assert.deepEqual(store().installments, before);
+  assert.equal(api.sent('GET /api/spending').length, 1);
+});
+
 test('renaming or recategorising a recurring item refreshes transactions and limits; other edits do not', async (t) => {
   const api = await loaded(t, { 'PUT /api/jars/installments/rent': ({ body }) => ok({ ...rent, ...body }) });
 

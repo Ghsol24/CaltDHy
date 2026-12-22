@@ -186,6 +186,20 @@ return ({
     } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
   },
 
+  // `period` là kỳ của lần trả cần hoàn tác; server chỉ nhận lần trả gần nhất.
+  undoInstallmentPayment: async (id, period) => {
+    const epoch = sessionEpoch();
+    const set = scopedSet(epoch, storeSet);
+    const get = scopedGet(epoch, storeGet);
+    try {
+      const response = await jarsService.undoInstallmentPayment(id, period);
+      const updatedInst = normalizeInstallment(response.data);
+      set({ installments: get().installments.map((item) => (item.id === id ? updatedInst : item)) });
+      void ledger.reloadTransactions();
+      void ledger.reloadWallets();
+    } catch (error) { set({ isLoading: false, error: getUserErrorMessage(error, 'error.generic') }); throw error; }
+  },
+
   toggleInstallment: async (id) => {
     const epoch = sessionEpoch();
     const set = scopedSet(epoch, storeSet);

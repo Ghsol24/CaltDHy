@@ -5,6 +5,7 @@ import { useJarStore } from '../../stores/useJarStore';
 import { BUDGET_WARN_PERCENT, calculateMonthlyStats, getBudgetStatus } from '../../utils/financeMath';
 import { formatCurrency, getRecurringTier, getLocalMonthString } from '../../utils/formatters';
 import { isInstallmentEnded, isRecurringIncome } from '../../utils/installmentTerm';
+import { summarizeRecurringMonth } from '../../utils/recurringPeriod';
 import { buildPlanAlerts } from '../../utils/planAlerts';
 
 // Số liệu của tab Tổng quan kế hoạch: ví, ngân sách tháng này, khoản định kỳ và cảnh báo.
@@ -119,21 +120,10 @@ export function usePlanOverviewData(copy) {
     return sum + amt;
   }, 0), [activeInstallments]);
 
-  const { paidRecurringCount, unpaidRecurringCount, unpaidRecurringTotal } = useMemo(() => {
-    let paid = 0;
-    let unpaid = 0;
-    let unpaidSum = 0;
-    activeInstallments.forEach((item) => {
-      const tier = getRecurringTier(item, currentMonthStr);
-      if (tier.isPaidThisMonth) {
-        paid += 1;
-      } else {
-        unpaid += 1;
-        unpaidSum += Number(item.amount) || 0;
-      }
-    });
-    return { paidRecurringCount: paid, unpaidRecurringCount: unpaid, unpaidRecurringTotal: unpaidSum };
-  }, [activeInstallments, currentMonthStr]);
+  const {
+    paidItems: paidRecurringCount, unpaidItems: unpaidRecurringCount,
+    unpaidPeriods: unpaidRecurringPeriods, unpaidAmount: unpaidRecurringTotal,
+  } = useMemo(() => summarizeRecurringMonth(activeInstallments, currentMonthStr), [activeInstallments, currentMonthStr]);
 
   // 4. Alerts for compact actionable strip, most severe first
   const activeAlerts = useMemo(
@@ -189,7 +179,7 @@ export function usePlanOverviewData(copy) {
       return {
         tone: 'success',
         icon: 'shieldCheck',
-        title: copy.statusAllPaidTitle(currentMonthNum),
+        title: paidRecurringCount > 0 ? copy.statusAllPaidTitle(currentMonthNum) : copy.recurringNoneDue(currentMonthNum),
         body: copy.statusAllPaidBody(formatCurrency(totalAssets)),
       };
     }
@@ -198,7 +188,7 @@ export function usePlanOverviewData(copy) {
         tone: 'success',
         icon: 'shieldCheck',
         title: copy.statusCoveredTitle,
-        body: copy.statusCoveredBody(unpaidRecurringCount, formatCurrency(unpaidRecurringTotal)),
+        body: copy.statusCoveredBody(copy.unpaidCount(unpaidRecurringCount, unpaidRecurringPeriods), formatCurrency(unpaidRecurringTotal)),
       };
     }
     return {
@@ -206,12 +196,12 @@ export function usePlanOverviewData(copy) {
       icon: 'alertTriangle',
       title: copy.statusShortfallTitle,
       body: copy.statusShortfallBody(
-        unpaidRecurringCount,
+        copy.unpaidCount(unpaidRecurringCount, unpaidRecurringPeriods),
         formatCurrency(unpaidRecurringTotal),
         formatCurrency(unpaidRecurringTotal - totalAssets)
       ),
     };
-  }, [activeInstallments.length, unpaidRecurringCount, unpaidRecurringTotal, totalAssets, currentMonthNum, copy]);
+  }, [activeInstallments.length, paidRecurringCount, unpaidRecurringCount, unpaidRecurringPeriods, unpaidRecurringTotal, totalAssets, currentMonthNum, copy]);
 
   const zeroPreviewText = useMemo(() => {
     if (zeroWallets.length === 0) return '';

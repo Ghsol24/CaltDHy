@@ -61,7 +61,19 @@ nhét cho đủ cặp.
 Mỗi khoản nhớ **ngày gốc** (`dueDay`, 1–31). Kỳ sau luôn tính từ ngày gốc, **không** tính từ ngày của kỳ
 trước: tháng ngắn lấy ngày cuối tháng, tháng sau trở lại ngày gốc (31/1 → 28/2 → 31/3). Ngày gốc chỉ đổi
 khi người dùng chọn một ngày đến hạn khác. Mọi phép tính nằm ở `backEnd/server/utils/recurringSchedule.js`;
-đừng tự cộng tháng ở chỗ khác.
+đừng tự cộng tháng ở chỗ khác. Giao diện cần đếm các kỳ còn nợ nên có bản chép ở
+`frontEnd-react/src/utils/recurringPeriod.js`; sửa một bên thì sửa cả hai.
+
+Một kỳ là "đã trả" khi **kỳ đó** được trả (`cycleDate`), không phải khi trong tháng có bấm "Đã trả". Trả kỳ
+28/11 vào 22/12 thì kỳ 28/12 vẫn chưa trả.
+
+### Hoàn tác một lần trả
+
+`POST /api/jars/installments/:id/undo-pay` với `{ period }`. Chỉ hoàn tác **lần trả gần nhất**, và chỉ khi lịch
+chưa bị sửa sau lần trả đó. Trong một transaction: ghi nhật ký xóa, xóa giao dịch của kỳ, lùi `nextDueDate` về
+kỳ đó, trừ `totalPaid` theo số tiền của giao dịch, bỏ dòng lịch sử; giữ nguyên `dueDay`. Bị từ chối (409) khi ví
+của lần trả đã đóng, hoặc tiền của khoản thu đã tiêu nên ví không đủ. Đừng xóa giao dịch của kỳ bằng cách khác:
+hạn và `totalPaid` sẽ lệch với sổ.
 
 ## 4. Checklist bắt buộc trước khi merge tính năng mới liên quan đến tiền
 

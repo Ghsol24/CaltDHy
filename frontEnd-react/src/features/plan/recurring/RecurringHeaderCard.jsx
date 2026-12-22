@@ -2,7 +2,7 @@ import React from 'react';
 import { formatCurrency } from '../../../utils/formatters';
 
 /** One strip of three numbers for the month; replaces the old top strip plus the summary box at the bottom. */
-export function RecurringHeaderCard({ monthlyBreakdown, monthlyEstimatedCost }) {
+export function RecurringHeaderCard({ copy, monthSummary, monthlyEstimatedCost }) {
   return (
     <div className="recurring-top-bar-card">
       <div className="recurring-bar-stats-group">
@@ -15,7 +15,7 @@ export function RecurringHeaderCard({ monthlyBreakdown, monthlyEstimatedCost }) 
 
         <div className="banner-stat-block">
           <span className="banner-stat-label">Đã thanh toán tháng này</span>
-          <strong className="banner-stat-val">{formatCurrency(monthlyBreakdown.paidAmount)}</strong>
+          <strong className="banner-stat-val">{formatCurrency(monthSummary.paidAmount)}</strong>
         </div>
 
         <div className="banner-stat-divider" aria-hidden="true" />
@@ -23,10 +23,10 @@ export function RecurringHeaderCard({ monthlyBreakdown, monthlyEstimatedCost }) 
         <div className="banner-stat-block">
           <span className="banner-stat-label">Còn phải trả tháng này</span>
           <strong className="banner-stat-val">
-            {formatCurrency(monthlyBreakdown.remainingAmount)}
+            {formatCurrency(monthSummary.unpaidAmount)}
             <span className="banner-stat-sub">
               <span aria-hidden="true"> · </span>
-              {`${monthlyBreakdown.remainingCount} khoản`}
+              {copy.unpaidCount(monthSummary.unpaidItems, monthSummary.unpaidPeriods)}
             </span>
           </strong>
         </div>
