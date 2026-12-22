@@ -35,11 +35,17 @@ function sessionLifetime() {
 }
 // Dùng liên tục thì phiên tự gia hạn, nhưng không quá 30 ngày kể từ lúc đăng nhập.
 const SESSION_MAX_AGE = 30 * 86400000;
-/** Hạn mới của phiên khi còn dưới nửa thời hạn; null khi chưa cần hoặc đã chạm trần. */
+const EXTEND_AFTER = 3600000;
+/**
+ * Hạn mới của phiên; null khi chưa cần hoặc đã chạm trần. Gia hạn khi đã quá 1 giờ kể từ lần trước, nên thời hạn
+ * luôn tính từ lần dùng gần nhất mà mỗi phiên chỉ ghi tối đa một lần mỗi giờ. Thời hạn cấu hình ngắn (dưới 2
+ * giờ) thì gia hạn khi còn dưới một nửa.
+ */
 function extendedExpiry(session, now = Date.now()) {
+    const lifetime = sessionLifetime();
     const current = new Date(session.expiresAt).getTime();
-    if (current - now >= sessionLifetime() / 2) return null;
-    const next = Math.min(now + sessionLifetime(), new Date(session.createdAt).getTime() + SESSION_MAX_AGE);
+    if (current - now >= Math.max(lifetime - EXTEND_AFTER, lifetime / 2)) return null;
+    const next = Math.min(now + lifetime, new Date(session.createdAt).getTime() + SESSION_MAX_AGE);
     return next > current ? new Date(next) : null;
 }
 function csrfValue(nonce, token) {

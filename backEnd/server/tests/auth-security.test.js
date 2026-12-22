@@ -636,7 +636,7 @@ describe('Account security regressions', { concurrency: false }, () => {
         const place = fields => AuthSession.collection.updateOne({ _id: sessionId }, { $set: fields });
         const expiry = async () => (await AuthSession.findById(sessionId).lean()).expiresAt.getTime();
 
-        // More than half of the lifetime is left: nothing is written and no cookie is sent.
+        // A one-hour lifetime with more than half of it left: nothing is written and no cookie is sent.
         await place({ expiresAt: new Date(Date.now() + hour * 0.6) });
         const untouched = await expiry();
         assert.deepEqual(cookiesOf(await c.agent.get('/api/wallets')), []);
@@ -661,6 +661,27 @@ describe('Account security regressions', { concurrency: false }, () => {
         assert.equal(await AuthSession.countDocuments({ userId: c.userId }), 1);
         // A response that never arrived cannot strand the browser: opening the app sends the cookie again.
         assert.ok(cookiesOf(await c.agent.get('/api/auth/session')).some(value => value.startsWith('caltdhy_session=')));
+    });
+
+    it('counts the 7 days from the last visit, with at most one write an hour', async () => {
+        const c = await account(), hour = 3600000, day = 24 * hour, previous = process.env.JWT_EXPIRES_IN;
+        const filter = { userId: new mongoose.Types.ObjectId(c.userId) };
+        const place = left => AuthSession.collection.updateOne(filter, { $set: { expiresAt: new Date(Date.now() + left) } });
+        const left = async () => (await AuthSession.findOne(filter).lean()).expiresAt.getTime() - Date.now();
+        process.env.JWT_EXPIRES_IN = '7d';
+        try {
+            // Opened again half an hour after the last extension: nothing to write yet.
+            await place(7 * day - hour / 2);
+            const before = (await AuthSession.findOne(filter).lean()).expiresAt.getTime();
+            assert.equal((await c.agent.get('/api/wallets')).headers['set-cookie'], undefined);
+            assert.equal((await AuthSession.findOne(filter).lean()).expiresAt.getTime(), before);
+            // Opened an hour later, or on day 3: 7 full days start again.
+            for (const elapsed of [hour + 1000, 3 * day]) {
+                await place(7 * day - elapsed);
+                assert.equal((await c.agent.get('/api/wallets')).status, 200);
+                assert.ok(await left() > 7 * day - 60000, 'after ' + elapsed / hour + ' hours');
+            }
+        } finally { process.env.JWT_EXPIRES_IN = previous; }
     });
 
     it('never extends a session beyond 30 days after sign-in, nor one that has already ended', async () => {
