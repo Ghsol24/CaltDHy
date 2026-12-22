@@ -10,8 +10,7 @@ const budgetSchema = new mongoose.Schema(
         userId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'User',
-            required: [true, 'userId không được để trống.'],
-            index: true
+            required: [true, 'userId không được để trống.']
         },
         category: {
             type: String,

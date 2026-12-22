@@ -27,14 +27,15 @@ Giao diện cộng tiền bằng số nguyên chính xác trước khi chuyển 
 
 Server tự tạo khi khởi động: collection `auththrottles` (đếm lần đăng nhập sai và số thư đã gửi, tự xóa theo TTL `expiresAt`), index sparse `users.pendingEmail` (email đang chờ xác minh) và index `transactions.{userId, createdAt}` (nhắc nhở).
 
-Server **không** tự xóa index cũ. Hai index dưới đây đã được index ghép phủ; sau khi bản mới chạy ổn, xóa tay bằng `mongosh` trên đúng database của ứng dụng (hoặc Atlas → Browse Collections → Indexes):
+Server **không** tự xóa index cũ. Ba index dưới đây đã được index ghép phủ; sau khi bản mới chạy ổn, xóa tay bằng `mongosh` trên đúng database của ứng dụng (hoặc Atlas → Browse Collections → Indexes):
 
 ```js
 db.transactions.dropIndex("userId_1")
 db.budgets.dropIndex("month_1")
+db.budgets.dropIndex("userId_1")
 ```
 
-Kiểm tra lại bằng `db.transactions.getIndexes()` và `db.budgets.getIndexes()`. Giữ nguyên mọi index khác. Nếu quay về bản cũ, server cũ tự tạo lại hai index này lúc khởi động.
+Kiểm tra lại bằng `db.transactions.getIndexes()` và `db.budgets.getIndexes()`. Giữ nguyên mọi index khác. Nếu quay về bản cũ, server cũ tự tạo lại các index này lúc khởi động.
 
 ## Cài đặt và kiểm tra trên máy phát triển
 
