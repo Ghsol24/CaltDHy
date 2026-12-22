@@ -46,3 +46,11 @@ test('local loopback default keeps HTTP launcher cookies compatible', () => {
         assert.equal(options.sameSite, 'strict');
     }
 });
+
+test('the deployment template keeps people signed in for 7 days, an accepted lifetime', () => {
+    const template = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../../render.yaml'), 'utf8');
+    const value = /key: JWT_EXPIRES_IN\s+value: (\S+)/.exec(template)?.[1];
+    assert.equal(value, '7d');
+    const [, [, , csrf]] = configuredCookies({ JWT_EXPIRES_IN: value });
+    assert.equal(csrf.maxAge, 7 * 86400000);
+});

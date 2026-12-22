@@ -1,7 +1,7 @@
 'use strict';
 const User = require('../models/User');
 const AuthSession = require('../models/AuthSession');
-const { hash, sessionToken, clearSession } = require('../utils/sessionSecurity');
+const { hash, sessionToken, extendSession, clearSession } = require('../utils/sessionSecurity');
 const { publicUser } = require('../utils/publicUser');
 
 async function protect(req, res, next) {
@@ -19,6 +19,8 @@ async function protect(req, res, next) {
                 message: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại.'
             });
         }
+        // Không gia hạn được thì phiên vẫn còn hiệu lực tới hạn cũ: request này vẫn chạy tiếp.
+        try { await extendSession(req, res, session); } catch { console.error('[auth] session_extend_failed'); }
         req.user = publicUser(user);
         req.authSession = session;
         // "Hoạt động gần nhất" trong danh sách thiết bị: ghi thưa (5 phút/lần), không chặn request.

@@ -8,7 +8,7 @@ const Wallet = require('../models/Wallet');
 const AuthSession = require('../models/AuthSession');
 const { protect } = require('../middleware/authMiddleware');
 const { runWithTransaction } = require('../utils/mongoTransaction');
-const { issueCsrf, createSession, setSession, revokeSession, clearSession } = require('../utils/sessionSecurity');
+const { issueCsrf, createSession, setSession, sendSessionCookie, revokeSession, clearSession } = require('../utils/sessionSecurity');
 const { validEmail, normalizeEmail } = require('../utils/emailAddress');
 const { configuredProvider, sendAccountEmail, sendAccountMail, escapeHtml } = require('../utils/accountEmail');
 const { publicPreferences, publicUser } = require('../utils/publicUser');
@@ -125,6 +125,8 @@ router.get('/registration', (req, res) => res.json({
     success: true, inviteOnly: req.app.locals.registrationMode === 'invite'
 }));
 router.get(['/session', '/profile'], protect, (req, res) => {
+    // Lần gia hạn trước có thể đã không về tới trình duyệt: mỗi lần mở app, cookie lấy lại đúng hạn trong database.
+    sendSessionCookie(req, res, req.authSession.expiresAt);
     res.json({ success: true, user: req.user, csrfToken: issueCsrf(req, res) });
 });
 router.post('/logout', async (req, res) => {

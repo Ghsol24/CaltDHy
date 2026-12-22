@@ -592,6 +592,55 @@ describe('Account security regressions', { concurrency: false }, () => {
         }
     });
 
+    it('keeps an active session alive past its first deadline, also when many requests arrive together', async () => {
+        const c = await account(), hour = 3600000, sessionId = (await AuthSession.findOne({ userId: c.userId }).lean())._id;
+        const cookiesOf = response => (response.headers['set-cookie'] || []).filter(value => /^caltdhy_(session|csrf)=/.test(value));
+        const place = fields => AuthSession.collection.updateOne({ _id: sessionId }, { $set: fields });
+        const expiry = async () => (await AuthSession.findById(sessionId).lean()).expiresAt.getTime();
+
+        // More than half of the lifetime is left: nothing is written and no cookie is sent.
+        await place({ expiresAt: new Date(Date.now() + hour * 0.6) });
+        const untouched = await expiry();
+        assert.deepEqual(cookiesOf(await c.agent.get('/api/wallets')), []);
+        assert.equal(await expiry(), untouched);
+
+        await place({ expiresAt: new Date(Date.now() + hour * 0.2) });
+        const started = Date.now();
+        const responses = await Promise.all(Array.from({ length: 12 }, () => c.agent.get('/api/wallets')));
+        assert.deepEqual([...new Set(responses.map(response => response.status))], [200]);
+        assert.ok(await expiry() >= started + hour - 1000, 'the session was extended by a full lifetime');
+        const renewed = responses.map(cookiesOf).filter(list => list.length);
+        assert.ok(renewed.length >= 1);
+        for (const list of renewed) {
+            assert.equal(list.length, 2, 'the session and the CSRF cookie are renewed together');
+            for (const cookie of list) {
+                assert.match(cookie, /HttpOnly/i); assert.match(cookie, /SameSite=Strict/i);
+                assert.ok(Date.parse(/Expires=([^;]+)/i.exec(cookie)[1]) >= started + hour - 2000);
+            }
+        }
+        // Same token and same CSRF nonce: what the page already holds keeps working.
+        assert.equal((await c.send('put', 'preferences', { analyticsExcludeRecurring: true })).status, 200);
+        assert.equal(await AuthSession.countDocuments({ userId: c.userId }), 1);
+        // A response that never arrived cannot strand the browser: opening the app sends the cookie again.
+        assert.ok(cookiesOf(await c.agent.get('/api/auth/session')).some(value => value.startsWith('caltdhy_session=')));
+    });
+
+    it('never extends a session beyond 30 days after sign-in, nor one that has already ended', async () => {
+        const c = await account(), minute = 60000, day = 86400000;
+        const filter = { userId: new mongoose.Types.ObjectId(c.userId) };
+        const place = fields => AuthSession.collection.updateOne(filter, { $set: fields });
+        const createdAt = new Date(Date.now() - 30 * day + 20 * minute);
+        await place({ createdAt, expiresAt: new Date(Date.now() + 5 * minute) });
+        assert.equal((await c.agent.get('/api/auth/session')).status, 200);
+        assert.equal((await AuthSession.findOne(filter).lean()).expiresAt.getTime(), createdAt.getTime() + 30 * day);
+        await place({ createdAt: new Date(Date.now() - 31 * day), expiresAt: new Date(Date.now() + 5 * minute) });
+        const last = (await AuthSession.findOne(filter).lean()).expiresAt.getTime();
+        assert.equal((await c.agent.get('/api/auth/session')).status, 200);
+        assert.equal((await AuthSession.findOne(filter).lean()).expiresAt.getTime(), last);
+        await place({ createdAt: new Date(), expiresAt: new Date(Date.now() - 1000) });
+        assert.equal((await c.agent.get('/api/auth/session')).status, 401);
+    });
+
     it('rotating the session key invalidates copied cookies immediately', async () => {
         const c = await account();
         assert.equal(await AuthSession.countDocuments({ userId: c.userId }), 1);
