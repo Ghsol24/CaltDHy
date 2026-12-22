@@ -688,6 +688,26 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal((await c.send('put', '/api/jars/installments/' + id, { name: 'Rent', category: 'c'.repeat(70), icon: 'x' })).status, 200);
     });
 
+    it('renaming or recategorising a recurring item records what changed in each of its transactions', async () => {
+        const c = await client(), w = await wallet(c, 1000), bill = await paidItem(c, w);
+        assert.equal((await bill.pay('2026-02-28')).status, 200);
+        const manual = (await c.send('post', '/api/spending', spending(w, 10))).body.data.id;
+        const history = async () => (await TransactionRevision.find({ userId: c.userId }).sort({ _id: 1 })).map(
+            ({ action, changedFields, before, after }) => [action, [...changedFields], before.category, after.category, before.desc, after.desc]);
+        const edit = async body => {
+            const response = await c.send('put', bill.url, body);
+            assert.equal(response.status, 200, JSON.stringify(response.body));
+        };
+        await edit({ name: 'Home', category: 'Housing' });
+        const row = ['update', ['desc', 'category'], 'Bills', 'Housing', 'Thanh toán định kỳ: Rent', 'Thanh toán định kỳ: Home'];
+        assert.deepEqual(await history(), [row, row]);
+        assert.deepEqual((await Transaction.find({ installmentId: bill.id })).map(tx => [tx.category, tx.desc]),
+            Array(2).fill(['Housing', 'Thanh toán định kỳ: Home']));
+        await edit({ name: 'Home', category: 'Housing', amount: 120 });
+        assert.equal((await history()).length, 2, 'nothing changed in the ledger');
+        assert.equal((await Transaction.findById(manual)).category, 'Food');
+    });
+
     it('CSV import is all-or-nothing, skips rows already in the ledger and never overdraws the wallet', async () => {
         const c = await client(), w = await wallet(c, 1000), other = await client(), foreign = await wallet(other, 1000);
         const rows = [

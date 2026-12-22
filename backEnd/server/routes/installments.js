@@ -210,38 +210,29 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
 
         await item.save();
 
-        // 1. Nếu thay đổi category: Cập nhật toàn bộ giao dịch đã sinh từ khoản định kỳ này
-        if (category !== undefined && category.trim() !== oldCategory) {
-            const newCategory = category.trim();
-            await Transaction.updateMany(
-                { installmentId: item._id, userId: req.user.id },
-                { $set: { category: newCategory } }
-            );
-
-            // Dọn dẹp danh mục cũ nếu không còn giao dịch, khoản định kỳ hoặc ngân sách nào sử dụng
-            try {
-                const isUsedInTx = await Transaction.exists({ userId: req.user.id, category: oldCategory });
-                const isUsedInInst = await Installment.exists({ userId: req.user.id, category: oldCategory });
-                const isUsedInBudget = await Budget.exists({ userId: req.user.id, category: oldCategory });
-                if (!isUsedInTx && !isUsedInInst && !isUsedInBudget) {
-                    await Category.deleteOne({ userId: req.user.id, nameLower: oldCategory.toLowerCase() });
-                    await User.updateOne(
-                        { _id: req.user.id },
-                        { $pull: { customCategories: oldCategory } }
-                    );
-                }
-            } catch (cleanupErr) {
-                throw cleanupErr;
+        // Đổi danh mục hoặc tên thì các giao dịch đã sinh ra đổi theo, và mỗi giao dịch có một dòng lịch sử
+        // như khi sửa tay. Tên chỉ thay ở giao dịch còn giữ đúng mô tả tự sinh.
+        const oldDesc = recurringDesc(itemType, oldName), newDesc = recurringDesc(itemType, item.name);
+        const categoryChanged = item.category !== oldCategory;
+        if (categoryChanged || newDesc !== oldDesc) {
+            const mine = { installmentId: item._id, userId: req.user.id };
+            const linked = await Transaction.find(categoryChanged ? mine : { ...mine, desc: oldDesc });
+            if (categoryChanged) await Transaction.updateMany(mine, { $set: { category: item.category } });
+            if (newDesc !== oldDesc) await Transaction.updateMany({ ...mine, desc: oldDesc }, { $set: { desc: newDesc } });
+            for (const transaction of linked) {
+                const before = transactionSnapshot(transaction);
+                const after = { ...before, category: item.category, desc: before.desc === oldDesc ? newDesc : before.desc };
+                await recordTransactionRevision(req, before, after);
             }
         }
 
-        // 2. Nếu thay đổi name: Cập nhật desc cho các giao dịch liên quan
-        if (name !== undefined && name.trim() !== oldName) {
-            const newName = name.trim();
-            await Transaction.updateMany(
-                { installmentId: item._id, userId: req.user.id, desc: recurringDesc(itemType, oldName) },
-                { $set: { desc: recurringDesc(itemType, newName) } }
-            );
+        // Dọn danh mục chi cũ nếu không còn giao dịch, khoản định kỳ hoặc ngân sách nào dùng.
+        if (categoryChanged) {
+            const using = { userId: req.user.id, category: oldCategory };
+            if (!await Transaction.exists(using) && !await Installment.exists(using) && !await Budget.exists(using)) {
+                await Category.deleteOne({ userId: req.user.id, nameLower: oldCategory.toLowerCase() });
+                await User.updateOne({ _id: req.user.id }, { $pull: { customCategories: oldCategory } });
+            }
         }
 
         res.json({ success: true, message: 'Đã cập nhật khoản định kỳ!', data: item.toJSON() });
