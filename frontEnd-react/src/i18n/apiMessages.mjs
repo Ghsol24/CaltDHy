@@ -494,6 +494,51 @@ export const apiMessages = {
     "Recurring item not found.",
     "未找到周期项目。"
   ],
+  "Kỳ cần hoàn tác không hợp lệ.": [
+    "Kỳ cần hoàn tác không hợp lệ.",
+    "The payment period to undo is invalid.",
+    "要撤销的期次无效。"
+  ],
+  "Chỉ hoàn tác được lần trả gần nhất.": [
+    "Chỉ hoàn tác được lần trả gần nhất.",
+    "Only the latest payment can be undone.",
+    "只能撤销最近一次付款。"
+  ],
+  "Lịch của khoản này đã được sửa sau lần trả đó, nên không hoàn tác được.": [
+    "Lịch của khoản này đã được sửa sau lần trả đó, nên không hoàn tác được.",
+    "This item's schedule was changed after that payment, so it can't be undone.",
+    "该项目的日程在那次付款后已更改，无法撤销。"
+  ],
+  "Không còn giao dịch của lần trả này trong sổ, nên không hoàn tác được.": [
+    "Không còn giao dịch của lần trả này trong sổ, nên không hoàn tác được.",
+    "The transaction for this payment is no longer in your records, so it can't be undone.",
+    "账本中已没有这次付款的交易，无法撤销。"
+  ],
+  "Ví của lần trả này đã đóng. Hãy mở lại ví trước khi hoàn tác.": [
+    "Ví của lần trả này đã đóng. Hãy mở lại ví trước khi hoàn tác.",
+    "The wallet used for this payment is closed. Reopen it before undoing.",
+    "这次付款所用的钱包已关闭，请先重新开启再撤销。"
+  ],
+  "Tiền của khoản thu này đã được dùng, số dư ví không đủ để hoàn tác.": [
+    "Tiền của khoản thu này đã được dùng, số dư ví không đủ để hoàn tác.",
+    "This income has already been spent, so the wallet balance is too low to undo it.",
+    "这笔收入已被使用，钱包余额不足以撤销。"
+  ],
+  "Đã hoàn tác lần trả gần nhất.": [
+    "Đã hoàn tác lần trả gần nhất.",
+    "Latest payment undone.",
+    "已撤销最近一次付款。"
+  ],
+  "Đã hoàn tác lần nhận gần nhất.": [
+    "Đã hoàn tác lần nhận gần nhất.",
+    "Latest receipt undone.",
+    "已撤销最近一次收款。"
+  ],
+  "Lỗi khi hoàn tác lần trả.": [
+    "Lỗi khi hoàn tác lần trả.",
+    "Unable to undo the payment.",
+    "无法撤销付款。"
+  ],
   "ID khoản định kỳ không hợp lệ.": [
     "Không thể mở khoản định kỳ đã chọn. Vui lòng tải lại danh sách.",
     "Could not open the selected recurring item. Please reload the list.",

@@ -5,7 +5,7 @@ import { useWalletStore } from '../../stores/useWalletStore';
 import { useConfirmStore } from '../../stores/useConfirmStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { RecurringModal } from './RecurringModal';
-import { formatCurrency, getRecurringTier, getLocalMonthString } from '../../utils/formatters';
+import { formatCurrency, formatDate, getRecurringTier, getLocalMonthString } from '../../utils/formatters';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useTranslation } from '../../i18n/useTranslation';
 import { isInstallmentEnded, isRecurringIncome } from '../../utils/installmentTerm';
@@ -22,7 +22,7 @@ import './recurring.css';
 export function RecurringTab() {
   const { t, lang } = useTranslation();
   const copy = getPlanCopy(lang);
-  const { installments, payInstallment, toggleInstallment, deleteInstallment, isLoading } = useJarStore();
+  const { installments, payInstallment, undoInstallmentPayment, toggleInstallment, deleteInstallment, isLoading } = useJarStore();
   const { wallets } = useWalletStore();
   const { confirm } = useConfirmStore();
   const { addToast } = useToastStore();
@@ -164,14 +164,18 @@ export function RecurringTab() {
     setOpenActionMenuId(null);
     if (isInstallmentEnded(item)) return;
     if (!beginAction(item.id, 'pay')) return;
+    const period = item.nextDueDate;
     try {
       await payInstallment(item.id);
       addToast({
         type: 'success',
+        // Trả liền hai kỳ thì thông báo sau thay thông báo trước: chỉ lần trả gần nhất hoàn tác được.
+        dedupeKey: `recurring-pay-${item.id}`,
+        action: { label: t('transaction.undo'), onClick: () => { void undoFromToast(item, period); } },
         message: isRecurringIncome(item)
           ? `Đã ghi nhận khoản thu "${item.name}" (${formatCurrency(item.amount)}).`
           : `Đã đánh dấu đã trả khoản "${item.name}" (${formatCurrency(item.amount)}).`,
-        duration: 4000
+        duration: 6000
       });
     } catch (err) {
       addToast({
@@ -182,6 +186,40 @@ export function RecurringTab() {
     } finally {
       finishAction(item.id);
     }
+  };
+
+  const undoPayment = async (item, period) => {
+    if (!beginAction(item.id, 'pay')) return;
+    try {
+      await undoInstallmentPayment(item.id, period);
+      addToast({ type: 'info', message: copy.undoDone(item.name, formatDate(period, 'short', { locale: lang }), isRecurringIncome(item)), duration: 4000 });
+    } finally {
+      finishAction(item.id);
+    }
+  };
+
+  // Vừa bấm nhầm thì hoàn tác ngay, không hỏi lại.
+  const undoFromToast = async (item, period) => {
+    try {
+      await undoPayment(item, period);
+    } catch (err) {
+      addToast({ type: 'error', message: getUserErrorMessage(err, 'error.save'), duration: 6000 });
+    }
+  };
+
+  const handleUndoPay = (item) => {
+    setOpenActionMenuId(null);
+    const latest = item.history[0];
+    confirm({
+      returnFocusRef: menuTriggerRef,
+      title: copy.undoTitle(isRecurringIncome(item)),
+      message: copy.undoMessage(item.name, formatDate(latest.cycleDate, 'short', { locale: lang }), formatCurrency(latest.amount), isRecurringIncome(item)),
+      confirmText: t('transaction.undo'),
+      cancelText: t('home.keep'),
+      confirmVariant: 'info',
+      // Lỗi (lịch đã sửa, ví đã đóng…) hiện ngay trong hộp thoại.
+      onConfirm: () => undoPayment(item, latest.cycleDate),
+    });
   };
 
   const handleToggle = async (item) => {
@@ -280,7 +318,7 @@ export function RecurringTab() {
       )}
 
       {/* ── 5. List of Recurring Cards ── */}
-      {<RecurringList copy={copy} currentMonthStr={currentMonthStr} displayItems={displayItems} handleDelete={handleDelete} handleOpenEdit={handleOpenEdit} handlePay={handlePay} handleToggle={handleToggle} isLoading={isLoading} menuRef={menuRef} menuTriggerRef={menuTriggerRef} openActionMenuId={openActionMenuId} pendingActions={pendingActions} setOpenActionMenuId={setOpenActionMenuId} wallets={wallets} />}
+      {<RecurringList copy={copy} currentMonthStr={currentMonthStr} displayItems={displayItems} handleDelete={handleDelete} handleOpenEdit={handleOpenEdit} handlePay={handlePay} handleToggle={handleToggle} handleUndoPay={handleUndoPay} isLoading={isLoading} menuRef={menuRef} menuTriggerRef={menuTriggerRef} openActionMenuId={openActionMenuId} pendingActions={pendingActions} setOpenActionMenuId={setOpenActionMenuId} wallets={wallets} />}
 
       {/* ── Modal Add / Edit Recurring Item ── */}
       {isModalOpen && (

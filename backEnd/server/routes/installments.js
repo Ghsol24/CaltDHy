@@ -14,7 +14,9 @@ const Budget = require('../models/Budget');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { isValidVNDAmount } = require('../utils/money');
 const { getVietnamTodayString, nowAsVietnamDateAnchor, isValidDateString } = require('../utils/localDate');
-const { advanceDueDate, baseDueDay, dayOfDueDate } = require('../utils/recurringSchedule');
+const { advanceDueDate, baseDueDay, dayOfDueDate, isScheduledAfter } = require('../utils/recurringSchedule');
+const { getWalletBalance } = require('../utils/walletBalance');
+const { transactionSnapshot, recordTransactionRevision } = require('../utils/transactionRevision');
 
 const RECURRING_TYPES = ['expense', 'income'];
 const recurringDesc = (type, name) => `${type === 'income' ? 'Thu nhập định kỳ' : 'Thanh toán định kỳ'}: ${name}`;
@@ -374,6 +376,55 @@ router.patch('/installments/:id/pay', financialRequest(async (req, res) => {
         }
         console.error('[finance] route_failed');
         res.status(error.status || 500).json({ success: false, message: 'Lỗi khi cập nhật kỳ thanh toán.' });
+    }
+}));
+
+// POST /api/jars/installments/:id/undo-pay — Hoàn tác lần trả gần nhất: xóa giao dịch của kỳ đó và lùi hạn về kỳ đó.
+// financialRequest đã mở transaction và giữ khóa tiền, nên mọi bước dưới đây cùng lưu hoặc cùng hủy.
+router.post('/installments/:id/undo-pay', financialRequest(async (req, res) => {
+    const refuse = (status, message) => res.status(status).json({ success: false, message });
+    try {
+        if (!isValidObjectId(req.params.id)) return refuse(400, 'ID khoản định kỳ không hợp lệ.');
+        const { period } = req.body || {};
+        if (!isValidDateString(period)) return refuse(400, 'Kỳ cần hoàn tác không hợp lệ.');
+
+        const item = await Installment.findOne({ _id: req.params.id, userId: req.user.id });
+        if (!item) return refuse(404, 'Không tìm thấy khoản định kỳ.');
+        // Lùi một kỳ ở giữa sẽ để lại lỗ trong lịch, nên chỉ lần trả mới nhất được hoàn tác.
+        if (item.history[0]?.cycleDate !== period) return refuse(409, 'Chỉ hoàn tác được lần trả gần nhất.');
+        if (!isScheduledAfter(item, period)) {
+            return refuse(409, 'Lịch của khoản này đã được sửa sau lần trả đó, nên không hoàn tác được.');
+        }
+        const payment = await Transaction.findOne({ userId: req.user.id, installmentId: item._id, period });
+        if (!payment) return refuse(409, 'Không còn giao dịch của lần trả này trong sổ, nên không hoàn tác được.');
+
+        // Bước kiểm số dư cuối request cũng chặn hai trường hợp này; kiểm ở đây để nói rõ lý do.
+        const wallet = payment.walletId && await Wallet.findOne({ _id: payment.walletId, userId: req.user.id });
+        if (wallet?.archived) return refuse(409, 'Ví của lần trả này đã đóng. Hãy mở lại ví trước khi hoàn tác.');
+        if (wallet && payment.type === 'income') {
+            const lowest = wallet.type === 'credit' ? -(wallet.creditLimit || 0) : 0;
+            if (await getWalletBalance(req.user.id, wallet._id) - payment.amount < lowest) {
+                return refuse(409, 'Tiền của khoản thu này đã được dùng, số dư ví không đủ để hoàn tác.');
+            }
+        }
+
+        await recordTransactionRevision(req, transactionSnapshot(payment), null);
+        await Transaction.deleteOne({ _id: payment._id, userId: req.user.id });
+        // Trừ theo số tiền đã thật sự ghi sổ: số tiền của khoản có thể đã được sửa sau lần trả.
+        item.totalPaid = Math.max(0, (item.totalPaid || 0) - payment.amount);
+        item.history.shift();
+        item.nextDueDate = period;
+        await item.save();
+
+        res.json({
+            success: true,
+            message: item.type === 'income' ? 'Đã hoàn tác lần nhận gần nhất.' : 'Đã hoàn tác lần trả gần nhất.',
+            data: item.toJSON()
+        });
+    } catch (error) {
+        if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
+        console.error('[finance] route_failed');
+        refuse(500, 'Lỗi khi hoàn tác lần trả.');
     }
 }));
 

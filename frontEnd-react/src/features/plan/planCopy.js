@@ -46,6 +46,12 @@ const copy = {
     recurringNoneDue: (month) => `Tháng ${month} không có khoản nào đến hạn`,
     unpaidCount: (items, periods) => (periods > items ? `${items} khoản (${periods} kỳ)` : `${items} khoản`),
     unpaidPeriods: (count) => `${count} kỳ chưa trả`,
+    undoLatest: (income) => (income ? 'Hoàn tác lần nhận gần nhất' : 'Hoàn tác lần trả gần nhất'),
+    undoTitle: (income) => (income ? 'Hoàn tác lần nhận gần nhất?' : 'Hoàn tác lần trả gần nhất?'),
+    undoMessage: (name, date, amount, income) => (income
+      ? `Kỳ ${date} của "${name}" trở lại chưa nhận. Giao dịch ${amount} bị xóa khỏi sổ và số tiền này được trừ lại khỏi ví.`
+      : `Kỳ ${date} của "${name}" trở lại chưa trả. Giao dịch ${amount} bị xóa khỏi sổ và số tiền này được cộng lại vào ví.`),
+    undoDone: (name, date, income) => `Đã hoàn tác. Kỳ ${date} của "${name}" ${income ? 'chưa nhận' : 'chưa trả'}.`,
     recurringPending: (unpaid, total) => `${unpaid} chưa trả · ${total} đang theo dõi`,
     recurringNone: 'Chưa theo dõi khoản nào',
     balanceAllocation: 'Phân bổ số dư khả dụng',
@@ -107,6 +113,12 @@ const copy = {
     recurringNoneDue: (month) => `Nothing due in month ${month}`,
     unpaidCount: (items, periods) => `${items} bill${items === 1 ? '' : 's'}${periods > items ? ` (${periods} payments)` : ''}`,
     unpaidPeriods: (count) => `${count} payments due`,
+    undoLatest: (income) => (income ? 'Undo latest receipt' : 'Undo latest payment'),
+    undoTitle: (income) => (income ? 'Undo the latest receipt?' : 'Undo the latest payment?'),
+    undoMessage: (name, date, amount, income) => (income
+      ? `The ${date} period of "${name}" goes back to not received. The ${amount} transaction is removed and the money is taken back out of the wallet.`
+      : `The ${date} period of "${name}" goes back to unpaid. The ${amount} transaction is removed and the money returns to the wallet.`),
+    undoDone: (name, date, income) => `Undone. The ${date} period of "${name}" is ${income ? 'not received' : 'unpaid'}.`,
     recurringPending: (unpaid, total) => `${unpaid} unpaid · ${total} tracked`,
     recurringNone: 'None tracked yet',
     balanceAllocation: 'Available balance split',
@@ -168,6 +180,12 @@ const copy = {
     recurringNoneDue: (month) => `${month} 月没有到期项目`,
     unpaidCount: (items, periods) => (periods > items ? `${items} 项（${periods} 期）` : `${items} 项`),
     unpaidPeriods: (count) => `${count} 期待付`,
+    undoLatest: (income) => (income ? '撤销最近一次收款' : '撤销最近一次付款'),
+    undoTitle: (income) => (income ? '撤销最近一次收款？' : '撤销最近一次付款？'),
+    undoMessage: (name, date, amount, income) => (income
+      ? `“${name}”${date} 这一期将恢复为未收款。${amount} 的交易会从账本删除，并从钱包中扣回。`
+      : `“${name}”${date} 这一期将恢复为未付款。${amount} 的交易会从账本删除，金额退回钱包。`),
+    undoDone: (name, date, income) => `已撤销。“${name}”${date} 这一期${income ? '未收款' : '未付款'}。`,
     recurringPending: (unpaid, total) => `${unpaid} 项待支付 · 共 ${total} 项`,
     recurringNone: '暂未追踪项目',
     balanceAllocation: '可用余额分布',
