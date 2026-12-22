@@ -27,6 +27,7 @@ export function ForecastSlip() {
   const copy = getForecastCopy(lang);
   const userId = useAuthStore((state) => state.user?.id);
   const transactions = useTransactionStore((state) => state.transactions);
+  const hasLoadedTransactions = useTransactionStore((state) => state.hasLoadedTransactions);
   const wallets = useWalletStore((state) => state.wallets);
   const jars = useJarStore((state) => state.jars);
   const installments = useJarStore((state) => state.installments);
@@ -38,13 +39,16 @@ export function ForecastSlip() {
   const [expectedDays, setExpectedDays] = useState(() => (expectedCache.key === cacheKey ? expectedCache.days : null));
 
   useEffect(() => {
+    // Mở app ở bất kỳ trang nào, SpendingPage cũng dựng Trang chủ một nhịp trước khi hiện khung chờ, nên hỏi
+    // ngay ở lần dựng đó là hỏi thừa. Chưa có giao dịch thì cũng chưa có gì để dự báo.
+    if (!hasLoadedTransactions) return undefined;
     let active = true;
     spendingService.getExpectedDays(month).then((response) => {
       expectedCache = { key: cacheKey, days: response.data || [] };
       if (active) setExpectedDays(expectedCache.days);
     }).catch(() => { if (active) setExpectedDays((days) => days || []); });
     return () => { active = false; };
-  }, [month, cacheKey]);
+  }, [hasLoadedTransactions, month, cacheKey]);
 
   const { forecast, runway } = useMemo(() => {
     const now = new Date(`${today}T12:00:00`);
