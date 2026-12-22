@@ -765,7 +765,9 @@ describe('Account security regressions', { concurrency: false }, () => {
         console.error = (...args) => logs.push(args.join(' '));
         try { assert.equal((await c.send('put', 'profile', { currentPassword: password, newPassword: password + '-3' })).status, 200); }
         finally { console.error = log; }
-        assert.deepEqual(logs, ['[auth] notice_delivery_failed']);
+        // Đúng một dòng, chỉ gồm mã request, route dạng mẫu và tên lỗi: không có email hay nội dung lỗi.
+        assert.equal(logs.length, 1);
+        assert.match(logs[0], /^\[auth\] notice_delivery_failed request=[a-f0-9-]{36} route="PUT \/api\/auth\/profile" error=Error$/);
         assert.equal((await (await anonymous()).send('post', 'login', { email, password: password + '-3' })).status, 200);
     }));
 

@@ -10,6 +10,7 @@ const { financialRequest } = require('../utils/financialRequest');
 const { isValidVNDAmount } = require('../utils/money');
 const { isValidDateString } = require('../utils/localDate');
 const Debt = require('../models/Debt');
+const { logFailure } = require('../utils/requestLog');
 
 router.use(protect);
 const MAX_DEBTS = 300;
@@ -28,7 +29,7 @@ const fail = (res, event, error) => {
     if (error?.name === 'VersionError') {
         return res.status(409).json({ success: false, message: 'Khoản nợ vừa thay đổi. Vui lòng tải lại và thử lại.' });
     }
-    console.error('[debts] ' + event);
+    logFailure('[debts] ' + event, error);
     return res.status(500).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });
 };
 const notFound = res => res.status(404).json({ success: false, message: 'Không tìm thấy khoản nợ.' });

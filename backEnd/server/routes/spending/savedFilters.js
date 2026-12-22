@@ -6,9 +6,10 @@ const FinanceSetting = require('../../models/FinanceSetting');
 const { isValidVNDAmount } = require('../../utils/money');
 const { isValidDateString } = require('../../utils/localDate');
 const { isValidObjectId } = require('./validation');
+const { logFailure } = require('../../utils/requestLog');
 
-const fail = (res, event, message) => {
-    console.error('[finance] ' + event);
+const fail = (res, event, message, error) => {
+    logFailure('[finance] ' + event, error);
     return res.status(500).json({ success: false, message });
 };
 
@@ -47,7 +48,7 @@ router.get('/settings', async (req, res) => {
     try {
         const setting = await FinanceSetting.findOne({ userId: req.user.id }).lean();
         return res.json({ success: true, data: publicSettings(setting) });
-    } catch { return fail(res, 'settings_read_failed', 'Không thể tải tùy chọn.'); }
+    } catch (error) { return fail(res, 'settings_read_failed', 'Không thể tải tùy chọn.', error); }
 });
 
 router.put('/saved-filters', async (req, res) => {
@@ -70,7 +71,7 @@ router.put('/saved-filters', async (req, res) => {
         return res.json({ success: true, message: 'Đã lưu bộ lọc.', data: publicSettings(setting) });
     } catch (error) {
         if (error?.code === 11000) return res.status(409).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });
-        return fail(res, 'saved_filters_failed', 'Không thể lưu bộ lọc.');
+        return fail(res, 'saved_filters_failed', 'Không thể lưu bộ lọc.', error);
     }
 });
 

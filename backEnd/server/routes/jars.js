@@ -10,6 +10,7 @@ const { runWithTransaction } = require('../utils/mongoTransaction');
 const { isValidVNDAmount } = require('../utils/money');
 const { nowAsVietnamDateAnchor } = require('../utils/localDate');
 const installmentsRouter = require('./installments');
+const { logFailure } = require('../utils/requestLog');
 
 // Tất cả routes Jars đều yêu cầu xác thực
 router.use(protect);
@@ -46,7 +47,7 @@ router.get('/', financialRequest(async (req, res) => {
         res.json({ success: true, data: jars.map(j => j.toJSON()) });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi lấy danh sách hũ.' });
     }
 }));
@@ -88,7 +89,7 @@ router.post('/', financialRequest(async (req, res) => {
         res.status(201).json({ success: true, message: 'Đã tạo hũ mới!', data: jar.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tạo hũ.' });
     }
 }));
@@ -125,7 +126,7 @@ router.put('/:id', financialRequest(async (req, res) => {
         res.json({ success: true, message: 'Đã cập nhật hũ!', data: jar.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật hũ.' });
     }
 }));
@@ -233,7 +234,7 @@ router.patch('/:id/deposit', financialRequest(async (req, res) => {
         if (error.message === 'INVALID_WALLET_ID' || error.message === 'WALLET_NOT_FOUND') {
             return res.status(400).json({ success: false, message: 'Ví đã chọn không tồn tại hoặc không hợp lệ.' });
         }
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(error.status || 500).json({ success: false, message: 'Lỗi khi nạp tiền.' });
     }
 }));
@@ -352,7 +353,7 @@ router.patch('/:id/withdraw', financialRequest(async (req, res) => {
         if (error.message === 'INVALID_WALLET_ID' || error.message === 'WALLET_NOT_FOUND') {
             return res.status(400).json({ success: false, message: 'Ví đã chọn không tồn tại hoặc không hợp lệ.' });
         }
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(error.status || 500).json({ success: false, message: 'Lỗi khi rút tiền.' });
     }
 }));
@@ -380,7 +381,7 @@ router.delete('/:id', financialRequest(async (req, res) => {
         res.json({ success: true, message: 'Đã xóa hũ và bảo toàn lịch sử giao dịch liên quan!' });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi xóa hũ.' });
     }
 }));

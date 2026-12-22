@@ -7,6 +7,7 @@ const Transaction = require('../../models/Transaction');
 const Wallet = require('../../models/Wallet');
 const Category = require('../../models/Category');
 const { MAX_CATEGORIES, isValidObjectId, parseTransactionDate, validateTransactionPayload } = require('./validation');
+const { logFailure } = require('../../utils/requestLog');
 
 // =============================================
 // POST /api/spending/import – Nhập nhiều giao dịch thu/chi vào một ví (từ CSV đã đọc ở client)
@@ -74,7 +75,7 @@ router.post('/import', financialRequest(async (req, res) => {
             data: { imported: accepted.length, skipped } });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi nhập giao dịch.' });
     }
 }));

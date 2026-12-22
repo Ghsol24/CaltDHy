@@ -209,6 +209,24 @@ describe('Security and financial invariants on a real replica set', { concurrenc
         assert.equal(backup.jars[0].current, inLedger);
         assert.equal((await Jar.findById(jar.id)).current, 300);
     });
+    it('a failure log names the request, route pattern and error but never the data inside it (P3-14)', async () => {
+        const c = await client('failure-log'), id = await wallet(c, 1000);
+        const ids = [];
+        for (const header of ['mine', 'mine']) ids.push((await c.agent.get('/api/wallets').set('X-Request-Id', header)).headers['x-request-id']);
+        assert.match(ids[0], /^[a-f0-9-]{36}$/);
+        assert.notEqual(ids[0], ids[1], 'each request has its own server-made ID');
+
+        const secret = 'victim@example.test mongodb+srv://user:pass@host/db ' + id;
+        const original = Wallet.findOne, log = console.error, lines = [];
+        Wallet.findOne = () => { throw Object.assign(new TypeError(secret), { code: 11000, keyValue: { email: secret } }); };
+        console.error = (...args) => lines.push(args.join(' '));
+        let response;
+        try { response = await c.send('put', '/api/wallets/' + id, { name: 'Secret name' }); } finally { Wallet.findOne = original; console.error = log; }
+        assert.equal(response.status, 500);
+        assert.deepEqual(lines, ['[finance] route_failed request=' + response.headers['x-request-id'] +
+            ' route="PUT /api/wallets/:id" error=TypeError code=11000']);
+        assert.equal(await Receipt.countDocuments({ userId: c.user.id, body: { $exists: true }, 'body.requestId': { $exists: true } }), 0);
+    });
     it('rejects decimal, coercible and unsafe money without persisting a write', async () => {
         const c = await client('money'); const id = await wallet(c);
         for (const amount of [0.1, 1.005, '100', null, true, Number.MAX_SAFE_INTEGER + 1]) {

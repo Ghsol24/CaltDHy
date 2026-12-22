@@ -14,6 +14,7 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const { csrfProtection, sessionLifetime } = require('./utils/sessionSecurity');
 const { localizeApiResponse, translateMessage, normalizeLocale } = require('./utils/i18n');
+const { requestId, logFailure } = require('./utils/requestLog');
 
 function integerSetting(name, fallback, maximum) {
     const value = process.env[name];
@@ -116,6 +117,7 @@ const connectOrigins = [...config.origins].filter(origin => {
         : hostname !== '[::1]';
 });
 
+app.use('/api', requestId);
 app.use(helmet({
     contentSecurityPolicy: {
         useDefaults: true,
@@ -284,7 +286,7 @@ app.use((req, res) => {
 });
 
 app.use((err, req, res, next) => {
-    // Never log the error, URL, body, headers, connection URI or stack.
+    // Never log the message, URL, body, headers, connection URI or stack: logFailure keeps only the error name and code.
     let status = 500;
     let message = 'Lỗi server. Vui lòng thử lại.';
     let event = 'request_failed';
@@ -308,7 +310,7 @@ app.use((err, req, res, next) => {
         message = 'Định dạng yêu cầu không được hỗ trợ.';
         event = 'unsupported_request';
     }
-    console.error('[server] ' + event);
+    logFailure('[server] ' + event, err);
     if (res.headersSent) {
         res.destroy();
         return;
@@ -332,11 +334,11 @@ if (require.main === module) {
         const EMAIL_START_HOUR = 8; // giờ Việt Nam (APP_TIMEZONE)
         const tick = () => {
             if (stopping) return;
-            sendDailyPushReminders().catch(() => console.error('[reminders] push_failed'));
+            sendDailyPushReminders().catch(error => logFailure('[reminders] push_failed', error));
             if (getAppHour() < EMAIL_START_HOUR) return;
             sendReminderEmails().then(result => {
                 if (result.sent || result.failed) console.log('[reminders] sent=' + result.sent + ' failed=' + result.failed);
-            }).catch(() => console.error('[reminders] email_failed'));
+            }).catch(error => logFailure('[reminders] email_failed', error));
         };
         reminderTimer = setInterval(tick, 10 * 60 * 1000);
         reminderTimer.unref();
@@ -359,9 +361,9 @@ if (require.main === module) {
                 });
             }
             await mongoose.disconnect();
-        } catch {
+        } catch (error) {
             exitCode = 1;
-            console.error('[server] shutdown_failed');
+            logFailure('[server] shutdown_failed', error);
         } finally {
             clearTimeout(deadline);
             process.exit(exitCode);
@@ -370,8 +372,8 @@ if (require.main === module) {
 
     process.once('SIGINT', () => { void stop(0); });
     process.once('SIGTERM', () => { void stop(0); });
-    mongoose.connection.on('error', () => {
-        console.error('[server] database_error');
+    mongoose.connection.on('error', error => {
+        logFailure('[server] database_error', error);
     });
     mongoose.connection.on('disconnected', () => {
         if (!stopping) console.error('[server] database_disconnected');
@@ -398,8 +400,8 @@ if (require.main === module) {
             server.once('error', reject);
             server.once('listening', () => {
                 server.removeListener('error', reject);
-                server.on('error', () => {
-                    console.error('[server] listener_failed');
+                server.on('error', error => {
+                    logFailure('[server] listener_failed', error);
                     void stop(1);
                 });
                 resolve();
@@ -408,11 +410,11 @@ if (require.main === module) {
         console.log('[server] ready');
         startReminders();
         // Lấy sẵn tỷ giá ở nền; lỗi hay chậm cũng không ảnh hưởng việc phục vụ request.
-        require('./utils/exchangeRate').getUsdRate().catch(() => console.error('[fx] warmup_failed'));
+        require('./utils/exchangeRate').getUsdRate().catch(error => logFailure('[fx] warmup_failed', error));
     }
 
-    void start().catch(() => {
-        console.error('[server] startup_failed');
+    void start().catch(error => {
+        logFailure('[server] startup_failed', error);
         void stop(1);
     });
 }

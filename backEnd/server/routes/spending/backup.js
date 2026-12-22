@@ -15,6 +15,7 @@ const User = require('../../models/User');
 const Category = require('../../models/Category');
 const Installment = require('../../models/Installment');
 const FinanceSetting = require('../../models/FinanceSetting');
+const { logFailure } = require('../../utils/requestLog');
 
 /** Các mục là danh sách bản ghi trong file sao lưu (bộ lọc đã lưu được xử lý riêng). */
 const BACKUP_LISTS = FINANCIAL_DATA.filter(({ limit }) => limit !== null);
@@ -48,7 +49,7 @@ router.get('/export', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] export_failed');
+        logFailure('[finance] export_failed', error);
         return res.status(500).json({ success: false, message: 'Không thể sao lưu dữ liệu.' });
     }
 }));
@@ -181,7 +182,7 @@ router.post('/restore-backup', financialRequest(async (req, res) => {
         if (['ValidationError', 'CastError', 'MongoBulkWriteError', 'StrictModeError'].includes(error?.name) || error?.code === 11000) {
             return invalid();
         }
-        console.error('[finance] restore_backup_failed');
+        logFailure('[finance] restore_backup_failed', error);
         return res.status(500).json({ success: false, message: 'Không thể khôi phục dữ liệu. Dữ liệu hiện tại được giữ nguyên.' });
     }
 }));
@@ -214,7 +215,7 @@ router.post('/reset-data', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi server khi đặt lại dữ liệu chi tiêu.' });
     }
 }));

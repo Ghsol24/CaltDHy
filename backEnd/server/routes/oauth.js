@@ -27,6 +27,7 @@ const { PUBLIC_USER_FIELDS, publicUser } = require('../utils/publicUser');
 const { DEFAULT_SIDEBAR_PINNED_GROUPS } = require('../utils/cashFlowPreferences');
 const { PROVIDERS, providerConfig, enabledProviders, redirectBase, newAttempt, authorizationUrl, fetchProfile } = require('../utils/oauthProviders');
 const { writeTicket, readTicket, clearTicket } = require('../utils/oauthTickets');
+const { logFailure } = require('../utils/requestLog');
 
 const USER_FIELDS = '+password +authVersion +pendingEmail +oauth.googleId +oauth.facebookId';
 const EXPIRED = 'Phiên liên kết đã hết hạn. Hãy đăng nhập lại bằng Google hoặc Facebook.';
@@ -61,8 +62,8 @@ async function finishLink(req, res, config, attempt) {
     if (!user || !session || session.expiresAt <= new Date() || String(session.userId) !== String(user._id) ||
         session.authVersion !== (user.authVersion || 0) || (user.authVersion || 0) !== attempt.av) return linkResult(res, provider, 'expired');
     let profile;
-    try { profile = await fetchProfile(config, req.query.code, attempt); } catch {
-        console.error('[auth] oauth_exchange_failed');
+    try { profile = await fetchProfile(config, req.query.code, attempt); } catch (error) {
+        logFailure('[auth] oauth_exchange_failed', error);
         return linkResult(res, provider, 'failed');
     }
     const owner = await User.findOne({ [path]: profile.sub }).select('_id').lean();
@@ -93,8 +94,8 @@ module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooMan
             const user = ticket && await User.findById(ticket.uid).select('email +authVersion').lean();
             if (!user || (user.authVersion || 0) !== ticket.av) return res.json({ success: true, pending: null });
             return res.json({ success: true, pending: { kind: ticket.kind, provider: ticket.provider, email: user.email } });
-        } catch {
-            console.error('[auth] oauth_pending_failed');
+        } catch (error) {
+            logFailure('[auth] oauth_pending_failed', error);
             return res.status(500).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });
         }
     });
@@ -114,8 +115,8 @@ module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooMan
             clearTicket(res, 'pending');
             writeTicket(res, 'attempt', { provider: config.provider, ...attempt, invite, locale });
             return res.redirect(303, authorizationUrl(config, attempt));
-        } catch {
-            console.error('[auth] oauth_start_failed');
+        } catch (error) {
+            logFailure('[auth] oauth_start_failed', error);
             return fail(res, 'failed');
         }
     });
@@ -133,15 +134,15 @@ module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooMan
         if (!attempt || attempt.provider !== config.provider || !sameText(state, attempt.state) ||
             typeof code !== 'string' || !code || code.length > 4096) return stop('failed');
         if (linking) {
-            try { return await finishLink(req, res, config, attempt); } catch {
-                console.error('[auth] oauth_link_failed');
+            try { return await finishLink(req, res, config, attempt); } catch (error) {
+                logFailure('[auth] oauth_link_failed', error);
                 return stop('failed');
             }
         }
         try {
             let profile;
-            try { profile = await fetchProfile(config, code, attempt); } catch {
-                console.error('[auth] oauth_exchange_failed');
+            try { profile = await fetchProfile(config, code, attempt); } catch (error) {
+                logFailure('[auth] oauth_exchange_failed', error);
                 return fail(res, 'failed');
             }
             const provider = config.provider;
@@ -204,7 +205,7 @@ module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooMan
             return backToLogin(res, 'oauth=done&new=1');
         } catch (error) {
             if (error?.code === 'INVITE_INVALID') return fail(res, 'invite_required');
-            console.error('[auth] oauth_callback_failed');
+            logFailure('[auth] oauth_callback_failed', error);
             return fail(res, 'failed');
         }
     });
@@ -226,8 +227,8 @@ module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooMan
             writeTicket(res, 'attempt', { provider: config.provider, ...attempt, mode: 'link', uid: user._id.toString(),
                 av: user.authVersion || 0, sid: req.authSession._id.toString() });
             return res.json({ success: true, url: authorizationUrl(config, attempt) });
-        } catch {
-            console.error('[auth] oauth_link_start_failed');
+        } catch (error) {
+            logFailure('[auth] oauth_link_start_failed', error);
             return res.status(500).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });
         }
     });
@@ -255,8 +256,8 @@ module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooMan
             if (!updated.modifiedCount) return res.status(409).json({ success: false, message: 'Phiên đăng nhập đã thay đổi.' });
             const fresh = await User.findById(user._id).select(PUBLIC_USER_FIELDS).lean();
             return res.json({ success: true, message: UNLINKED[provider], user: publicUser(fresh) });
-        } catch {
-            console.error('[auth] oauth_unlink_failed');
+        } catch (error) {
+            logFailure('[auth] oauth_unlink_failed', error);
             return res.status(500).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });
         }
     });
@@ -317,7 +318,7 @@ module.exports = function oauthRoutes({ checkSecondFactor, tooManyLogins, tooMan
                 clearTicket(res, 'pending');
                 return res.status(400).json({ success: false, code: 'OAUTH_EXPIRED', message: EXPIRED });
             }
-            console.error('[auth] oauth_complete_failed');
+            logFailure('[auth] oauth_complete_failed', error);
             // 11000: danh tính Google/Facebook này vừa được gắn vào một tài khoản khác.
             if (error?.code === 11000) return res.status(409).json({ success: false, message: 'Tài khoản Google/Facebook này đã được liên kết với một tài khoản CaltDHy khác.' });
             return res.status(500).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });

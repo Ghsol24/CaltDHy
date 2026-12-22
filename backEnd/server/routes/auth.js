@@ -21,6 +21,7 @@ const totp = require('../utils/totp');
 const { passwordHashCost } = require('../utils/passwordHash');
 const { runWithMoneyLock } = require('../utils/financialRequest');
 const { deleteUserData } = require('../utils/userData');
+const { logFailure } = require('../utils/requestLog');
 const router = express.Router();
 
 const validPassword = value => typeof value === 'string' && value.length >= 12 &&
@@ -92,13 +93,13 @@ const emailTaken = res => res.status(409).json({ success: false, code: 'EMAIL_TA
 function pendingEmailNotSent(res, error) {
     if (error?.code === 'MAIL_LIMIT') return res.status(429).json({ success: false, code: 'TOO_MANY_ATTEMPTS',
         message: 'Vừa gửi thư tới địa chỉ này. Hãy đợi một phút rồi thử lại; mỗi ngày gửi được tối đa 5 thư.' });
-    console.error('[auth] email_delivery_failed');
+    logFailure('[auth] email_delivery_failed', error);
     return res.status(503).json({ success: false,
         message: 'Chưa gửi được thư tới email mới nên email đăng nhập chưa thay đổi. Vui lòng thử lại sau.' });
 }
 
 function failure(res, event, error) {
-    console.error('[auth] ' + event);
+    logFailure('[auth] ' + event, error);
     if (error?.code === 11000) return res.status(409).json({ success: false, message: 'Thông tin tài khoản đã được sử dụng.' });
     return res.status(500).json({ success: false, message: 'Không thể hoàn thành yêu cầu. Vui lòng thử lại.' });
 }
@@ -337,13 +338,13 @@ async function requestEmail(req, res, verification) {
             await AuthThrottle.giveBack(mailKind, user.email);
             return res.json(generic);
         }
-        try { await sendLink(user, link, verification); } catch {
-            console.error('[auth] email_delivery_failed');
+        try { await sendLink(user, link, verification); } catch (error) {
+            logFailure('[auth] email_delivery_failed', error);
             await User.updateOne({ _id: user._id, [tokenField]: hash(token) },
                 { $unset: { [tokenField]: '', [expiryField]: '' } });
             await AuthThrottle.giveBack(mailKind, user.email);
         }
-    } catch { console.error('[auth] email_request_failed'); }
+    } catch (error) { logFailure('[auth] email_request_failed', error); }
     return res.json(generic);
 }
 /**

@@ -9,6 +9,7 @@ const Category = require('../../models/Category');
 const { getVietnamTodayString } = require('../../utils/localDate');
 const { MAX_CATEGORIES } = require('./validation');
 const { readExpenseCategories, checkCategoryNames } = require('./categories');
+const { logFailure } = require('../../utils/requestLog');
 
 /**
  * Hạn mức một tháng nhận từ trước đó: tháng gần nhất có bản ghi, không có tháng nào thì lấy 'global'.
@@ -85,7 +86,7 @@ router.get('/budget', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tải ngân sách.' });
     }
 }));
@@ -215,7 +216,7 @@ router.put('/budget', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi lưu hạn mức chi tiêu.' });
     }
 }, { verifyBalances: false }));

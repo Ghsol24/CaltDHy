@@ -4,6 +4,7 @@ const express = require('express');
 const router = express.Router();
 const ExpectedHighSpendDay = require('../../models/ExpectedHighSpendDay');
 const { parseTransactionDate } = require('./validation');
+const { logFailure } = require('../../utils/requestLog');
 
 // Acknowledged high-spend dates belong to the signed-in user and never affect balances.
 router.get('/expected-days', async (req, res) => {
@@ -17,8 +18,8 @@ router.get('/expected-days', async (req, res) => {
             date: { $gte: `${month}-01`, $lte: `${month}-31` }
         }).select('date -_id').lean();
         return res.json({ success: true, data: records.map((record) => record.date) });
-    } catch {
-        console.error('[finance] expected_days_read_failed');
+    } catch (error) {
+        logFailure('[finance] expected_days_read_failed', error);
         return res.status(500).json({ success: false, message: 'Không thể tải các ngày đã xác nhận.' });
     }
 });
@@ -38,7 +39,7 @@ router.put('/expected-days/:date', async (req, res) => {
         return res.json({ success: true, data: { date, expected: req.body.expected } });
     } catch (error) {
         if (error?.code === 11000) return res.json({ success: true, data: { date: req.params.date, expected: true } });
-        console.error('[finance] expected_days_write_failed');
+        logFailure('[finance] expected_days_write_failed', error);
         return res.status(500).json({ success: false, message: 'Không thể lưu trạng thái ngày.' });
     }
 });

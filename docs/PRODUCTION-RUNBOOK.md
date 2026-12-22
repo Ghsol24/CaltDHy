@@ -23,6 +23,16 @@ Mọi thay đổi tiền của một người dùng được tuần tự hóa tr
 
 Giao diện cộng tiền bằng số nguyên chính xác trước khi chuyển sang số cho biểu đồ. Nếu tổng doanh số/tài sản vượt miền hiển thị an toàn, giao diện báo giới hạn thay vì hiển thị kết quả đã làm tròn. Số dư từng ví còn hợp lệ không đồng nghĩa tổng doanh số lịch sử còn nằm trong miền đó. Cần thu hẹp phạm vi báo cáo hoặc mở rộng pipeline hiển thị số nguyên trước khi dùng tập dữ liệu quá lớn; không sửa database chỉ để che cảnh báo.
 
+## Tra một lỗi trong log
+
+Mỗi câu trả lời của `/api` có header `X-Request-Id` (xem trong tab Network của trình duyệt). Tìm mã đó trong log của Render sẽ ra dòng dạng:
+
+```
+[finance] route_failed request=<mã> route="PUT /api/wallets/:id" error=MongoServerError code=11000
+```
+
+Log cố ý không có nội dung lỗi, địa chỉ thật, dữ liệu gửi lên, email hay ID, vì message của MongoDB thường chép lại giá trị người dùng nhập. Muốn biết thêm thì dựng lại thao tác đó trên database thử nghiệm.
+
 ## Index và collection sau bản cập nhật 12/2026
 
 Server tự tạo khi khởi động: collection `auththrottles` (đếm lần đăng nhập sai và số thư đã gửi, tự xóa theo TTL `expiresAt`), index sparse `users.pendingEmail` (email đang chờ xác minh) và index `transactions.{userId, createdAt}` (nhắc nhở).

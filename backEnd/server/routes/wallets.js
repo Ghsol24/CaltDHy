@@ -14,6 +14,7 @@ const { getWalletBalance, getAllWalletBalances } = require('../utils/walletBalan
 const { isValidVNDAmount, isFiniteInteger } = require('../utils/money');
 const { normalizeLocale, formatBaseCurrency } = require('../utils/i18n');
 const { nowAsVietnamDateAnchor } = require('../utils/localDate');
+const { logFailure } = require('../utils/requestLog');
 
 // Tất cả routes wallets đều cần xác thực JWT
 router.use(protect);
@@ -98,8 +99,8 @@ async function ensureDefaultWallet(req, res, next) {
             });
         }
         return next();
-    } catch {
-        console.error('[finance] route_failed');
+    } catch (error) {
+        logFailure('[finance] route_failed', error);
         return res.status(500).json({ success: false, message: 'Lỗi khi lấy danh sách ví.' });
     }
 }
@@ -128,7 +129,7 @@ router.get('/', ensureDefaultWallet, financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi lấy danh sách ví.' });
     }
 }));
@@ -181,7 +182,7 @@ router.get('/:id/pre-archive', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi kiểm tra thông tin ví.' });
     }
 }));
@@ -319,7 +320,7 @@ router.post('/:id/archive', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi đóng ví.' });
     }
 }));
@@ -350,7 +351,7 @@ router.post('/:id/unarchive', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi mở lại ví.' });
     }
 }));
@@ -385,7 +386,7 @@ router.get('/balances', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tính số dư ví.' });
     }
 }));
@@ -439,7 +440,7 @@ router.post('/', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tạo ví mới.' });
     }
 }));
@@ -486,7 +487,7 @@ router.put('/:id', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật ví.' });
     }
 }));
@@ -645,7 +646,7 @@ router.delete('/:id', financialRequest(async (req, res) => {
         if (error.message === 'NO_FALLBACK_WALLET') {
             return res.status(400).json({ success: false, message: 'Không tìm thấy ví thay thế hợp lệ.' });
         }
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(error.status || 500).json({ success: false, message: 'Lỗi khi xóa ví.' });
     }
 }));
