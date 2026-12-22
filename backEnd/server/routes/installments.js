@@ -108,8 +108,8 @@ router.post('/installments', financialRequest(async (req, res) => {
 
         const item = await Installment.create(itemPayload);
 
-        // Tự động đảm bảo category có trong collection Category của user (best-effort, không chặn response)
-        await Category.ensureCategorySafe(req.user.id, category);
+        // Danh sách Category là danh mục CHI: khoản thu mà ghi vào đây thì "Lương" lẫn vào hạn mức chi tiêu.
+        if (type === 'expense') await Category.ensureCategorySafe(req.user.id, category);
 
         res.status(201).json({ success: true, message: 'Đã thêm khoản định kỳ!', data: item.toJSON() });
     } catch (error) {
@@ -187,7 +187,7 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         if (category !== undefined) {
             if (!category.trim()) return res.status(400).json({ success: false, message: 'Danh mục không được để trống.' });
             item.category = category.trim();
-            await Category.ensureCategorySafe(req.user.id, category);
+            if (itemType === 'expense') await Category.ensureCategorySafe(req.user.id, category);
         }
         if (walletId !== undefined) {
             item.walletId = isValidObjectId(walletId) ? walletId : null;
@@ -226,8 +226,9 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
             }
         }
 
-        // Dọn danh mục chi cũ nếu không còn giao dịch, khoản định kỳ hoặc ngân sách nào dùng.
-        if (categoryChanged) {
+        // Dọn danh mục chi cũ nếu không còn giao dịch, khoản định kỳ hoặc ngân sách nào dùng. Khoản thu không
+        // ghi vào danh sách này nên cũng không được xóa khỏi đó danh mục chi trùng tên.
+        if (categoryChanged && itemType === 'expense') {
             const using = { userId: req.user.id, category: oldCategory };
             if (!await Transaction.exists(using) && !await Installment.exists(using) && !await Budget.exists(using)) {
                 await Category.deleteOne({ userId: req.user.id, nameLower: oldCategory.toLowerCase() });

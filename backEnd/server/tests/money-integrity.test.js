@@ -18,6 +18,7 @@ const Installment = require('../models/Installment');
 const Transaction = require('../models/Transaction');
 const TransactionRevision = require('../models/TransactionRevision');
 const Receipt = require('../models/IdempotencyReceipt');
+const Category = require('../models/Category');
 const MoneyLock = require('../models/MoneyLock');
 const { getAllWalletBalances } = require('../utils/walletBalance');
 const date = '2026-09-21';
@@ -706,6 +707,23 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         await edit({ name: 'Home', category: 'Housing', amount: 120 });
         assert.equal((await history()).length, 2, 'nothing changed in the ledger');
         assert.equal((await Transaction.findById(manual)).category, 'Food');
+    });
+
+    it('only recurring expenses add their category to the spending categories', async () => {
+        const c = await client(), w = await wallet(c, 1000);
+        const names = async () => (await Category.find({ userId: c.userId }).sort({ name: 1 })).map(category => category.name);
+        const wage = await paidItem(c, w, { type: 'income', name: 'Wage', category: 'Salary' });
+        assert.deepEqual(await names(), []);
+        assert.equal((await c.send('put', wage.url, { category: 'Bonus' })).status, 200);
+        assert.deepEqual(await names(), []);
+        const bill = await paidItem(c, w);
+        assert.deepEqual(await names(), ['Bills']);
+        // Đổi danh mục của khoản thu không được xóa danh mục chi trùng tên mà người dùng đã đặt.
+        assert.equal((await c.send('put', '/api/spending/categories', { categories: ['Bills', 'Bonus'] })).status, 200);
+        assert.equal((await c.send('put', wage.url, { category: 'Salary' })).status, 200);
+        assert.deepEqual(await names(), ['Bills', 'Bonus']);
+        assert.equal((await c.send('put', bill.url, { category: 'Housing' })).status, 200);
+        assert.deepEqual(await names(), ['Bonus', 'Housing']);
     });
 
     it('CSV import is all-or-nothing, skips rows already in the ledger and never overdraws the wallet', async () => {
