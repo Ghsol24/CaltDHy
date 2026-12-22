@@ -261,6 +261,69 @@ function blendCssColor(color, background) {
       app.locals.registrationMode = 'open';
     }
   });
+  await check('sign-up errors sit under their own field, and a rejected sign-in drops the green ticks', async () => {
+    const formContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const formPage = await formContext.newPage();
+    formPage.on('pageerror', error => errors.push(error.message));
+    const field = id => formPage.locator('#' + id);
+    const problem = async (id, text) => {
+      await expect(field(id)).toHaveAttribute('aria-invalid', 'true');
+      await expect(field(id)).toHaveAccessibleDescription(text);
+      await expect(formPage.locator(`#fg_${id}`)).toContainText(text);
+    };
+    try {
+      await formPage.goto('/signup');
+      const submit = formPage.locator('#signupForm button[type=submit]');
+      await submit.click();
+      await problem('fullName', 'Vui lòng nhập họ tên.');
+      await problem('emailIn', /địa chỉ email/);
+      await problem('pwIn', 'Mật khẩu cần ít nhất 12 ký tự.');
+      await expect(field('fullName')).toBeFocused();
+      await field('fullName').fill('Form Audit');
+      await expect(field('fullName')).not.toHaveAttribute('aria-invalid', 'true');
+      await expect(field('fullName')).toBeFocused();
+      await problem('emailIn', /địa chỉ email/);
+      const email = 'form-' + crypto.randomUUID() + '@example.test';
+      await field('emailIn').fill(email);
+      // 73 ký tự: máy chủ từ chối, nên báo ngay tại ô.
+      await field('pwIn').fill('a'.repeat(73));
+      await submit.click();
+      await problem('pwIn', /quá dài/);
+      await expect(field('pwIn')).toBeFocused();
+      const bcrypt = backend('bcryptjs');
+      await backend('./models/User').create({ name: 'Taken', email, password: await bcrypt.hash(password, 4) });
+      await field('pwIn').fill(password);
+      await submit.click();
+      await problem('emailIn', /đã được sử dụng/);
+      await expect(field('emailIn')).toBeFocused();
+
+      await formPage.goto('/login');
+      await field('emailIn').fill(email);
+      await field('pwIn').fill('Wrong-password-1234');
+      await expect(field('emailIn')).toHaveClass(/valid/);
+      await formPage.locator('#loginForm button[type=submit]').click();
+      await expect(formPage.locator('#formErr')).toContainText('không đúng');
+      await expect(formPage.locator('.signature-login')).toHaveCount(0);
+      for (const id of ['emailIn', 'pwIn']) await expect(field(id)).not.toHaveClass(/valid/);
+      await field('pwIn').fill('Another-password-1234');
+      await expect(field('pwIn')).toHaveClass(/valid/);
+      await expect(field('emailIn')).not.toHaveClass(/valid/);
+
+      const unlock = formPage.getByRole('link', { name: 'Đặt lại mật khẩu để vào ngay' });
+      await expect(unlock).toHaveCount(0);
+      await formPage.route('**/api/auth/login', route => route.fulfill({ status: 429, contentType: 'application/json',
+        body: '{"success":false,"code":"TOO_MANY_ATTEMPTS","message":"x"}' }));
+      await formPage.locator('#loginForm button[type=submit]').click();
+      await expect(unlock).toHaveAttribute('href', '/reset-password');
+      await expect(formPage.getByRole('link', { name: 'Quên mật khẩu?' })).toHaveCount(0);
+      // Giới hạn chung theo địa chỉ mạng thì đặt lại mật khẩu không giúp gì, nên không mời.
+      await formPage.unroute('**/api/auth/login');
+      await formPage.route('**/api/auth/login', route => route.fulfill({ status: 429, contentType: 'application/json', body: '{"success":false}' }));
+      await formPage.locator('#loginForm button[type=submit]').click();
+      await expect(formPage.getByRole('link', { name: 'Quên mật khẩu?' })).toBeVisible();
+      await expect(unlock).toHaveCount(0);
+    } finally { await formContext.close(); }
+  });
   await check('register through UI, verified server session, HttpOnly cookies, no stored credentials', async () => {
     await signup(page, 'Account Alpha', emailA);
     const cookies = await context.cookies();
@@ -775,6 +838,243 @@ function blendCssColor(color, background) {
     assert.equal(keys.length, 3); assert.equal(new Set(keys).size, 1);
     assert.equal(await backend('./models/Transaction').countDocuments({ userId: userBefore._id }), 1);
   });
+  await check('a write whose answer never arrives stops waiting, and pressing save again records it once', async () => {
+    const hungContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const hungPage = await hungContext.newPage();
+    hungPage.on('pageerror', error => errors.push(error.message));
+    const hungEmail = 'hung-' + crypto.randomUUID() + '@example.test';
+    try {
+      await signup(hungPage, 'Hung Network Audit', hungEmail);
+      await hungPage.clock.install();
+      await hungPage.getByRole('button', { name: 'Thêm giao dịch', exact: true }).click();
+      await hungPage.locator('.txn-type-btn--income').click();
+      await hungPage.locator('#txn-amount-input').fill('456');
+      await hungPage.locator('#txn-desc-input').fill('HUNG_WRITE');
+      const keys = [];
+      await hungPage.route('**/api/spending', async route => {
+        if (route.request().method() !== 'POST') return route.continue();
+        keys.push(route.request().headers()['idempotency-key']);
+        // Máy chủ lưu xong nhưng câu trả lời của lần đầu không bao giờ tới nơi.
+        const response = await route.fetch();
+        if (keys.length > 1) await route.fulfill({ response });
+      });
+      const user = await backend('./models/User').findOne({ email: hungEmail });
+      const saved = () => backend('./models/Transaction').countDocuments({ userId: user._id });
+      const submit = hungPage.locator('.txn-btn-submit');
+      await submit.click();
+      await expect.poll(saved).toBe(1);
+      await expect(submit).toBeDisabled();
+      await hungPage.clock.fastForward(31000);
+      await expect(hungPage.locator('[role=alert]').filter({ hasText: 'Chưa xác nhận được kết quả' })).toBeVisible();
+      await expect(submit).toBeEnabled();
+      await submit.click();
+      await expect(hungPage.locator('#txn-amount-input')).toHaveCount(0);
+      assert.equal(keys.length, 2); assert.equal(new Set(keys).size, 1);
+      assert.equal(await saved(), 1);
+    } finally { await hungContext.close(); }
+  });
+  await check('a server that cannot answer shows the connection screen and signs in by itself once it can', async () => {
+    const lostContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const lostPage = await lostContext.newPage();
+    lostPage.on('pageerror', error => errors.push(error.message));
+    const target = '/spending/plan/recurring';
+    let answer = null, asked = 0;
+    try {
+      await signup(lostPage, 'Connection Audit', 'lost-' + crypto.randomUUID() + '@example.test');
+      await lostPage.evaluate(() => localStorage.setItem('caltdhy_money_keypad', 'off'));
+      const reply = (status) => route => route.fulfill({ status, contentType: 'application/json', body: '{"success":false}' });
+      await lostPage.route('**/api/auth/session', route => { asked += 1; return answer ? answer(route) : route.continue(); });
+      await lostPage.clock.install();
+      const heading = lostPage.getByRole('heading', { name: 'Chưa kết nối được' });
+      // Lỗi nào khác 401 cũng chỉ là chưa hỏi được, không phải chưa đăng nhập.
+      for (const failure of [reply(500), reply(429), route => route.abort('failed'), reply(503)]) {
+        answer = failure;
+        await lostPage.goto(target);
+        await expect(heading).toBeVisible();
+        assert.equal(new URL(lostPage.url()).pathname, target);
+      }
+      assert.equal(await lostPage.evaluate(() => localStorage.getItem('caltdhy_money_keypad')), 'off');
+      // Tự thử thưa dần: 3 giây rồi 6 giây.
+      for (const wait of [3000, 6000]) {
+        const before = asked;
+        await expect(lostPage.getByRole('button', { name: 'Thử lại' })).toBeEnabled();
+        await lostPage.clock.runFor(wait - 500);
+        assert.equal(asked, before, `Chưa tới ${wait} ms mà đã gọi lại`);
+        await lostPage.clock.runFor(600);
+        await expect.poll(() => asked).toBe(before + 1);
+        await lostPage.clock.runFor(700);
+      }
+      // Có mạng lại thì thử ngay, và vào đúng trang đang mở dở.
+      answer = null;
+      await lostPage.evaluate(() => window.dispatchEvent(new Event('online')));
+      await expect(lostPage.locator('.user-chip-name')).toHaveText('Connection Audit');
+      assert.equal(new URL(lostPage.url()).pathname, target);
+      // Trang công khai không bị chặn lại, và trả lời 401 thì vẫn ra trang đăng nhập.
+      answer = reply(503);
+      await lostPage.goto('/login');
+      await expect(lostPage.locator('#loginForm')).toBeVisible();
+      await expect(heading).toHaveCount(0);
+      answer = reply(401);
+      await lostPage.goto(target);
+      await lostPage.waitForURL('**/login');
+    } finally { await lostContext.close(); }
+  });
+  await check('a slow session check says that the server is starting up', async () => {
+    const slowContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const slowPage = await slowContext.newPage();
+    try {
+      let held = 0;
+      await slowPage.route('**/api/auth/session', () => { held += 1; });
+      await slowPage.clock.install();
+      await slowPage.goto('/spending/home');
+      await expect.poll(() => held).toBe(1);
+      const splash = slowPage.locator('.calt-boot-status');
+      await expect(splash).toHaveText('Đang tải dữ liệu…');
+      await slowPage.clock.fastForward(8100);
+      await expect(splash).toContainText('Máy chủ đang khởi động');
+      await slowPage.clock.fastForward(67000);
+      await expect(slowPage.getByRole('heading', { name: 'Chưa kết nối được' })).toBeVisible();
+    } finally { await slowContext.close(); }
+  });
+  await check('a session that ends mid-use says so and returns to the same page, signing out does not', async () => {
+    const endedContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const endedPage = await endedContext.newPage();
+    endedPage.on('pageerror', error => errors.push(error.message));
+    const email = 'ended-' + crypto.randomUUID() + '@example.test';
+    const target = '/spending/plan/recurring';
+    const notice = endedPage.getByRole('status').filter({ hasText: 'Phiên đăng nhập đã hết hạn' });
+    const at = path => endedPage.waitForURL(url => url.pathname + url.search === path);
+    const loginHere = async () => {
+      await endedPage.locator('#emailIn').fill(email);
+      await endedPage.locator('#pwIn').fill(password);
+      await endedPage.locator('#loginForm button[type=submit]').click();
+    };
+    try {
+      await signup(endedPage, 'Ended Session Audit', email);
+      const user = await backend('./models/User').findOne({ email });
+      const endSession = async () => {
+        await endedPage.goto(target);
+        await endedPage.getByRole('button', { name: 'Thêm giao dịch', exact: true }).click();
+        await endedPage.locator('#txn-amount-input').fill('5000');
+        await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });
+        await endedPage.locator('.txn-btn-submit').click();
+        await at('/login?expired=1');
+        await expect(notice).toBeVisible();
+      };
+      await endSession();
+      await loginHere();
+      await at(target);
+      await expect(endedPage.locator('.user-chip-name')).toHaveText('Ended Session Audit');
+      await expect(endedPage.locator('.signature-login')).toHaveCount(0);
+
+      // Quay về bằng Google/Facebook: trang tải lại từ đầu nhưng vẫn nhớ chỗ cũ.
+      await endSession();
+      const { csrfToken } = await (await endedContext.request.get('/api/auth/csrf')).json();
+      const login = await endedContext.request.post('/api/auth/login', { headers: { 'X-CSRF-Token': csrfToken }, data: { email, password } });
+      assert.equal(login.status(), 200);
+      await endedPage.goto('/login?oauth=done');
+      await at(target);
+      await expect(endedPage.locator('.signature-login')).toHaveCount(0);
+
+      // Tự đăng xuất: không có dòng hết hạn, và lần đăng nhập sau bắt đầu ở Trang chủ.
+      await logout(endedPage);
+      assert.equal(new URL(endedPage.url()).search, '');
+      await expect(notice).toHaveCount(0);
+      await loginHere();
+      await at('/spending/home');
+      await expect(endedPage.locator('.user-chip-name')).toHaveText('Ended Session Audit');
+    } finally { await endedContext.close(); }
+  });
+  await check('an unknown address says so and leads back to the right place; old links still redirect', async () => {
+    const strayContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const strayPage = await strayContext.newPage();
+    strayPage.on('pageerror', error => errors.push(error.message));
+    const heading = strayPage.getByRole('heading', { name: 'Trang này không có trong ví.' });
+    try {
+      for (const path of ['/khong-co-trang-nay', '/cu/xua.html']) {
+        await strayPage.goto(path);
+        await expect(heading).toBeVisible();
+        assert.equal(new URL(strayPage.url()).pathname, path);
+        await expect(strayPage).toHaveTitle('Không tìm thấy trang – CaltDHy');
+      }
+      await strayPage.getByRole('link', { name: 'Về trang giới thiệu' }).click();
+      await strayPage.waitForURL(url => url.pathname === '/');
+      for (const [from, to] of [['/index.html', '/'], ['/login.html', '/login'], ['/signup.html', '/signup'],
+        ['/reset-password.html?x=1', '/reset-password?x=1']]) {
+        await strayPage.goto(from);
+        await strayPage.waitForURL(url => url.pathname + url.search === to);
+      }
+      await signup(strayPage, 'Stray Audit', 'stray-' + crypto.randomUUID() + '@example.test');
+      for (const from of ['/spending.html', '/spending/khong-co', '/spending/plan/khong-co']) {
+        await strayPage.goto(from);
+        await strayPage.waitForURL(url => url.pathname === '/spending/home');
+      }
+      await strayPage.goto('/khong-co-trang-nay');
+      await strayPage.getByRole('link', { name: 'Về Trang chủ' }).click();
+      await strayPage.waitForURL('**/spending/home');
+    } finally { await strayContext.close(); }
+  });
+  await check('the app builds each page once, after its data; a failed load and an empty account still show properly', async () => {
+    const onceContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const oncePage = await onceContext.newPage();
+    oncePage.on('pageerror', error => errors.push(error.message));
+    const email = 'once-' + crypto.randomUUID() + '@example.test';
+    const transactionList = url => url.pathname === '/api/spending';
+    const greeting = oncePage.locator('.home-dashboard-greeting');
+    let held = null;
+    try {
+      await signup(oncePage, 'Build Once Audit', email);
+      await expect(greeting).toBeVisible();
+      // Vào lại trong cùng trang: mã Trang chủ đã có sẵn nên một nhịp dựng thừa sẽ hiện ra ngay.
+      await logout(oncePage);
+      await oncePage.evaluate(() => {
+        window.__homeBuilt = 0;
+        new MutationObserver(records => records.forEach(record => record.addedNodes.forEach(node => {
+          if (node.nodeType === 1 && (node.matches('.home-dashboard-greeting') || node.querySelector('.home-dashboard-greeting'))) window.__homeBuilt += 1;
+        }))).observe(document.body, { childList: true, subtree: true });
+      });
+      await oncePage.route(transactionList, route => { held = route; });
+      await oncePage.locator('#emailIn').fill(email);
+      await oncePage.locator('#pwIn').fill(password);
+      await oncePage.locator('#loginForm button[type=submit]').click();
+      await expect.poll(() => Boolean(held)).toBe(true);
+      await expect(oncePage.locator('.user-chip-name')).toBeVisible();
+      assert.equal(await oncePage.evaluate(() => window.__homeBuilt), 0, 'Trang chủ không được dựng khi sổ chưa tải');
+      await held.continue();
+      await oncePage.unroute(transactionList);
+      await expect(greeting).toBeVisible();
+      assert.equal(await oncePage.evaluate(() => window.__homeBuilt), 1);
+
+      await oncePage.route(transactionList, route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"success":false}' }));
+      await oncePage.reload();
+      const retry = oncePage.getByRole('main').getByRole('button', { name: /Thử lại|Tải lại/ });
+      await expect(retry).toBeVisible();
+      await expect(greeting).toHaveCount(0);
+      await oncePage.unroute(transactionList);
+      await retry.click();
+      await expect(greeting).toBeVisible();
+    } finally { await onceContext.close(); }
+  });
+  await check('a password reset stays on its message until the person moves on', async () => {
+    const resetContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const resetPage = await resetContext.newPage();
+    const long = 'Mật khẩu đã được đặt lại thành công! Vui lòng đăng nhập.';
+    try {
+      await resetPage.clock.install();
+      await resetPage.route('**/api/auth/reset-password', route => route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ success: true, message: long }) }));
+      await resetPage.goto('/reset-password?token=' + 'a'.repeat(64) + '&email=reset%40example.test');
+      await resetPage.locator('#newPass').fill(password);
+      await resetPage.locator('#confirmPass').fill(password);
+      await resetPage.locator('#resetForm button[type=submit]').click();
+      await expect(resetPage.locator('#resetSuccess')).toContainText(long);
+      await resetPage.clock.fastForward(60000);
+      await expect(resetPage.locator('#resetSuccess')).toBeVisible();
+      await expect(resetPage.locator('#resetForm')).toHaveCount(0);
+      await resetPage.getByRole('main').getByRole('link', { name: 'Đăng nhập' }).click();
+      await resetPage.waitForURL('**/login');
+    } finally { await resetContext.close(); }
+  });
   await check('expired session is rejected on reload before private pages render', async () => {
     const user = await backend('./models/User').findOne({ email: emailB });
     await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });
@@ -814,7 +1114,7 @@ function blendCssColor(color, background) {
       await page.emulateMedia({ reducedMotion: 'no-preference' });
     }
   });
-  await check('signature login times out safely after 25 seconds', async () => {
+  await check('a slow sign-in drops the welcome after 25 seconds, says why, and gives up after 75', async () => {
     const timeoutPage = await context.newPage();
     let heldLogin;
     try {
@@ -825,9 +1125,15 @@ function blendCssColor(color, background) {
       await timeoutPage.locator('#pwIn').fill(password);
       await timeoutPage.locator('#loginForm button[type=submit]').click();
       await expect(timeoutPage.locator('.signature-login')).toBeVisible();
+      await expect.poll(() => Boolean(heldLogin)).toBe(true);
       await timeoutPage.clock.fastForward(25010);
-      await expect(timeoutPage.locator('#formErr')).toContainText('25 giây');
       await expect(timeoutPage.locator('.signature-login')).toHaveCount(0);
+      await expect(timeoutPage.getByRole('status').filter({ hasText: 'Máy chủ đang khởi động' })).toBeVisible();
+      await expect(timeoutPage.locator('#loginForm button[type=submit]')).toBeDisabled();
+      await timeoutPage.clock.fastForward(50010);
+      await expect(timeoutPage.locator('#formErr')).toContainText('Chưa xác nhận được kết quả');
+      await expect(timeoutPage.getByText('Máy chủ đang khởi động')).toHaveCount(0);
+      await expect(timeoutPage.locator('#loginForm button[type=submit]')).toBeEnabled();
       assert.ok(timeoutPage.url().endsWith('/login'));
     } finally {
       if (heldLogin) await heldLogin.abort().catch(() => {});

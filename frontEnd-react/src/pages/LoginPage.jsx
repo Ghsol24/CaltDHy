@@ -1,6 +1,6 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
-import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router';
+import React, { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useAuthStore } from '../stores/useAuthStore';
 import { useSignatureLoginStore } from '../stores/useSignatureLoginStore';
 import { IndustrialPanel } from '../components/ui/IndustrialPanel';
@@ -11,7 +11,9 @@ import { SocialLogin } from '../components/auth/SocialLogin';
 import { LegalLinks } from '../components/auth/LegalLinks';
 import { OAuthConfirm } from '../components/auth/OAuthConfirm';
 import { getSocialCopy, socialErrorText } from '../components/auth/socialLoginCopy';
+import { getConnectionCopy } from '../components/auth/connectionLostCopy';
 import { getCachedOAuthProviders, hasFreshOAuthProviders, loadOAuthProviders } from '../services/oauthFlow';
+import { heldReturnPath, holdReturnPath, safeReturnPath } from '../services/sessionRuntime';
 import { prefetchSignupRoute } from '../services/authBootstrap';
 import { PublicPageShell } from '../components/layout/PublicPageShell';
 import { getPublicNavCopy } from '../components/layout/publicNavCopy';
@@ -34,6 +36,13 @@ const TOTP_COPY = {
   'zh-CN': { label: '6 位验证码', hint: '请打开身份验证器应用获取验证码。手机丢失？请输入恢复代码。', needed: '请输入身份验证器应用中的 6 位验证码以继续。' }
 };
 
+const UNLOCK_COPY = {
+  vi: 'Đặt lại mật khẩu để vào ngay',
+  en: 'Reset your password to get in now',
+  'zh-CN': '重置密码，立即登录'
+};
+const NOT_REJECTED = { email: false, password: false };
+
 export const LoginPage = () => {
   const { t, lang } = useTranslation();
   const navCopy = getPublicNavCopy(lang);
@@ -45,15 +54,43 @@ export const LoginPage = () => {
   const socialCopy = getSocialCopy(lang);
   const oauthStep = searchParams.get('oauth');
   const oauthErrorCode = searchParams.get('oauth_error');
+  const oauthKind = searchParams.get('new') === '1' ? 'signup' : 'login';
   const authStatus = useAuthStore((state) => state.status);
+  // Trang đang xem lúc hết phiên (ProtectedRoute gửi kèm). Sang Google/Facebook rồi về thì trang này tải lại từ
+  // đầu, nên đường dẫn được giữ thêm trong sessionStorage.
+  const { state: cameWith } = useLocation();
+  const [cameFrom] = useState(() => ({
+    path: safeReturnPath(cameWith?.from?.pathname) || (oauthStep || oauthErrorCode ? heldReturnPath() : ''),
+    search: cameWith?.from?.search || '',
+    userId: cameWith?.userId || null,
+  }));
+  useEffect(() => { holdReturnPath(cameFrom.path); }, [cameFrom]);
+  const planReturn = useEffectEvent(() => {
+    const { path, search, userId } = cameFrom;
+    // Tài khoản mới, hoặc vốn ở Trang chủ: cứ vào Trang chủ. Bộ lọc trên địa chỉ có thể chứa tên người, nên
+    // người khác đăng nhập thì chỉ mở đúng trang, không kèm bộ lọc.
+    if (!path || path === '/spending/home' || oauthKind === 'signup') return;
+    const sameUser = !userId || userId === useAuthStore.getState().user?.id;
+    useAuthStore.setState({ returnTo: safeReturnPath(path, sameUser ? search : '') });
+  });
+  useEffect(() => {
+    if (authStatus !== 'authenticated') return;
+    planReturn();
+    holdReturnPath('');
+  }, [authStatus]);
   const leaveOAuthStep = () => setSearchParams({}, { replace: true });
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  // Máy chủ vừa từ chối cặp email và mật khẩu này: ô nào chưa sửa thì thôi viền xanh và dấu tích.
+  const [rejected, setRejected] = useState(NOT_REJECTED);
+  const [isLocked, setIsLocked] = useState(false);
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isWaking, setIsWaking] = useState(false);
+  const navigate = useNavigate();
   const [socialProviders, setSocialProviders] = useState(() => getCachedOAuthProviders());
   const [providersSettled, setProvidersSettled] = useState(
     () => getCachedOAuthProviders() !== null || navigator.onLine === false,
@@ -67,7 +104,6 @@ export const LoginPage = () => {
   const attemptRef = useRef(null);
   // Màn chào của lượt Google/Facebook vừa quay về (?oauth=done); 0 khi chưa mở.
   const oauthSignatureRef = useRef(0);
-  const oauthKind = searchParams.get('new') === '1' ? 'signup' : 'login';
 
   useEffect(() => {
     if (oauthStep === 'link' || oauthStep === 'verify' || oauthStep === 'done') return undefined;
@@ -102,7 +138,7 @@ export const LoginPage = () => {
     const attempt = attemptRef.current;
     if (!attempt) return;
     attemptRef.current = null;
-    window.clearTimeout(attempt.timeout);
+    window.clearTimeout(attempt.slow);
     attempt.controller.abort();
     failSignature(attempt.id);
   }, [failSignature]);
@@ -122,8 +158,14 @@ export const LoginPage = () => {
       oauthSignatureRef.current = 0;
       failSignature(id);
       setSearchParams({ oauth_error: 'failed' }, { replace: true });
+    } else if (authStatus === 'unavailable') {
+      // Đăng nhập đã xong ở máy chủ, chỉ là chưa hỏi lại được: vào app, màn mất kết nối ở đó lo phần còn lại.
+      oauthSignatureRef.current = 0;
+      failSignature(id);
+      planReturn();
+      navigate('/spending/home', { replace: true });
     }
-  }, [oauthStep, oauthKind, authStatus, beginSignature, succeedSignature, failSignature, setSearchParams]);
+  }, [oauthStep, oauthKind, authStatus, beginSignature, succeedSignature, failSignature, setSearchParams, navigate]);
 
   const isEmailValid = /\S+@\S+\.\S+/.test(email.trim());
   const isPwValid = password.length >= 1;
@@ -133,6 +175,7 @@ export const LoginPage = () => {
     e.preventDefault();
     if (isSubmitting) return;
     setError('');
+    setIsLocked(false);
 
     if (!isEmailValid) {
       setError(t('auth.invalidEmail'));
@@ -150,27 +193,39 @@ export const LoginPage = () => {
     setIsSubmitting(true);
     const id = beginSignature();
     const controller = new AbortController();
-    const attempt = { id, controller, timedOut: false, timeout: null };
+    const attempt = { id, controller, slow: null };
     attemptRef.current = attempt;
-    attempt.timeout = window.setTimeout(() => {
-      attempt.timedOut = true;
-      controller.abort();
+    // Máy chủ ngủ dậy mất gần một phút: quá 25 giây thì cất màn chào và nói rõ đang chờ gì. Yêu cầu vẫn chạy
+    // tiếp tới hạn của api.js; cắt ngang ở đây thì bấm lại cũng chỉ chờ lại từ đầu.
+    attempt.slow = window.setTimeout(() => {
+      failSignature(id);
+      setIsWaking(true);
     }, 25000);
     void import('./SpendingPage').catch(() => {});
 
     try {
       await login(email.trim(), password, { signal: controller.signal, totpCode: needsCode ? totpCode.trim() : undefined });
       if (attemptRef.current !== attempt) return;
-      window.clearTimeout(attempt.timeout);
+      window.clearTimeout(attempt.slow);
       attemptRef.current = null;
-      succeedSignature(id);
+      const signature = useSignatureLoginStore.getState();
+      if (signature.attemptId === id && signature.state === 'pending') succeedSignature(id);
+      else navigate('/spending/home', { replace: true });
     } catch (err) {
       if (attemptRef.current !== attempt) return;
-      window.clearTimeout(attempt.timeout);
+      window.clearTimeout(attempt.slow);
       attemptRef.current = null;
       failSignature(id);
+      setIsWaking(false);
       if (err?.code === 'TOTP_REQUIRED') { setNeedsCode(true); setError(''); }
-      else setError(attempt.timedOut ? t('auth.loginTimeout') : getUserErrorMessage(err, 'error.generic'));
+      else {
+        setError(getUserErrorMessage(err, 'error.generic'));
+        // Sai mã 2 lớp không có nghĩa là sai mật khẩu; đặt lại mật khẩu cũng không mở được khóa của mã đó.
+        const wrongPassword = err?.status === 401 && err.code !== 'TOTP_INVALID';
+        const locked = err?.code === 'TOO_MANY_ATTEMPTS' && !needsCode;
+        if (wrongPassword || locked) setRejected({ email: true, password: true });
+        setIsLocked(locked);
+      }
       setIsSubmitting(false);
     }
   };
@@ -214,8 +269,8 @@ export const LoginPage = () => {
             type="email"
             label={t('auth.email')}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            isValid={isEmailValid}
+            onChange={(e) => { setEmail(e.target.value); setRejected((was) => ({ ...was, email: false })); }}
+            isValid={isEmailValid && !rejected.email}
             autoComplete="email"
             required
           />
@@ -225,8 +280,8 @@ export const LoginPage = () => {
             type="password"
             label={t('auth.password')}
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            isValid={isPwValid}
+            onChange={(e) => { setPassword(e.target.value); setRejected((was) => ({ ...was, password: false })); }}
+            isValid={isPwValid && !rejected.password}
             autoComplete="current-password"
             required
           />
@@ -247,11 +302,13 @@ export const LoginPage = () => {
             </div>
           )}
 
-          <div className="forgot-row">
-            <Link to="/reset-password" className="forgot-lnk">
-              {t('auth.forgotPassword')}
-            </Link>
-          </div>
+          {!isLocked && (
+            <div className="forgot-row">
+              <Link to="/reset-password" className="forgot-lnk">
+                {t('auth.forgotPassword')}
+              </Link>
+            </div>
+          )}
 
           {!online && !error && (
             <div className="form-err form-err--warning form-err--icon show" role="status">
@@ -259,7 +316,13 @@ export const LoginPage = () => {
             </div>
           )}
 
-          {isExpired && online && !error && (
+          {isWaking && (
+            <div className="form-err form-err--warning form-err--icon show" role="status">
+              <ClockOutlineIcon size={14} /> {getConnectionCopy(lang).waking}
+            </div>
+          )}
+
+          {isExpired && online && !error && !isWaking && (
             <div className="form-err form-err--warning form-err--icon show" role="status">
               <ClockOutlineIcon size={14} /> {t('error.authExpired')}
             </div>
@@ -270,6 +333,8 @@ export const LoginPage = () => {
               <AlertTriangleOutlineIcon size={14} /> {error}
             </div>
           )}
+
+          {isLocked && <Link to="/reset-password" className="btn-ghost forgot-unlock">{UNLOCK_COPY[lang] || UNLOCK_COPY.vi}</Link>}
 
           {oauthError && (
             <div id="oauthErr" className="form-err form-err--icon show" role="alert">

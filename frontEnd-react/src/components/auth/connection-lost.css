@@ -1,0 +1,89 @@
+/* Màn mất kết nối: không thẻ, không khung. Sợi dây mực chạy hết chiều ngang màn hình là trục của cả màn. */
+.conn-lost {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-block: 24px calc(48px + env(safe-area-inset-bottom, 0px));
+  overflow-x: clip;
+  background: var(--bg);
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.conn-lost__scene {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+
+/* Hai đoạn dây hai bên nối liền với nét vẽ ở giữa (nét dày 4, tâm ở y = 110). */
+.conn-lost__wire {
+  flex: 1;
+  height: 4px;
+  margin-top: 108px;
+  background: currentColor;
+}
+
+.conn-lost__art {
+  position: relative;
+  flex: none;
+  width: 300px;
+  height: 160px;
+}
+
+.conn-lost__art > svg {
+  position: absolute;
+  inset: 0;
+  width: 300px;
+  height: 160px;
+}
+
+.conn-lost__art > .conn-lost__jerry {
+  inset: 13px auto auto 32px;
+  width: 140px;
+  height: 99px;
+}
+
+.conn-lost__paws { fill: #F5F1E3; stroke: #10281C; stroke-width: 4; }
+.conn-lost__coin { fill: #F0B43B; stroke: #10281C; stroke-width: 4; }
+.conn-lost__coin circle + circle { fill: none; stroke: #FCE394; stroke-width: 2.5; }
+
+.conn-lost__title {
+  margin: 0;
+  padding-inline: 20px;
+  font-family: var(--font-display);
+  font-size: var(--font-4xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.conn-lost__text {
+  max-width: 30em;
+  min-height: 3em;
+  margin: 8px 0 18px;
+  padding-inline: 20px;
+  font-size: var(--font-base);
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.conn-lost__retry {
+  min-width: 148px;
+  min-height: 46px;
+}
+
+/* Đang thử lại: đồng xu nảy ở chỗ dây đứt. */
+@media (prefers-reduced-motion: no-preference) {
+  .conn-lost__scene.is-trying .conn-lost__coin {
+    animation: connLostHop 620ms ease-in-out infinite;
+  }
+
+  @keyframes connLostHop {
+    0%, 100% { transform: translateY(0); }
+    45% { transform: translateY(-22px); }
+  }
+}

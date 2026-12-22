@@ -242,6 +242,22 @@ html.cream-theme .module {
   box-shadow: var(--focus-ring);
 }
 
+.finput.invalid {
+  border-color: var(--color-danger);
+}
+
+.finput.invalid:focus {
+  box-shadow: 0 0 0 3px var(--color-danger-bg);
+}
+
+.field-err {
+  margin: 0;
+  font-size: var(--font-xs);
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--color-danger);
+}
+
 /* Password visibility button */
 .eye-btn {
   position: absolute;
@@ -301,6 +317,13 @@ html.cream-theme .module {
 
 .forgot-lnk:hover {
   text-decoration: underline;
+}
+
+/* Bị khóa vì đăng nhập sai nhiều lần: đặt lại mật khẩu là cách vào ngay, nên thành nút rộng. */
+.btn-ghost.forgot-unlock {
+  margin-bottom: 14px;
+  border-color: var(--accent-text);
+  color: var(--accent-text);
 }
 
 /* ── Password strength meter (signup) ── */
@@ -396,6 +419,12 @@ html.cream-theme .module {
   line-height: 1.5;
 }
 
+/* Câu dài nhiều dòng không được ép biểu tượng nhỏ lại; biểu tượng đứng ngang dòng đầu. */
+.form-err--icon.show,
+.form-success.show.form-success--layout { align-items: flex-start; }
+.form-err--icon > svg,
+.form-success--layout > svg { flex: none; margin-top: 0.25em; }
+
 /* ── Primary Submit CTA ── */
 .btn-cta {
   width: 100%;
@@ -437,6 +466,8 @@ html.cream-theme .module {
   opacity: 0.65;
   cursor: not-allowed;
 }
+
+.btn-cta.reset-done { text-decoration: none; }
 
 .btn-cta .spinner {
   width: 14px;

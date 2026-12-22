@@ -1,11 +1,18 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation';
 
 // Màn hình tải có nhận diện thương hiệu CaltDHy (dùng lại đúng CSS của public/theme-bootstrap.css
 // để quá trình chuyển từ cold-start HTML sang kiểm tra phiên không bị giật bố cục).
-export function BrandLoadingState({ label }) {
+// `slowLabel` thay cho `label` khi đã chờ quá 8 giây, để người dùng biết vì sao lâu.
+export function BrandLoadingState({ label, slowLabel }) {
   const { t } = useTranslation();
-  const statusText = label || t('common.loadingData');
+  const [isSlow, setIsSlow] = useState(false);
+  useEffect(() => {
+    if (!slowLabel) return undefined;
+    const timer = window.setTimeout(() => setIsSlow(true), 8000);
+    return () => window.clearTimeout(timer);
+  }, [slowLabel]);
+  const statusText = (isSlow && slowLabel) || label || t('common.loadingData');
 
   return (
     <div className="calt-boot-splash" role="status" aria-live="polite">

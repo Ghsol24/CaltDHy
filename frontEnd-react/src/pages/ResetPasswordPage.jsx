@@ -1,6 +1,6 @@
 import { getUserErrorMessage } from '../utils/userErrors.js';
 import React, { useState } from 'react';
-import { Link, useSearchParams, useNavigate } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { authService } from '../services/authService';
 import { IndustrialPanel } from '../components/ui/IndustrialPanel';
 import { FloatingInput } from '../components/ui/FloatingInput';
@@ -16,7 +16,6 @@ export const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const emailParam = searchParams.get('email');
-  const navigate = useNavigate();
 
   const isResetMode = !!(token && emailParam);
 
@@ -84,9 +83,6 @@ export const ResetPasswordPage = () => {
 
       if (data.success) {
         setResetSuccess(data.message || t('auth.resetSuccess'));
-        setTimeout(() => {
-          navigate('/login');
-        }, 2000);
       } else {
         setResetError(getUserErrorMessage(data));
         setIsResetSubmitting(false);
@@ -102,7 +98,7 @@ export const ResetPasswordPage = () => {
       <IndustrialPanel
         showBrandMark
         title={t(isResetMode ? 'auth.resetTitle' : 'auth.forgotTitle')}
-        subtitle={isResetMode ? t('auth.resetHint') : t('auth.forgotHint')}
+        subtitle={resetSuccess ? '' : isResetMode ? t('auth.resetHint') : t('auth.forgotHint')}
         headingLevel="h2"
       >
         {!isResetMode ? (
@@ -135,6 +131,14 @@ export const ResetPasswordPage = () => {
               <span className="btn-text">{isForgotSubmitting ? t('auth.sendingRequest') : t('auth.sendRequest')}</span>
             </button>
           </form>
+        ) : resetSuccess ? (
+          // Thông báo có thể dài (đã gỡ Google/Facebook, xác thực hai lớp…): ở lại cho tới khi người dùng bấm.
+          <>
+            <div id="resetSuccess" className="form-success show form-success--layout" role="alert">
+              <CheckOutlineIcon size={14} /> {resetSuccess}
+            </div>
+            <Link to="/login" replace className="btn-cta reset-done">{t('auth.login')}</Link>
+          </>
         ) : (
           <form id="resetForm" onSubmit={handleResetSubmit} noValidate>
             <FloatingInput
@@ -165,12 +169,6 @@ export const ResetPasswordPage = () => {
               </div>
             )}
 
-            {resetSuccess && (
-              <div id="resetSuccess" className="form-success show form-success--layout" role="alert">
-                <CheckOutlineIcon size={14} /> {resetSuccess}
-              </div>
-            )}
-
             <button type="submit" className={`btn-cta ${isResetSubmitting ? 'loading' : ''}`} disabled={isResetSubmitting}>
               <span className="spinner" aria-hidden="true"></span>
               <span className="btn-text">{isResetSubmitting ? t('auth.resetting') : t('auth.resetPassword')}</span>
@@ -178,9 +176,11 @@ export const ResetPasswordPage = () => {
           </form>
         )}
 
-        <p className="mod-footer">
-          <Link to="/login" className="lnk">{t('auth.backLogin')}</Link>
-        </p>
+        {!resetSuccess && (
+          <p className="mod-footer">
+            <Link to="/login" className="lnk">{t('auth.backLogin')}</Link>
+          </p>
+        )}
       </IndustrialPanel>
     </PublicPageShell>
   );
