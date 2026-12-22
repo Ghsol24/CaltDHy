@@ -619,6 +619,28 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.equal((await getAllWalletBalances(c.userId))[w], 90);
     });
 
+    it('a refused edit or delete names the feature that owns the transaction', async () => {
+        const c = await client(), w = await wallet(c), target = await wallet(c, 0), j = await jar(c), gone = await jar(c), bill = await installment(c, w);
+        assert.equal((await c.send('patch', '/api/jars/' + j + '/deposit', { amount: 10, walletId: w })).status, 200);
+        assert.equal((await c.send('patch', '/api/jars/' + gone + '/deposit', { amount: 11, walletId: w })).status, 200);
+        assert.equal((await c.send('patch', '/api/jars/' + gone + '/withdraw', { amount: 11, walletId: w })).status, 200);
+        assert.equal((await c.send('delete', '/api/jars/' + gone)).status, 200);
+        assert.equal((await c.send('patch', '/api/jars/installments/' + bill + '/pay', { period: date, walletId: w })).status, 200);
+        assert.equal((await c.send('put', '/api/jars/installments/' + bill, { walletId: target })).status, 200);
+        assert.equal((await c.send('post', '/api/wallets/' + w + '/archive', { transferToWalletId: target })).status, 200);
+        for (const [filter, expected] of [
+            [{ jarId: j }, /Hũ tiết kiệm/], [{ installmentId: bill }, /Khoản định kỳ/],
+            [{ toWalletId: target, walletId: w }, /khi đóng ví/], [{ amount: 11, walletId: w }, /ứng dụng tự tạo/]
+        ]) {
+            const tx = await Transaction.findOne({ userId: c.userId, ...filter });
+            for (const [method, body] of [['put', spending(target, 1)], ['delete', undefined]]) {
+                const response = await c.send(method, '/api/spending/' + tx.id, body);
+                assert.equal(response.status, 400);
+                assert.match(response.body.message, expected);
+            }
+        }
+    });
+
     it('rejects unsafe sum across wallets and jars without committing the new jar', async () => {
         const c = await client(); await wallet(c, Number.MAX_SAFE_INTEGER);
         const response = await c.send('post', '/api/jars', { name: 'Overflow', target: 10, current: 1 });

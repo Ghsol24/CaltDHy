@@ -19,6 +19,34 @@ const {
     validateTransactionOwnership
 } = require('./spending/validation');
 
+// Khoản do tính năng khác tạo ra: sửa hay xóa ở đây sẽ lệch với hũ, khoản định kỳ hoặc ví của nó.
+// Mỗi câu nằm trong `message:` để tests/i18n.test.js kiểm được bản dịch.
+const MANAGED_MESSAGES = {
+    jar: {
+        edit: { message: 'Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút "Rút" để hoàn tác thay vì sửa trực tiếp ở đây.' },
+        delete: { message: 'Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút "Rút" để hoàn tác thay vì xóa trực tiếp ở đây.' }
+    },
+    installment: {
+        edit: { message: 'Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì sửa trực tiếp ở đây.' },
+        delete: { message: 'Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì xóa trực tiếp ở đây.' }
+    },
+    settlement: { message: 'Đây là khoản chuyển số dư khi đóng ví nên không thể sửa hoặc xóa.' },
+    system: { message: 'Giao dịch này do ứng dụng tự tạo nên không thể sửa hoặc xóa.' }
+};
+/**
+ * Lý do không sửa/xóa được, hoặc null. Xét liên kết trước `systemGenerated`: khoản của hũ và khoản định kỳ cũng luôn
+ * bật cờ đó (models/Transaction.js). Không còn liên kết nào mà chuyển giữa hai ví là khoản tất toán khi đóng ví
+ * (routes/wallets.js); còn lại là khoản nạp/rút của một hũ đã xóa.
+ * @param {any} tx
+ * @param {'edit' | 'delete'} action
+ */
+function managedMessage(tx, action) {
+    if (tx.jarId) return MANAGED_MESSAGES.jar[action].message;
+    if (tx.installmentId) return MANAGED_MESSAGES.installment[action].message;
+    if (!tx.systemGenerated) return null;
+    return (tx.type === 'transfer' && tx.walletId && tx.toWalletId ? MANAGED_MESSAGES.settlement : MANAGED_MESSAGES.system).message;
+}
+
 // Tất cả các routes chi tiêu đều cần đăng nhập để xác thực
 router.use(protect);
 
@@ -270,18 +298,8 @@ router.put('/:id', financialRequest(async (req, res) => {
         // mà route chung này không biết để đồng bộ lại. Sửa thẳng ở đây sẽ làm lệch số
         // tiền thật giữa Transaction và Jar/Installment. Chặn tại đây, hướng user quay về
         // đúng trang quản lý (rút hũ để hoàn tác nạp/rút, sửa trực tiếp ở trang Khoản định kỳ).
-        if (currentTx.jarId || currentTx.systemGenerated) {
-            return res.status(400).json({
-                success: false,
-                message: 'Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút "Rút" để hoàn tác thay vì sửa trực tiếp ở đây.'
-            });
-        }
-        if (currentTx.installmentId) {
-            return res.status(400).json({
-                success: false,
-                message: 'Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì sửa trực tiếp ở đây.'
-            });
-        }
+        const managed = managedMessage(currentTx, 'edit');
+        if (managed) return res.status(400).json({ success: false, message: managed });
 
         // Client gửi updatedAt của bản nó đang sửa: khác bản trên server nghĩa là thiết bị khác vừa sửa, và lưu đè sẽ
         // làm mất thay đổi đó (P2-10). Client cũ không gửi thì vẫn lưu như trước.
@@ -393,18 +411,8 @@ router.delete('/:id', financialRequest(async (req, res) => {
 
         // Xem chú thích ở PUT /:id — cùng lý do, chặn xóa trực tiếp giao dịch
         // do Hũ/Khoản định kỳ sinh ra để tránh lệch số dư "ma".
-        if (existing.jarId || existing.systemGenerated) {
-            return res.status(400).json({
-                success: false,
-                message: 'Giao dịch này thuộc về một Hũ tiết kiệm. Vào trang Hũ và dùng nút "Rút" để hoàn tác thay vì xóa trực tiếp ở đây.'
-            });
-        }
-        if (existing.installmentId) {
-            return res.status(400).json({
-                success: false,
-                message: 'Giao dịch này thuộc về một Khoản định kỳ. Vào trang Khoản định kỳ để chỉnh sửa thay vì xóa trực tiếp ở đây.'
-            });
-        }
+        const managed = managedMessage(existing, 'delete');
+        if (managed) return res.status(400).json({ success: false, message: managed });
 
         await recordTransactionRevision(req, transactionSnapshot(existing), null);
         await Transaction.deleteOne({ _id: id, userId: req.user.id });

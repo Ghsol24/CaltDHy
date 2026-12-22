@@ -614,6 +614,16 @@ export const apiMessages = {
     "Resetting your data needs confirmation. Reload the page and try again.",
     "重置数据前需要确认。请刷新页面后重试。"
   ],
+  "Đây là khoản chuyển số dư khi đóng ví nên không thể sửa hoặc xóa.": [
+    "Đây là khoản chuyển số dư khi đóng ví nên không thể sửa hoặc xóa.",
+    "This transfer moved the balance when a wallet was closed, so it cannot be edited or deleted.",
+    "这是关闭钱包时转出余额的记录，无法修改或删除。"
+  ],
+  "Giao dịch này do ứng dụng tự tạo nên không thể sửa hoặc xóa.": [
+    "Giao dịch này do ứng dụng tự tạo nên không thể sửa hoặc xóa.",
+    "The app created this transaction, so it cannot be edited or deleted.",
+    "此交易由应用自动生成，无法修改或删除。"
+  ],
   "Mô tả tối đa 200 ký tự.": [
     "Mô tả tối đa 200 ký tự.",
     "The description can have at most 200 characters.",
