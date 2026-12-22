@@ -230,7 +230,8 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         // ghi vào danh sách này nên cũng không được xóa khỏi đó danh mục chi trùng tên.
         if (categoryChanged && itemType === 'expense') {
             const using = { userId: req.user.id, category: oldCategory };
-            if (!await Transaction.exists(using) && !await Installment.exists(using) && !await Budget.exists(using)) {
+            if (!await Transaction.exists(using) && !await Installment.exists(using)
+                && !await Budget.exists({ ...using, limit: { $gt: 0 } })) { // hạn mức 0 nghĩa là đã bỏ
                 await Category.deleteOne({ userId: req.user.id, nameLower: oldCategory.toLowerCase() });
                 await User.updateOne({ _id: req.user.id }, { $pull: { customCategories: oldCategory } });
             }

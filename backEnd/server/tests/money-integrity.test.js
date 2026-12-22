@@ -19,6 +19,7 @@ const Transaction = require('../models/Transaction');
 const TransactionRevision = require('../models/TransactionRevision');
 const Receipt = require('../models/IdempotencyReceipt');
 const Category = require('../models/Category');
+const Budget = require('../models/Budget');
 const MoneyLock = require('../models/MoneyLock');
 const { getAllWalletBalances } = require('../utils/walletBalance');
 const date = '2026-09-21';
@@ -724,6 +725,13 @@ describe('Financial regression cases on a temporary replica set', { concurrency:
         assert.deepEqual(await names(), ['Bills', 'Bonus']);
         assert.equal((await c.send('put', bill.url, { category: 'Housing' })).status, 200);
         assert.deepEqual(await names(), ['Bonus', 'Housing']);
+        // Hạn mức đã bỏ được lưu là 0 nên không giữ danh mục lại; hạn mức còn hiệu lực thì có.
+        await Budget.create({ userId: c.userId, category: 'Housing', month: '2026-12', limit: 0 });
+        assert.equal((await c.send('put', bill.url, { category: 'Rent' })).status, 200);
+        assert.deepEqual(await names(), ['Bonus', 'Rent']);
+        await Budget.create({ userId: c.userId, category: 'Rent', month: '2026-12', limit: 500 });
+        assert.equal((await c.send('put', bill.url, { category: 'Home' })).status, 200);
+        assert.deepEqual(await names(), ['Bonus', 'Home', 'Rent']);
     });
 
     it('CSV import is all-or-nothing, skips rows already in the ledger and never overdraws the wallet', async () => {
