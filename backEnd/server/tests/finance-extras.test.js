@@ -83,6 +83,22 @@ describe('Tags, debts, saved filters, restore, sessions and 2FA', { concurrency:
         }
     });
 
+    it('indexes the reminder queries and declares no index that a compound one already covers', async () => {
+        const c = await client('Indexes'), walletId = await wallet(c);
+        assert.equal((await c.send('post', '/api/spending', { type: 'expense', walletId, category: 'Food', date: '2025-12-01', amount: 1 })).status, 201);
+        const keys = async model => (await model.collection.indexes()).map(index => JSON.stringify(index.key));
+        assert.ok(!(await keys(Transaction)).includes('{"userId":1}'));
+        assert.ok(!(await keys(require('../models/Budget'))).includes('{"month":1}'));
+        // Hai truy vấn của utils/reminders.js: giao dịch tạo gần nhất, và hôm nay đã ghi gì chưa.
+        const userId = new mongoose.Types.ObjectId(c.userId);
+        for (const query of [Transaction.find({ userId }).sort({ createdAt: -1 }).limit(1),
+            Transaction.find({ userId, createdAt: { $gte: new Date() } }).limit(1)]) {
+            const plan = JSON.stringify((await query.explain('queryPlanner')).queryPlanner.winningPlan);
+            assert.match(plan, /"indexName":"userId_1_createdAt_1"/);
+            assert.doesNotMatch(plan, /"stage":"SORT"/);
+        }
+    });
+
     it('saves filters per account', async () => {
         const c = await client(), other = await client('Other'), walletId = await wallet(c);
         assert.deepEqual((await c.agent.get('/api/spending/settings')).body.data, { savedFilters: [] });
