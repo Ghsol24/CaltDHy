@@ -1,5 +1,6 @@
 import React from 'react';
 import { JerryFace } from '../../components/ui/jerry/JerryMark';
+import { translateChoice } from '../../i18n/translations';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { greetingKey } from './homeGreeting';
@@ -17,9 +18,16 @@ const HOP_FRAMES = [
 // Khóa buổi đã chào gần nhất, chỉ nằm trong bộ nhớ: rời Trang chủ rồi quay lại cùng buổi thì không chào nữa.
 let lastGreetedKey = null;
 
+// Số bốc thăm câu chào, giữ nguyên trong một buổi: Trang chủ bị dựng lại cũng không nhảy sang câu khác.
+let greetingRoll = { key: null, value: 0 };
+const rollFor = (key) => {
+  if (greetingRoll.key !== key) greetingRoll = { key, value: Math.random() };
+  return greetingRoll.value;
+};
+
 /** Jerry nấp sau thẻ "Có thể chi": câu chào theo buổi, bấm vào thì nhún một cái rồi cười tít. */
 export const HomeJerry = React.memo(function HomeJerry() {
-  const { t } = useTranslation();
+  const { t, lang } = useTranslation();
   const [greeting, setGreeting] = React.useState(() => {
     const key = greetingKey();
     return { key, visible: key !== lastGreetedKey };
@@ -92,7 +100,7 @@ export const HomeJerry = React.memo(function HomeJerry() {
       </button>
       <span className="home-hero-jerry__paw home-hero-jerry__paw--left" aria-hidden="true" />
       <span className="home-hero-jerry__paw home-hero-jerry__paw--right" aria-hidden="true" />
-      {greeting.visible && <p className="home-hero-jerry__bubble">{t(`home.jerry.${slot}`)}</p>}
+      {greeting.visible && <p className="home-hero-jerry__bubble">{translateChoice(lang, `home.jerry.${slot}`, rollFor(greeting.key))}</p>}
     </div>
   );
 });

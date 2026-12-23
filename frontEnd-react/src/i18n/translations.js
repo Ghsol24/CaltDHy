@@ -845,13 +845,21 @@ export function interpolate(message, values = {}) {
   ));
 }
 
-export function translate(locale, key, values) {
-  const normalized = normalizeLocale(locale);
-  const message = translations[normalized]?.[key]
+function findMessage(locale, key) {
+  return translations[normalizeLocale(locale)]?.[key]
     ?? translations[DEFAULT_LOCALE]?.[key]
     ?? translations.en?.[key]
     ?? key;
-  return interpolate(message, values);
+}
+
+export function translate(locale, key, values) {
+  return interpolate(findMessage(locale, key), values);
+}
+
+// Khóa có thể là một câu hoặc một danh sách câu; `roll` (0 ≤ roll < 1) chọn câu trong danh sách.
+export function translateChoice(locale, key, roll) {
+  const message = findMessage(locale, key);
+  return Array.isArray(message) ? message[Math.floor(roll * message.length)] : message;
 }
 
 export function translateDataLabel(locale, value) {
