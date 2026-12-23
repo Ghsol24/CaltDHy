@@ -17,6 +17,7 @@ const { getVietnamTodayString, nowAsVietnamDateAnchor, isValidDateString } = req
 const { advanceDueDate, baseDueDay, dayOfDueDate, isScheduledAfter } = require('../utils/recurringSchedule');
 const { getWalletBalance } = require('../utils/walletBalance');
 const { transactionSnapshot, recordTransactionRevision } = require('../utils/transactionRevision');
+const { logFailure } = require('../utils/requestLog');
 
 const RECURRING_TYPES = ['expense', 'income'];
 const recurringDesc = (type, name) => `${type === 'income' ? 'Thu nhập định kỳ' : 'Thanh toán định kỳ'}: ${name}`;
@@ -50,7 +51,7 @@ router.get('/installments', financialRequest(async (req, res) => {
         res.json({ success: true, data: items.map(i => i.toJSON()) });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi lấy danh sách trả góp.' });
     }
 }));
@@ -114,7 +115,7 @@ router.post('/installments', financialRequest(async (req, res) => {
         res.status(201).json({ success: true, message: 'Đã thêm khoản định kỳ!', data: item.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tạo khoản định kỳ.' });
     }
 }));
@@ -240,7 +241,7 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         res.json({ success: true, message: 'Đã cập nhật khoản định kỳ!', data: item.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật khoản định kỳ.' });
     }
 }));
@@ -387,7 +388,7 @@ router.patch('/installments/:id/pay', financialRequest(async (req, res) => {
         if (error.message === 'INSTALLMENT_TERM_ENDED') {
             return res.status(409).json({ success: false, message: 'Khoản định kỳ đã hết hạn.' });
         }
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(error.status || 500).json({ success: false, message: 'Lỗi khi cập nhật kỳ thanh toán.' });
     }
 }));
@@ -436,7 +437,7 @@ router.post('/installments/:id/undo-pay', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         refuse(500, 'Lỗi khi hoàn tác lần trả.');
     }
 }));
@@ -456,7 +457,7 @@ router.patch('/installments/:id/toggle', financialRequest(async (req, res) => {
         res.json({ success: true, data: item.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật trạng thái.' });
     }
 }, { verifyBalances: false }));
@@ -481,7 +482,7 @@ router.delete('/installments/:id', financialRequest(async (req, res) => {
         res.json({ success: true, message: 'Đã xóa khoản định kỳ và bảo toàn lịch sử chi tiêu liên quan!' });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi xóa khoản định kỳ.' });
     }
 }));

@@ -2,6 +2,7 @@
 
 const mongoose = require('mongoose');
 const ExchangeRate = require('../models/ExchangeRate');
+const { logFailure } = require('./requestLog');
 
 // Tỷ giá USD→VND tham chiếu, chỉ để hiển thị. Không bao giờ đi vào dữ liệu tài chính.
 //
@@ -103,8 +104,8 @@ async function readStored() {
     if (!dbReady()) return null;
     try {
         return fromDocument(await ExchangeRate.findOne({ pair: PAIR }).lean());
-    } catch {
-        console.error('[fx] read_failed');
+    } catch (error) {
+        logFailure('[fx] read_failed', error);
         return null;
     }
 }
@@ -114,8 +115,8 @@ async function store(snapshot) {
     try {
         await ExchangeRate.updateOne({ pair: PAIR }, { $set: { pair: PAIR, ...snapshot } },
             { upsert: true, runValidators: true });
-    } catch {
-        console.error('[fx] store_failed');
+    } catch (error) {
+        logFailure('[fx] store_failed', error);
     }
 }
 
@@ -129,9 +130,9 @@ async function refresh(fetchImpl, now) {
         const snapshot = { ...(await fetchFromProvider(fetchImpl, now)), fetchedAt: new Date(now) };
         latest = snapshot;
         await store(snapshot);
-    } catch {
+    } catch (error) {
         // Không ghi lỗi, URL hay nội dung phản hồi; bản gần nhất (nếu có) tiếp tục được dùng.
-        console.error('[fx] refresh_failed');
+        logFailure('[fx] refresh_failed', error);
     }
     return latest;
 }

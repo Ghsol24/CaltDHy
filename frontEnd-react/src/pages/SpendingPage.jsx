@@ -15,11 +15,18 @@ import { useCurrencyStore } from '../stores/useCurrencyStore';
 import { WelcomeHost } from '../features/welcome/WelcomeHost';
 
 const lazyNamed = (loader, name) => lazy(() => loader().then((module) => ({ default: module[name] })));
-const HomeView = lazyNamed(() => import('../features/home/HomeView'), 'HomeView');
-const PlanView = lazyNamed(() => import('../features/plan/PlanView'), 'PlanView');
-const AnalyticsView = lazyNamed(() => import('../features/analytics/AnalyticsView'), 'AnalyticsView');
-const TransactionHistoryView = lazyNamed(() => import('../features/transactions/TransactionHistoryView'), 'TransactionHistoryView');
-const JarsView = lazyNamed(() => import('../features/jars/JarsView'), 'JarsView');
+const LOAD_VIEW = {
+  home: () => import('../features/home/HomeView'),
+  plan: () => import('../features/plan/PlanView'),
+  analytics: () => import('../features/analytics/AnalyticsView'),
+  transactions: () => import('../features/transactions/TransactionHistoryView'),
+  jars: () => import('../features/jars/JarsView'),
+};
+const HomeView = lazyNamed(LOAD_VIEW.home, 'HomeView');
+const PlanView = lazyNamed(LOAD_VIEW.plan, 'PlanView');
+const AnalyticsView = lazyNamed(LOAD_VIEW.analytics, 'AnalyticsView');
+const TransactionHistoryView = lazyNamed(LOAD_VIEW.transactions, 'TransactionHistoryView');
+const JarsView = lazyNamed(LOAD_VIEW.jars, 'JarsView');
 const TransactionModal = lazyNamed(() => import('../features/transactions/TransactionModal'), 'TransactionModal');
 const AppUtilities = lazyNamed(() => import('../components/ui/AppUtilities'), 'AppUtilities');
 
@@ -35,7 +42,9 @@ export function SpendingPage() {
   const fetchJarData = useJarStore((s) => s.fetchData);
   const isTxnsLoading = useTransactionStore((s) => s.isLoading);
   const hasLoadedTransactions = useTransactionStore((s) => s.hasLoadedTransactions);
-  const isInitialLoading = isTxnsLoading && !hasLoadedTransactions;
+  // Không xét isTxnsLoading: ở nhịp vẽ đầu nó còn false, nên trang từng được dựng rồi bỏ ngay. Tải lỗi cũng
+  // tính là đã tải, và LoadErrorBanner được xét trước.
+  const isInitialLoading = !hasLoadedTransactions;
   const txnsFailed = useTransactionStore((s) => s.loadFailed);
   const walletsFailed = useWalletStore((s) => s.loadFailed);
   const jarsFailed = useJarStore((s) => s.loadFailed);
@@ -52,6 +61,11 @@ export function SpendingPage() {
   };
 
   useEffect(() => {
+    // Trang chờ sổ tải xong mới dựng; tải sẵn mã của đúng trang đang mở để hai việc chạy song song.
+    // SpendingRouteSync là con nên đã đưa địa chỉ vào store trước hiệu ứng này.
+    const { activeView: view, analyticsSubTab: tab } = useSpendingStore.getState();
+    const load = LOAD_VIEW[view === 'analytics' && tab === 'transactions' ? 'transactions' : view];
+    if (load) void load().catch(() => {});
     const currentMonth = getLocalMonthString();
     fetchTransactions();
     fetchWallets();

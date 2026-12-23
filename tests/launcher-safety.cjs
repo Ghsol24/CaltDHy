@@ -38,6 +38,49 @@ for (const invalid of ['relative/node', '/missing/runtime/node']) {
     assert.equal(result.stdout, '');
 }
 
+// scripts/start-all.js (npm run dev): nói rõ đang dùng database nào, không bao giờ in thông tin đăng nhập.
+{
+    // Kiểm trước khi require: thiếu chốt này thì chỉ nạp module đã bật server và Vite.
+    assert.match(fs.readFileSync(path.resolve(__dirname, '../scripts/start-all.js'), 'utf8'), /require\.main === module/);
+    const { databaseNotice, configuredUri, viteArgs } = require('../scripts/start-all');
+    const text = uri => databaseNotice(uri).lines.join('\n');
+    // Ghép tên đăng nhập vào sau "://" lúc chạy, để check:release không coi URI giả là thông tin đăng nhập thật.
+    const signedIn = (scheme, rest) => scheme + '://' + 'secretuser:' + rest;
+    const remote = databaseNotice(signedIn('mongodb+srv', 's3cretpass@cluster0.abc.mongodb.net/CaltDHy?appName=secretapp'));
+    assert.equal(remote.warning, true);
+    assert.match(remote.lines.join('\n'), /cluster0\.abc\.mongodb\.net/);
+    assert.match(remote.lines.join('\n'), /CaltDHy/);
+    assert.match(remote.lines.join('\n'), /caltdhy_dev/);
+    assert.doesNotMatch(remote.lines.join('\n'), /secretuser|s3cretpass|secretapp/);
+    for (const uri of ['mongodb://127.0.0.1:27017/caltdhy_dev?replicaSet=rs0', 'mongodb://localhost/caltdhy_dev',
+        signedIn('mongodb', 's3cretpass@[::1]:27017,localhost:27018/caltdhy_dev')]) {
+        assert.equal(databaseNotice(uri).warning, false, uri);
+        assert.doesNotMatch(text(uri), /secretuser|s3cretpass/);
+    }
+    for (const uri of ['mongodb://10.0.0.5/app', 'mongodb://127.0.0.1,db.example.com/app', 'mongodb+srv://localhost/app',
+        'mongodb://localhost.example.com/app']) assert.equal(databaseNotice(uri).warning, true, uri);
+    assert.match(text(signedIn('mongodb+srv', 's3cretpass@cluster0.abc.mongodb.net/?retryWrites=true')), /database test/);
+    // Địa chỉ viết sai (mật khẩu chưa mã hóa ký tự đặc biệt): không đoán, không in lại mảnh nào của nó.
+    for (const uri of [...['s3cret/pass', 's3cret@pass', '12345/s3cretpass', 's3cret?pass', 's3cret#pass']
+        .map(secret => signedIn('mongodb', secret + '@host/db')), signedIn('postgres', 's3cretpass@host/db'), 'secretuser:s3cretpass']) {
+        const notice = databaseNotice(uri);
+        assert.equal(notice.warning, true, uri);
+        assert.doesNotMatch(notice.lines.join('\n'), /secretuser|s3cret|pass@|12345/, uri);
+    }
+    assert.equal(databaseNotice(undefined).warning, false);
+    // Cùng thứ tự ưu tiên với server.js: biến môi trường thật trước, rồi tới backEnd/server/.env.
+    const envFile = path.join(os.tmpdir(), 'caltdhy-env-' + process.pid);
+    fs.writeFileSync(envFile, 'MONGODB_URI="mongodb://from-file/db"\n');
+    try {
+        assert.equal(configuredUri({}, envFile), 'mongodb://from-file/db');
+        assert.equal(configuredUri({ MONGODB_URI: 'mongodb://from-env/db' }, envFile), 'mongodb://from-env/db');
+        assert.equal(configuredUri({ MONGODB_URI: '' }, envFile), '');
+    } finally { fs.rmSync(envFile); }
+    assert.equal(configuredUri({}, envFile), undefined);
+    // Vite không được xóa màn hình, nếu không cảnh báo vừa in biến mất.
+    assert.ok(viteArgs.join(' ').includes('--clearScreen false'));
+}
+
 async function scenario(options = {}) {
     const events = { launches: [], kills: [], opens: [], logs: [], queries: [], dependencies: [], unrefs: 0 };
     let now = 0;

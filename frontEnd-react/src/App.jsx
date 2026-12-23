@@ -16,6 +16,7 @@ const ResetPasswordPage = lazyNamed(() => import('./pages/ResetPasswordPage'), '
 const VerifyEmailPage = lazyNamed(() => import('./pages/VerifyEmailPage'), 'VerifyEmailPage');
 const EmailPreferencesPage = lazyNamed(() => import('./pages/EmailPreferencesPage'), 'EmailPreferencesPage');
 const LegalPage = lazyNamed(() => import('./pages/LegalPage'), 'LegalPage');
+const NotFoundPage = lazyNamed(() => import('./pages/NotFoundPage'), 'NotFoundPage');
 const SpendingPage = lazyNamed(() => import('./pages/SpendingPage'), 'SpendingPage');
 // Tải lười: workbox-window (đăng ký service worker) không cần cho lần vẽ đầu tiên,
 // tách ra khỏi bundle khởi đầu để giữ ngân sách JS 350 KiB.
@@ -30,20 +31,13 @@ function RedirectWithQuery({ to }) {
 }
 
 function AuthExpirationListener() {
-  const navigate = useNavigate();
-  const location = useLocation();
-
   useEffect(() => {
-    const handleAuthExpired = () => {
-      useAuthStore.getState().expire();
-      if (location.pathname.startsWith('/spending')) {
-        navigate('/login?expired=1', { replace: true });
-      }
-    };
+    // Chỉ đổi trạng thái: ProtectedRoute thấy hết phiên thì tự chuyển sang /login?expired=1.
+    const handleAuthExpired = () => useAuthStore.getState().expire({ expired: true });
 
     window.addEventListener('caltdhy:auth-expired', handleAuthExpired);
     return () => window.removeEventListener('caltdhy:auth-expired', handleAuthExpired);
-  }, [navigate, location]);
+  }, []);
 
   return null;
 }
@@ -137,7 +131,7 @@ export default function App() {
           }
         />
         
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       </Suspense>
       </RouteErrorBoundary>

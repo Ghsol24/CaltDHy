@@ -19,6 +19,7 @@ const {
     validateTransactionWallets,
     validateTransactionOwnership
 } = require('./spending/validation');
+const { logFailure } = require('../utils/requestLog');
 
 // Khoản do tính năng khác tạo ra: sửa hay xóa ở đây sẽ lệch với hũ, khoản định kỳ hoặc ví của nó.
 // Mỗi câu nằm trong `message:` để tests/i18n.test.js kiểm được bản dịch.
@@ -179,7 +180,7 @@ router.get('/', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tải danh sách giao dịch.' });
     }
 }));
@@ -237,7 +238,7 @@ router.post('/', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tạo giao dịch.' });
     }
 }));
@@ -275,7 +276,7 @@ router.get('/:id/history', financialRequest(async (req, res) => {
             pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] history_failed');
+        logFailure('[finance] history_failed', error);
         return res.status(500).json({ success: false, message: 'Không thể tải lịch sử thay đổi giao dịch.' });
     }
 }));
@@ -388,7 +389,7 @@ router.put('/:id', financialRequest(async (req, res) => {
         res.json({ success: true, message: 'Đã cập nhật giao dịch!', data: updated.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật giao dịch.' });
     }
 }));
@@ -425,7 +426,7 @@ router.delete('/:id', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi xóa giao dịch.' });
     }
 }));
@@ -487,7 +488,7 @@ router.post('/:id/restore', financialRequest(async (req, res) => {
         res.json({ success: true, message: 'Đã khôi phục giao dịch!', data: restored.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi khôi phục giao dịch.' });
     }
 }));

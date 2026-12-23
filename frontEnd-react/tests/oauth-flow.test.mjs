@@ -8,6 +8,7 @@ import {
   resetOAuthProvidersCache,
 } from '../src/services/oauthFlow.js';
 import { consumeOAuthSignIn } from '../src/services/oauthReturn.js';
+import { heldReturnPath, holdReturnPath, safeReturnPath } from '../src/services/sessionRuntime.js';
 import { getSocialCopy, socialErrorText } from '../src/components/auth/socialLoginCopy.js';
 
 function fakeBrowser(search = '', origin = 'https://app.example.test') {
@@ -201,4 +202,22 @@ test('oauth provider cache ignores mismatched origins or malformed entries and p
     globalThis.fetch = originalFetch;
     resetOAuthProvidersCache();
   }
+});
+
+test('the page to return to survives the provider round trip, and never leaves this app', () => {
+  const browser = fakeBrowser();
+  holdReturnPath('/spending/plan/debts?person=Minh');
+  // Tên người trên bộ lọc không nằm lại trong bộ nhớ của tab.
+  assert.equal(browser.store.get('caltdhy_return_to'), '/spending/plan/debts');
+  assert.equal(heldReturnPath(), '/spending/plan/debts');
+  holdReturnPath('');
+  assert.equal(heldReturnPath(), '');
+  assert.equal(safeReturnPath('/spending/jars', '?drawer=history'), '/spending/jars?drawer=history');
+  for (const path of ['//evil.example', 'https://evil.example/spending/home', '/spending//evil.example', '/spending/../login',
+    '/login', '/spending', '/spending/plan/debts/x', '/spending/plan\\evil', 'javascript:alert(1)', '', null, undefined, {}]) {
+    assert.equal(safeReturnPath(path), '', String(path));
+    browser.store.set('caltdhy_return_to', String(path));
+    assert.equal(heldReturnPath(), '', String(path));
+  }
+  assert.equal(safeReturnPath('/spending/jars', '#x'), '/spending/jars');
 });

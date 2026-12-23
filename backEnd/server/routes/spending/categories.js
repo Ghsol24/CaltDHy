@@ -10,6 +10,7 @@ const Category = require('../../models/Category');
 const Budget = require('../../models/Budget');
 const Installment = require('../../models/Installment');
 const { MAX_CATEGORY_LENGTH, MAX_CATEGORIES } = require('./validation');
+const { logFailure } = require('../../utils/requestLog');
 
 // Danh mục thu nhập mặc định (frontEnd-react/src/utils/categories.js) và nhãn của giao dịch chuyển tiền
 // (TransferModal, đóng ví, nạp/rút hũ), cùng hai tên hay gặp do người dùng gõ. Trước 12/2026 mọi loại giao dịch
@@ -103,7 +104,7 @@ router.get('/categories', financialRequest(async (req, res) => {
         res.json({ success: true, data: categories.names, configured: categories.configured });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tải danh mục.' });
     }
 }));
@@ -170,7 +171,7 @@ router.put('/categories', financialRequest(async (req, res) => {
         });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi lưu danh mục.' });
     }
 }, { verifyBalances: false }));

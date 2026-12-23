@@ -15,6 +15,17 @@ delete process.env.GMAIL_USER;
 delete process.env.GMAIL_PASS;
 delete process.env.CORS_WHITELIST;
 delete process.env.CLIENT_URL;
+// Bản build giao diện giả: máy chạy test backend không build frontend.
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const clientDist = fs.mkdtempSync(path.join(os.tmpdir(), 'caltdhy-dist-'));
+const bundle = 'export const filler = "' + 'x'.repeat(4000) + '";';
+fs.mkdirSync(path.join(clientDist, 'assets'));
+fs.writeFileSync(path.join(clientDist, 'assets', 'index-AbCd1234.js'), bundle);
+fs.writeFileSync(path.join(clientDist, 'index.html'), '<!doctype html><title>CaltDHy</title>' + '<p>x</p>'.repeat(400));
+const unhashed = ['sw.js', 'push-sw.js', 'manifest.json', 'theme-bootstrap.js', 'theme-bootstrap.css'];
+for (const name of unhashed) fs.writeFileSync(path.join(clientDist, name), '{}');
+process.env.TEST_CLIENT_DIST = clientDist;
+process.once('exit', () => fs.rmSync(clientDist, { recursive: true, force: true }));
 const app = require('../server');
 const User = require('../models/User');
 const Wallet = require('../models/Wallet');
@@ -157,9 +168,11 @@ describe('Security and financial invariants on a real replica set', { concurrenc
             record.push(own._id.toString(), foreign._id.toString());
         }
         const currentBudget = await Budget.create({ userId: owner.user.id, category: 'Owner category', limit: 200, month: '2026-09' });
-        const response = await owner.agent.get('/api/spending/export');
+        const response = await owner.agent.get('/api/spending/export').set('Accept-Encoding', 'gzip, br');
         assert.equal(response.status, 200, JSON.stringify(response.body));
         assert.match(response.headers['cache-control'], /no-store/);
+        assert.ok(response.text.length > 1024, 'đủ lớn để bị nén nếu /api đi qua bộ nén');
+        assert.equal(response.headers['content-encoding'], undefined);
         assert.equal(response.body.success, true);
         assert.equal(response.body.data.version, 1);
         assert.ok(!Number.isNaN(Date.parse(response.body.data.exportedAt)));
@@ -195,6 +208,25 @@ describe('Security and financial invariants on a real replica set', { concurrenc
         const inLedger = backup.transactions.reduce((sum, item) => sum + item.amount, 0);
         assert.equal(backup.jars[0].current, inLedger);
         assert.equal((await Jar.findById(jar.id)).current, 300);
+    });
+    it('a failure log names the request, route pattern and error but never the data inside it (P3-14)', async () => {
+        const c = await client('failure-log'), id = await wallet(c, 1000);
+        const ids = [];
+        for (const header of ['mine', 'mine']) ids.push((await c.agent.get('/api/wallets').set('X-Request-Id', header)).headers['x-request-id']);
+        assert.match(ids[0], /^[a-f0-9-]{36}$/);
+        assert.notEqual(ids[0], ids[1], 'each request has its own server-made ID');
+
+        // Ghép từng phần để bộ quét của scripts/release.cjs không nhầm chuỗi giả này với thông tin đăng nhập thật.
+        const secret = 'victim@example.test ' + ['mongodb+srv:', '', 'user:pass@host', 'db'].join('/') + ' ' + id;
+        const original = Wallet.findOne, log = console.error, lines = [];
+        Wallet.findOne = () => { throw Object.assign(new TypeError(secret), { code: 11000, keyValue: { email: secret } }); };
+        console.error = (...args) => lines.push(args.join(' '));
+        let response;
+        try { response = await c.send('put', '/api/wallets/' + id, { name: 'Secret name' }); } finally { Wallet.findOne = original; console.error = log; }
+        assert.equal(response.status, 500);
+        assert.deepEqual(lines, ['[finance] route_failed request=' + response.headers['x-request-id'] +
+            ' route="PUT /api/wallets/:id" error=TypeError code=11000']);
+        assert.equal(await Receipt.countDocuments({ userId: c.user.id, body: { $exists: true }, 'body.requestId': { $exists: true } }), 0);
     });
     it('rejects decimal, coercible and unsafe money without persisting a write', async () => {
         const c = await client('money'); const id = await wallet(c);
@@ -316,6 +348,74 @@ describe('Security and financial invariants on a real replica set', { concurrenc
         const response = await c.agent.post('/api/auth/login').set('X-CSRF-Token', csrf)
             .set('Content-Type', 'application/json').send('{"private":"SECRET_SENTINEL"');
         assert.equal(response.status, 400); assert.ok(!response.text.includes('SECRET_SENTINEL'));
+    });
+});
+
+describe('Static files of the built frontend', () => {
+    it('loads fonts from this server only', async () => {
+        const page = await request(app).get('/spending/home').set('Accept', 'text/html');
+        const policy = page.headers['content-security-policy'];
+        assert.doesNotMatch(policy, /fonts\.(?:googleapis|gstatic)\.com/);
+        assert.match(policy, /font-src 'self'(;|$)/);
+    });
+    it('keeps hashed assets for a year and revalidates everything that keeps its name', async () => {
+        const asset = await request(app).get('/assets/index-AbCd1234.js');
+        assert.equal(asset.status, 200);
+        assert.equal(asset.headers['cache-control'], 'public, max-age=31536000, immutable');
+        for (const name of ['index.html', ...unhashed]) {
+            const response = await request(app).get('/' + name);
+            assert.equal(response.status, 200, name);
+            assert.equal(response.headers['cache-control'], 'no-cache', name);
+        }
+        const page = await request(app).get('/spending/home').set('Accept', 'text/html');
+        assert.equal(page.status, 200);
+        assert.equal(page.headers['cache-control'], 'no-store');
+    });
+    it('answers a missing asset with an uncached 404 instead of the application page', async () => {
+        for (const url of ['/assets/index-Old00000.js', '/assets/missing.css', '/assets/index-AbCd1234.js.map', '/assets/']) {
+            const response = await request(app).get(url).set('Accept', '*/*');
+            assert.equal(response.status, 404, url);
+            assert.equal(response.headers['cache-control'], 'no-store', url);
+            assert.doesNotMatch(response.text || '', /<!doctype/i, url);
+        }
+    });
+    it('compresses static files and pages but never API responses', async () => {
+        for (const url of ['/assets/index-AbCd1234.js', '/spending/home']) {
+            const response = await request(app).get(url).set('Accept', 'text/html,*/*').set('Accept-Encoding', 'gzip');
+            assert.equal(response.headers['content-encoding'], 'gzip', url);
+            assert.match(response.headers.vary, /Accept-Encoding/i, url);
+        }
+        // Đủ lớn để vượt ngưỡng nén 1 KB: mọi đường dẫn API không tồn tại cũng phải đi qua cùng cửa.
+        const api = await request(app).get('/api/khong-ton-tai').set('Accept-Encoding', 'gzip, br');
+        assert.equal(api.status, 404);
+        assert.equal(api.headers['content-encoding'], undefined);
+    });
+});
+
+describe('Content Security Policy connect sources', () => {
+    const connectSources = policy => policy.split(';').find(part => part.startsWith('connect-src ')).split(' ').slice(1);
+
+    it('leaves IPv6 literals out in development while CORS still accepts them', async () => {
+        const response = await request(app).get('/api/health').set('Origin', 'http://[::1]:24127');
+        assert.notEqual(response.status, 403);
+        const sources = connectSources(response.headers['content-security-policy']);
+        assert.ok(sources.includes('http://localhost:5173'), sources.join(' '));
+        assert.ok(!sources.some(source => source.includes('[::1]')), sources.join(' '));
+    });
+    it('lists only real origins in production', () => {
+        // Tiến trình con vì cấu hình được đọc lúc nạp module. Chặn dotenv: test không bao giờ đọc .env thật.
+        const script = `
+            const file = require.resolve('dotenv');
+            require.cache[file] = { id: file, filename: file, loaded: true, exports: { config() {} } };
+            require('supertest')(require('./server')).get('/api/health')
+                .then(response => process.stdout.write(response.headers['content-security-policy']));
+        `;
+        const policy = require('node:child_process').execFileSync(process.execPath, ['-e', script], {
+            cwd: path.join(__dirname, '..'), encoding: 'utf8',
+            env: { PATH: process.env.PATH, NODE_ENV: 'production', JWT_SECRET: process.env.JWT_SECRET, HOST: '0.0.0.0',
+                CLIENT_URL: 'https://app.example.test', CORS_WHITELIST: 'https://admin.example.test,http://localhost:3000' }
+        });
+        assert.deepEqual(connectSources(policy).sort(), ["'self'", 'https://admin.example.test', 'https://app.example.test']);
     });
 });
 

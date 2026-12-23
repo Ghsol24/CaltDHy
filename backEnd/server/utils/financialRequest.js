@@ -11,6 +11,7 @@ const { runWithTransaction } = require('./mongoTransaction');
 const { getAllWalletBalances } = require('./walletBalance');
 const { isFiniteInteger } = require('./money');
 const { isValidDateString } = require('./localDate');
+const { logFailure } = require('./requestLog');
 
 class Rejected extends Error {
     constructor(status, body) { super('Financial request rejected.'); this.status = status; this.body = body; }
@@ -180,7 +181,7 @@ function financialRequest(handler, { verifyBalances: checkBalances = true } = {}
             return res.status(response.status).json(response.body);
         } catch (error) {
             if (error instanceof Rejected) return res.status(error.status).json(error.body);
-            console.error('[finance] transaction_failed');
+            logFailure('[finance] transaction_failed', error);
             return res.status(503).json({ success: false, code: 'TRANSACTION_FAILED',
                 message: 'Giao dịch chưa được xác nhận. Hãy thử lại với cùng mã yêu cầu.' });
         }

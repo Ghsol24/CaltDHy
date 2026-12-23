@@ -11,8 +11,7 @@ const transactionSchema = new mongoose.Schema(
         userId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'User',
-            required: [true, 'userId không được để trống.'],
-            index: true
+            required: [true, 'userId không được để trống.']
         },
         type: {
             type: String,
@@ -99,6 +98,8 @@ const transactionSchema = new mongoose.Schema(
 
 // Index để tìm nhanh các giao dịch của user
 transactionSchema.index({ userId: 1, date: 1 });
+// Nhắc nhở (utils/reminders.js) hỏi giao dịch ghi gần nhất và hôm nay đã ghi gì chưa theo lúc tạo.
+transactionSchema.index({ userId: 1, createdAt: 1 });
 transactionSchema.index({ userId: 1, walletId: 1 });
 transactionSchema.index({ userId: 1, tags: 1 });
 transactionSchema.index({ userId: 1, installmentId: 1, period: 1 }, {

@@ -10,6 +10,7 @@ export const FloatingInput = ({
   onChange,
   onInput,
   isValid = false,
+  error = '',
   autoComplete,
   required = false,
   readOnly = false,
@@ -17,6 +18,7 @@ export const FloatingInput = ({
   const { t } = useTranslation();
   const [showPassword, setShowPassword] = useState(false);
   const isPassword = type === 'password';
+  const errorId = `${id}-error`;
   const inputType = isPassword ? (showPassword ? 'text' : 'password') : type;
 
   return (
@@ -27,7 +29,7 @@ export const FloatingInput = ({
       <div className="iw">
         <input
           id={id}
-          className={`finput ${isValid ? 'valid' : ''}`}
+          className={`finput ${error ? 'invalid' : isValid ? 'valid' : ''}`}
           type={inputType}
           value={value}
           onChange={onChange}
@@ -35,6 +37,8 @@ export const FloatingInput = ({
           autoComplete={autoComplete}
           required={required}
           readOnly={readOnly}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? errorId : undefined}
         />
         {isPassword ? (
           <button
@@ -68,6 +72,7 @@ export const FloatingInput = ({
           />
         )}
       </div>
+      {error && <p id={errorId} className="field-err">{error}</p>}
     </div>
   );
 };

@@ -10,11 +10,31 @@ const { runWithTransaction } = require('../utils/mongoTransaction');
 const { isValidVNDAmount } = require('../utils/money');
 const { nowAsVietnamDateAnchor } = require('../utils/localDate');
 const installmentsRouter = require('./installments');
+const { logFailure } = require('../utils/requestLog');
 
 // Tất cả routes Jars đều yêu cầu xác thực
 router.use(protect);
 
 const isValidObjectId = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) || id instanceof mongoose.Types.ObjectId;
+
+const given = (value) => value !== undefined && value !== null;
+const HEX_COLOR = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+/** Lý do từ chối phần chữ của hũ, hoặc null. `current` là hũ đang sửa (xem walletInputError). */
+function jarInputError({ name, category, icon, color }, current = null) {
+    if (name !== undefined) {
+        if (typeof name !== 'string') return 'Tên hũ phải là chữ.';
+        if (!name.trim()) return 'Tên hũ không được để trống.';
+        if (name.trim().length > 50) return 'Tên hũ không được vượt quá 50 ký tự.';
+    }
+    if (given(category) && (typeof category !== 'string' || category.trim().length > 50)) {
+        return 'Phân loại hũ phải là chữ, tối đa 50 ký tự.';
+    }
+    if (given(icon) && (typeof icon !== 'string' || icon.length > 8)) return 'Biểu tượng không hợp lệ.';
+    if (given(color) && color !== '' && color !== current?.color
+        && (typeof color !== 'string' || !HEX_COLOR.test(color))) return 'Màu không hợp lệ.';
+    return null;
+}
 
 /* =============================================
    JARS (HŨ TIẾT KIỆM)
@@ -27,7 +47,7 @@ router.get('/', financialRequest(async (req, res) => {
         res.json({ success: true, data: jars.map(j => j.toJSON()) });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi lấy danh sách hũ.' });
     }
 }));
@@ -37,9 +57,11 @@ router.post('/', financialRequest(async (req, res) => {
     try {
         const { name, category, icon, target, current, targetDate, color } = req.body;
 
-        if (!name || !target) {
+        if (!given(name) || name === '' || !given(target) || target === '') {
             return res.status(400).json({ success: false, message: 'Tên và mục tiêu không được để trống.' });
         }
+        const inputError = jarInputError(req.body);
+        if (inputError) return res.status(400).json({ success: false, message: inputError });
         if (!isValidVNDAmount(target)) {
             return res.status(400).json({ success: false, message: 'Mục tiêu phải là số nguyên lớn hơn 0 (VNĐ không có phần thập phân).' });
         }
@@ -67,7 +89,7 @@ router.post('/', financialRequest(async (req, res) => {
         res.status(201).json({ success: true, message: 'Đã tạo hũ mới!', data: jar.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi tạo hũ.' });
     }
 }));
@@ -79,16 +101,19 @@ router.put('/:id', financialRequest(async (req, res) => {
             return res.status(400).json({ success: false, message: 'ID hũ không hợp lệ.' });
         }
         const { name, category, icon, target, targetDate, color } = req.body;
+        const stored = given(color) ? await Jar.findOne({ _id: req.params.id, userId: req.user.id }).select('color').lean() : null;
+        const inputError = jarInputError(req.body, stored);
+        if (inputError) return res.status(400).json({ success: false, message: inputError });
         const updateData = {};
         if (name !== undefined) updateData.name = name.trim();
         if (category !== undefined) updateData.category = (category || 'Mục tiêu chung').trim();
-        if (icon !== undefined) updateData.icon = icon;
+        if (given(icon)) updateData.icon = icon;
         if (target !== undefined) {
             if (!isValidVNDAmount(target)) return res.status(400).json({ success: false, message: 'Mục tiêu phải là số nguyên lớn hơn 0 (VNĐ không có phần thập phân).' });
             updateData.target = Number(target);
         }
         if (targetDate !== undefined) updateData.targetDate = targetDate || null;
-        if (color !== undefined) updateData.color = color;
+        if (given(color) && color !== '') updateData.color = color;
 
         const jar = await Jar.findOneAndUpdate(
             { _id: req.params.id, userId: req.user.id },
@@ -101,7 +126,7 @@ router.put('/:id', financialRequest(async (req, res) => {
         res.json({ success: true, message: 'Đã cập nhật hũ!', data: jar.toJSON() });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi cập nhật hũ.' });
     }
 }));
@@ -117,6 +142,9 @@ router.patch('/:id/deposit', financialRequest(async (req, res) => {
         // a trailing slash, so inspecting the raw URL can bypass the invariant.
         if (!walletId) {
             return res.status(400).json({ success: false, message: 'Cần chọn ví liên kết khi nạp/rút hũ.' });
+        }
+        if (given(reason) && typeof reason !== 'string') {
+            return res.status(400).json({ success: false, message: 'Ghi chú phải là chữ.' });
         }
         if (!isValidVNDAmount(amount)) {
             return res.status(400).json({ success: false, message: 'Số tiền nạp phải là số nguyên lớn hơn 0.' });
@@ -206,7 +234,7 @@ router.patch('/:id/deposit', financialRequest(async (req, res) => {
         if (error.message === 'INVALID_WALLET_ID' || error.message === 'WALLET_NOT_FOUND') {
             return res.status(400).json({ success: false, message: 'Ví đã chọn không tồn tại hoặc không hợp lệ.' });
         }
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(error.status || 500).json({ success: false, message: 'Lỗi khi nạp tiền.' });
     }
 }));
@@ -220,6 +248,9 @@ router.patch('/:id/withdraw', financialRequest(async (req, res) => {
         const { amount, reason, walletId } = req.body;
         if (!walletId) {
             return res.status(400).json({ success: false, message: 'Cần chọn ví liên kết khi nạp/rút hũ.' });
+        }
+        if (given(reason) && typeof reason !== 'string') {
+            return res.status(400).json({ success: false, message: 'Ghi chú phải là chữ.' });
         }
         if (!isValidVNDAmount(amount)) {
             return res.status(400).json({ success: false, message: 'Số tiền rút phải là số nguyên lớn hơn 0.' });
@@ -254,7 +285,8 @@ router.patch('/:id/withdraw', financialRequest(async (req, res) => {
                 type: 'withdraw',
                 amount: amt,
                 reason: (reason || '').trim().slice(0, 200),
-                date: nowAsVietnamDateAnchor()
+                // Lịch sử hũ lưu đúng thời điểm thao tác (như khi nạp) để giữ thứ tự; client đổi ra ngày.
+                date: new Date()
             };
             const updateQuery = Jar.findOneAndUpdate(
                 { _id: req.params.id, userId: req.user.id, current: { $gte: amt } },
@@ -321,7 +353,7 @@ router.patch('/:id/withdraw', financialRequest(async (req, res) => {
         if (error.message === 'INVALID_WALLET_ID' || error.message === 'WALLET_NOT_FOUND') {
             return res.status(400).json({ success: false, message: 'Ví đã chọn không tồn tại hoặc không hợp lệ.' });
         }
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(error.status || 500).json({ success: false, message: 'Lỗi khi rút tiền.' });
     }
 }));
@@ -349,7 +381,7 @@ router.delete('/:id', financialRequest(async (req, res) => {
         res.json({ success: true, message: 'Đã xóa hũ và bảo toàn lịch sử giao dịch liên quan!' });
     } catch (error) {
         if (error.hasErrorLabel?.('TransientTransactionError')) throw error;
-        console.error('[finance] route_failed');
+        logFailure('[finance] route_failed', error);
         res.status(500).json({ success: false, message: 'Lỗi khi xóa hũ.' });
     }
 }));

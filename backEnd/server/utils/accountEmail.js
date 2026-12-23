@@ -2,6 +2,7 @@
 
 const nodemailer = require('nodemailer');
 const { validEmail } = require('./emailAddress');
+const { logFailure } = require('./requestLog');
 
 function configuredProvider() {
     const provider = process.env.EMAIL_PROVIDER || (process.env.BREVO_API_KEY ? 'brevo' : 'gmail');
@@ -159,7 +160,7 @@ async function sendAccountMail(kind, { to, locale, link, mention, unlinked }) {
 function notifyAccountChange(kind, user, details = {}) {
     if (!configuredProvider()) return;
     sendAccountMail(kind, { to: user.email, locale: user.preferences?.notifications?.locale, ...details })
-        .catch(() => console.error('[auth] notice_delivery_failed'));
+        .catch(error => logFailure('[auth] notice_delivery_failed', error));
 }
 
 module.exports = { configuredProvider, sendAccountEmail, sendAccountMail, notifyAccountChange, escapeHtml };

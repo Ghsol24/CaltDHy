@@ -114,3 +114,69 @@ test('resetting all data empties the wallet history and recomputes balances', as
   assert.deepEqual(useWalletStore.getState().walletHistory, []);
   assert.equal(useWalletStore.getState().wallets[0].currentBalance, 1_000_000);
 });
+
+/** Kho đăng nhập cần window và localStorage; dựng bản tối thiểu rồi trả lại nguyên trạng. */
+async function withAuthStore(t) {
+  const before = { window: globalThis.window, localStorage: globalThis.localStorage };
+  const kept = new Map();
+  globalThis.window ??= { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, location: { search: '', origin: 'http://app.test' } };
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: {
+    getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)), removeItem: (key) => kept.delete(key),
+  } });
+  t.after(() => { for (const [key, value] of Object.entries(before)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value }); });
+  const { useAuthStore } = await import('../src/stores/useAuthStore.js');
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
+  return { useAuthStore, auth: () => useAuthStore.getState(), kept };
+}
+const account = { id: 'a'.repeat(24), name: 'An' };
+
+test('only a 401 means signed out; every other session failure waits for the connection', async (t) => {
+  const { useAuthStore, auth, kept } = await withAuthStore(t);
+  const answers = { 'GET /api/auth/session': null, 'POST /api/auth/logout': () => ({ status: 503, body: { success: false } }) };
+  const api = setup(t, answers);
+  for (const status of [500, 503, 429, 403]) {
+    api.routes['GET /api/auth/session'] = () => ({ status, body: { success: false } });
+    await auth().initialize();
+    assert.equal(auth().status, 'unavailable', String(status));
+    assert.equal(auth().isAuthenticated, false);
+    assert.ok(auth().error);
+  }
+  // Nối lại được: cùng một lời gọi đưa người dùng vào thẳng app.
+  api.routes['GET /api/auth/session'] = () => ({ success: true, user: account });
+  await auth().initialize();
+  assert.deepEqual([auth().status, auth().user.id, auth().error], ['authenticated', account.id, null]);
+
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
+  api.routes['GET /api/auth/session'] = () => ({ status: 401, body: { success: false } });
+  await auth().initialize();
+  assert.deepEqual([auth().status, auth().error], ['anonymous', null]);
+
+  // Đã bấm đăng xuất mà máy chủ chưa nhận được: ở máy này vẫn là đã đăng xuất, không phải mất kết nối.
+  kept.set('caltdhy_logout_pending', '1');
+  await auth().initialize();
+  assert.equal(auth().status, 'anonymous');
+  assert.equal(kept.get('caltdhy_logout_pending'), '1');
+});
+
+test('a session that runs out is told apart from signing out, in this tab or another one', async (t) => {
+  const { useAuthStore, auth, kept } = await withAuthStore(t);
+  setup(t, { 'POST /api/auth/logout': () => ({ success: true }) });
+  const signedIn = { user: account, isAuthenticated: true, status: 'authenticated', ended: null, returnTo: '/spending/jars' };
+  useAuthStore.setState(signedIn);
+  auth().expire({ expired: true });
+  assert.deepEqual([auth().status, auth().ended, auth().returnTo], ['anonymous', { reason: 'expired', userId: account.id }, '']);
+
+  // Khách trên trang công khai nhận 401 thì không có phiên nào để hết hạn.
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
+  auth().expire({ expired: true });
+  assert.equal(auth().ended, null);
+
+  useAuthStore.setState(signedIn);
+  await auth().logout();
+  assert.equal(auth().ended.reason, 'logout');
+  assert.equal(kept.get('caltdhy_logout_pending'), '1');
+  // Tab khác thấy rào đăng xuất; một lời gọi 401 tới muộn cũng không biến nó thành "hết hạn".
+  useAuthStore.setState(signedIn);
+  auth().expire({ expired: true });
+  assert.equal(auth().ended.reason, 'logout');
+});
