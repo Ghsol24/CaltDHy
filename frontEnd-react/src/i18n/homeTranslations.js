@@ -28,10 +28,10 @@ registerTranslations({
     'home.onboarding.transactionHint': 'Một khoản chi hoặc thu gần nhất là đủ.',
     'home.jerry.hello': 'Chào Jerry',
     // Cố ý để tiếng Anh trong bản tiếng Việt (chủ ý thiết kế), đừng dịch lại.
-    'home.jerry.morning': 'Have a nice day.',
-    'home.jerry.midday': 'Giữa ngày rồi, cứ thong thả.',
-    'home.jerry.evening': 'Hết một ngày rồi.',
-    'home.jerry.late': 'Còn thức hả? Ngủ sớm nha.',
+    'home.jerry.morning': ['Have a nice day.', 'Đông về rùi, nhớ giữ ấm nhé!', 'Jerry Xin chào!', 'Giữ gìn sức khoẻ ^.^'],
+    'home.jerry.midday': ['Giữa ngày rồi, cứ thong thả.', 'Trưa nay ăn gì nhỉ ?.?', 'Đang làm gì đấy?'],
+    'home.jerry.evening': ['Hết một ngày rồi.', 'Hôm nay như thế nào?', 'Hôm nay không định đi chơi đâu à?'],
+    'home.jerry.late': ['Đông lạnh nhở', 'Còn thức hả? Nhớ ngủ sớm nha.', 'Có sức khoẻ mới có tất cả!', 'Đông êm đềm ~'],
   },
   en: {
     'home.greetingStart': 'Welcome — start managing your {month} finances',
