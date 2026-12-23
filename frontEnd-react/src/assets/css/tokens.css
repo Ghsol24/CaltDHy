@@ -238,6 +238,11 @@
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.6);
   --glass-shadow: 0 12px 32px -14px rgba(16, 27, 54, 0.24), 0 2px 6px -2px rgba(16, 27, 54, 0.08);
   --glass-filter: blur(18px) saturate(180%);
+  /* Viên kính máy tính: viền bắt sáng bốn cạnh, đáy hắt nhẹ màu chủ đạo. */
+  --glass-rim: inset 0 1px 1px rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(255, 255, 255, 0.7),
+    inset 1px 0 1px rgba(255, 255, 255, 0.75), inset -1px 0 1px rgba(255, 255, 255, 0.75),
+    inset 0 -10px 16px -12px color-mix(in srgb, var(--color-action-bg) 45%, transparent);
+  --glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.28) 100%);
   /* Thanh đáy điện thoại: 86% là mức trong nhất mà nhãn 12px vẫn đạt 4.5:1 ở cả 4 giao diện
      khi phía sau là mảng màu đậm nhất (82% thì giao diện Xanh chỉ còn 4.3:1). */
   --glass-bar-bg: color-mix(in srgb, var(--color-surface) 86%, transparent);
@@ -563,6 +568,10 @@ html.dark-theme {
   --glass-bg: color-mix(in srgb, var(--color-surface) 70%, transparent);
   --glass-border: rgba(255, 255, 255, 0.09);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --glass-rim: inset 0 1px 1px rgba(255, 255, 255, 0.28), inset 0 -1px 1px rgba(255, 255, 255, 0.12),
+    inset 1px 0 1px rgba(255, 255, 255, 0.14), inset -1px 0 1px rgba(255, 255, 255, 0.14),
+    inset 0 -10px 16px -12px rgba(120, 160, 255, 0.45);
+  --glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0) 42%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.06) 100%);
   --glass-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.65), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
   /* Điều khiển & hộp thoại dùng chung */
   --btn-primary-bg: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
