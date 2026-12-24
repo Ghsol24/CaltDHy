@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '../../i18n/useTranslation';
 import { useAnchoredPlacement } from '../../hooks/useAnchoredPlacement';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { formatDisplayDate, isoMonth, parseIsoDate, parseIsoMonth, parseTypedDate, shiftIsoMonth } from '../../utils/datePicker';
 import { formatMonthYear } from '../../utils/formatters';
+import { setActiveMoneyField } from './money-keypad/moneyKeypadStore';
 import './date-picker.css';
 
 import { Icon } from './AppIcons';
+// Touch screens, whose on-screen keyboard would cover the calendar.
+const TOUCH_QUERY = '(pointer: coarse)';
 const pad = (value) => String(value).padStart(2, '0');
 const toIso = (year, monthIndex, day) => `${year}-${pad(monthIndex + 1)}-${pad(day)}`;
 
@@ -17,6 +21,7 @@ const toIso = (year, monthIndex, day) => `${year}-${pad(monthIndex + 1)}-${pad(d
  * - CustomDatePicker: typed input + calendar popover. With `inlinePanel` it draws no popover:
  *   the caller controls `open` / `onOpenChange` and renders a CalendarPanel in the flow itself
  *   (the desktop transaction form unfolds the calendar inside its list instead of floating it).
+ *   On touch screens a tap opens the calendar alone; a second tap on the field swaps it for the keyboard.
  * - CalendarPanel / MonthPanel: the bare grids, for places that already sit inside
  *   a popover (no popover-in-popover).
  */
@@ -330,6 +335,9 @@ export function CustomDatePicker({
     onOpenChangeRef.current?.(next);
   }, []);
   const [focusGrid, setFocusGrid] = useState(false);
+  const isTouch = useMediaQuery(TOUCH_QUERY);
+  // Touch only: the person asked for the keyboard, so the calendar stays out of the way until the field loses focus.
+  const [isTyping, setIsTyping] = useState(false);
   const [text, setText] = useState(() => formatDisplayDate(value, labels.order));
   // The last date applied from typing: only that one may keep the person's own text in the box.
   const typedRef = useRef(null);
@@ -363,6 +371,10 @@ export function CustomDatePicker({
   const open = (withGridFocus) => {
     if (disabled) return;
     setFocusGrid(Boolean(withGridFocus));
+    setIsTyping(false);
+    // The calendar takes the place of the app's own number keypad. Only now, not when the field takes focus:
+    // the form would move under the finger and the tap would miss.
+    setActiveMoneyField(null);
     setIsOpen(true);
   };
 
@@ -407,7 +419,7 @@ export function CustomDatePicker({
         id={inputId}
         name={name}
         type="text"
-        inputMode="numeric"
+        inputMode={isTouch && !isTyping ? 'none' : 'numeric'}
         autoComplete="off"
         data-testid={testId}
         className={`calt-date-input ${inputClassName}`.trim()}
@@ -431,8 +443,14 @@ export function CustomDatePicker({
             onChange?.(parsed);
           }
         }}
-        onClick={() => { if (!isOpen) open(false); }}
-        onBlur={(event) => { if (!rootRef.current?.contains(event.relatedTarget)) commitTyped(); }}
+        onClick={() => {
+          if (isOpen && isTouch) { setIsTyping(true); setIsOpen(false); }
+          else if (!isOpen && !isTyping) open(false);
+        }}
+        onBlur={(event) => {
+          setIsTyping(false);
+          if (!rootRef.current?.contains(event.relatedTarget)) commitTyped();
+        }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' && (event.altKey || !isOpen)) { event.preventDefault(); open(true); }
           else if (event.key === 'Escape' && isOpen) { event.preventDefault(); event.stopPropagation(); close(false); }
