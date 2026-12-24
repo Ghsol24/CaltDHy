@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { useWalletSplit } from '../../plan/wallets/useWalletSplit';
+import { JarsSplitContext } from './jarsSplitContext';
 
 // Từ bề rộng này trang chia hai cột: hũ bên trái, lịch và nạp/rút bên phải.
 const JARS_SPLIT_MIN_WIDTH = 900;
@@ -13,10 +14,12 @@ export function JarsLayout({ main, side, children }) {
   const isSplit = useWalletSplit(layoutRef, JARS_SPLIT_MIN_WIDTH);
 
   return (
-    <div ref={layoutRef} className={`jars-layout${isSplit ? ' is-split' : ''}`}>
-      <div className="jars-layout__main">{main}</div>
-      {side}
-      {children}
-    </div>
+    <JarsSplitContext.Provider value={isSplit}>
+      <div ref={layoutRef} className={`jars-layout${isSplit ? ' is-split' : ''}`}>
+        <div className="jars-layout__main">{main}</div>
+        {side}
+        {children}
+      </div>
+    </JarsSplitContext.Provider>
   );
 }

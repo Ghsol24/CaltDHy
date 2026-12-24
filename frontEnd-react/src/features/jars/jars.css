@@ -955,8 +955,6 @@
 
 .jar-card-add-coin { flex: none; }
 
-.jerry-scatter { display: none; }
-
 .jar-card-add-text {
   display: flex;
   flex-direction: column;

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { JerryOutline } from '../../../components/ui/jerry/JerryMark';
+import { JarsSplitContext } from './jarsSplitContext';
 
 // Khung lát đủ cho ô "Tạo hũ mới" lớn nhất ở bố cục hai cột; thẻ nhỏ hơn thì phần thừa bị cắt.
 const COLS = 8;
@@ -24,8 +25,10 @@ const HEADS = Array.from({ length: COLS * ROWS }, (_, index) => {
   };
 });
 
-/** Nhiều Jerry nét chìm nằm nghiêng ngả, lát kín nền một thẻ. Chỉ để trang trí, đứng yên. */
+/** Nhiều Jerry nét chìm nằm nghiêng ngả, lát kín nền một thẻ. Chỉ để trang trí, đứng yên, chỉ có ở bố cục hai cột. */
 export const JerryScatter = React.memo(function JerryScatter() {
+  // Hơn 500 phần tử: màn hẹp không tạo chúng chỉ để giấu đi (trang Hũ có giới hạn 800, xem browser-security).
+  if (!useContext(JarsSplitContext)) return null;
   return (
     <span className="jerry-scatter" aria-hidden="true">
       {HEADS.map((head) => (
