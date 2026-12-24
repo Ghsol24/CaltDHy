@@ -21,8 +21,10 @@ const cx = (...names) => names.filter(Boolean).join(' ');
  * dragged down to dismiss. Always portalled to <body>, so the topbar and the
  * bottom navigation never sit on top of it.
  *
- * On touch screens the backdrop follows window.visualViewport, so an open
- * on-screen keyboard never hides the header or the footer buttons.
+ * On touch screens the panel keeps clear of the part of the screen covered by an
+ * on-screen keyboard (measured from window.visualViewport), so the keyboard never
+ * hides the header or the footer buttons. The backdrop itself always covers the
+ * whole screen.
  *
  * Behaviour (focus trap, Escape, backdrop click, scroll lock) comes from
  * <Dialog>. Children are the body and footer, usually inside a <form>:
@@ -66,11 +68,21 @@ export function FormDialog({
   useEffect(() => {
     const viewport = window.visualViewport;
     if (!isOpen || !fitsKeyboard || !viewport) return undefined;
+    let covered = 0;
     const fitViewport = () => {
       const overlay = backdropRef.current;
       if (!overlay) return;
-      overlay.style.setProperty('--dialog-viewport-height', `${viewport.height}px`);
-      overlay.style.setProperty('--dialog-viewport-top', `${viewport.offsetTop}px`);
+      const inset = Math.max(0, Math.round(overlay.offsetHeight - viewport.offsetTop - viewport.height));
+      overlay.style.setProperty('--dialog-keyboard-inset', `${inset}px`);
+      overlay.style.setProperty('--dialog-viewport-top', `${Math.max(0, viewport.offsetTop)}px`);
+      // The browser scrolled the focused field into view before the body got shorter, so the footer
+      // may now cover it: bring it back, with its label. A field in a row's menu brings the row back: the menu
+      // is anchored to it and closes, losing what was typed, once the row is out of view.
+      if (inset > covered && overlay.contains(document.activeElement)) {
+        const field = document.activeElement;
+        (field.closest('.txn-field-group, .txn-row') || field).scrollIntoView({ block: 'nearest' });
+      }
+      covered = inset;
     };
     fitViewport();
     viewport.addEventListener('resize', fitViewport);

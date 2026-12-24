@@ -59,6 +59,7 @@ function findSlot(input) {
  *   Khi đó ô dùng inputMode="none" (máy không bật bàn phím của nó) và chạm vào ô thì mở bàn phím số.
  * - `action: 'submit'` → phím hành động gửi form của ô (requestSubmit); 'done' → thu bàn phím lại.
  * - `suggestions`: [{ value: number, label? }] hiện thành chip trên dải gợi ý.
+ * - `autoOpen`: bàn phím số mở cùng lúc với form (xem hiệu ứng "Mở sẵn" bên dưới).
  */
 export function useMoneyField({
   inputRef,
@@ -126,23 +127,27 @@ export function useMoneyField({
     if (!enabled) releaseMoneyField(id);
   }, [enabled, id]);
 
-  // Mở sẵn (Thêm giao dịch): focus ô — máy không bật bàn phím vì inputMode="none" — rồi mở bàn phím số.
-  useEffect(() => {
-    if (!autoOpen || !enabled) return undefined;
-    const timer = setTimeout(() => {
-      const input = inputRef?.current;
-      if (!input) return;
-      input.focus({ preventScroll: true });
-      setActiveMoneyField(id);
-    }, 60);
-    return () => clearTimeout(timer);
+  // Mở sẵn (Thêm giao dịch, Nạp/Rút hũ, Chuyển tiền): focus ô rồi mở bàn phím số trước khi trình duyệt vẽ,
+  // nên bàn phím có mặt từ khung hình đầu. Mở trễ thì nó chen vào lúc tấm form đang trượt, form giật một nhịp.
+  const openedWithForm = useRef(false);
+  useLayoutEffect(() => {
+    if (!autoOpen || !enabled) return;
+    const input = inputRef?.current;
+    if (!input) return;
+    openedWithForm.current = true;
+    input.focus({ preventScroll: true });
+    setActiveMoneyField(id);
   }, [autoOpen, enabled, id, inputRef]);
 
-  // Bàn phím vừa mở làm thân form ngắn lại: giữ ô số tiền trong tầm nhìn.
+  // Bàn phím vừa mở làm thân form ngắn lại: giữ ô số tiền trong tầm nhìn. Thu lại rồi mở lần nữa thì bàn
+  // phím trượt lên như thường, chỉ lần mở cùng form là đứng yên theo tấm form.
   useEffect(() => {
     if (!isActive) return undefined;
     const frame = requestAnimationFrame(() => inputRef?.current?.scrollIntoView?.({ block: 'nearest' }));
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      openedWithForm.current = false;
+    };
   }, [isActive, inputRef]);
 
   const display = pending ? formatExpression(pending.expr) : text;
@@ -188,7 +193,9 @@ export function useMoneyField({
   const inputProps = {
     value: display,
     onChange: handleChange,
-    inputMode: enabled ? 'none' : 'numeric',
+    // autoOpen khai "none" ngay lần vẽ đầu, khi slot còn chưa tìm thấy: hộp thoại đặt focus vào ô trước lúc đó,
+    // còn "numeric" thì Android bật bàn phím của máy rồi phải cất đi.
+    inputMode: enabled || (keypadOn && autoOpen) ? 'none' : 'numeric',
     'data-money-field': '',
     'data-expression': pending ? '' : undefined,
     ...(enabled ? { onFocus: open, onClick: open, 'data-keypad': isActive ? 'open' : 'closed' } : {}),
@@ -216,6 +223,7 @@ export function useMoneyField({
         selectedValue={selected}
         action={actionInfo}
         announcement={result ? result.text : display}
+        still={openedWithForm.current}
         onKey={press}
         onAction={runAction}
         onSuggestion={pickSuggestion}

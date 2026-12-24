@@ -25,10 +25,11 @@ const cx = (...names) => names.filter(Boolean).join(' ');
  * Bàn phím số kiểu app ngân hàng: dải gợi ý / kết quả phép tính, rồi lưới 4 cột
  *   1 2 3 ⌫ · 4 5 6 − · 7 8 9 + · 000 0 ⌄ [hành động]
  * Phím hành động là "Lưu"/"Xong", và thành "=" khi đang có phép tính.
+ * `still`: mở cùng lúc với tấm form nên không tự trượt lên nữa.
  */
 export function MoneyKeypadDock({
   copy, result, suggestions, suggestionsLabel, selectedValue, action, announcement,
-  onKey, onAction, onSuggestion,
+  onKey, onAction, onSuggestion, still = false,
 }) {
   const repeat = useRef({ timer: null, interval: null, fired: false });
 
@@ -75,7 +76,7 @@ export function MoneyKeypadDock({
   );
 
   return (
-    <div className="money-keypad" role="group" aria-label={copy.keypad} onContextMenu={keepFocus}>
+    <div className={cx('money-keypad', still && 'money-keypad--still')} role="group" aria-label={copy.keypad} onContextMenu={keepFocus}>
       <div className="money-keypad__strip">
         {result ? (
           <p className={cx('money-keypad__result', result.error && 'is-error')}>{result.text}</p>

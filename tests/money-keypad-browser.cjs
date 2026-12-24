@@ -338,8 +338,9 @@ function daysAgo(days) {
       await expect(own.getByRole('dialog', { name: 'Thêm giao dịch mới', exact: true })).toHaveCount(0);
 
       // Đăng xuất chủ động ở tab khác trong lúc form đang mở: không giữ lại.
-      await own.goto('/login');
-      await own.waitForURL('**/login**');
+      // Rời hẳn trang rồi mới xóa cookie: xóa lúc /auth/session còn đang trả lời thì máy chủ gia hạn phiên và
+      // đặt cookie lại, /login chuyển về Trang chủ và không bao giờ hiện ô email.
+      await own.goto('about:blank');
       await context.clearCookies();
       await own.goto('/login');
       await signIn(email);

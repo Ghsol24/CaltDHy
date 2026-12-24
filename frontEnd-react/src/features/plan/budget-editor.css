@@ -4,6 +4,24 @@
 /* ── 2b. BUDGET LIMIT EDITOR — dialog on desktop, bottom sheet on phones ──
    Limits are typed straight into flat rows; one summary band compares the
    drafted total with the money actually available. */
+/* Chỉ lớp mờ hiện dần, hộp thoại luôn đặc (như .txn-modal-backdrop::before). */
+.blimit-overlay {
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: none;
+}
+
+.blimit-overlay::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: var(--color-overlay);
+  backdrop-filter: var(--dialog-overlay-blur);
+  -webkit-backdrop-filter: var(--dialog-overlay-blur);
+  animation: overlayFadeIn 150ms ease;
+}
+
 .blimit-dialog {
   --blimit-pad: 24px;
   position: relative;
@@ -654,6 +672,11 @@
   .blimit-overlay {
     align-items: flex-end;
     padding: 0;
+  }
+
+  .blimit-overlay::before {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .blimit-dialog {

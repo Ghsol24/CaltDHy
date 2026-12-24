@@ -5,59 +5,272 @@
    WALLET & TRANSFER MODALS (PRO MODERN REDESIGN)
    ============================================================ */
 
-/* ── Section 1: Wallet Type Cards ── */
-.wallet-type-grid-pro {
+/* ── Form Ví: mặt ví thật, hai ô nhập nằm ngay trên đó ──
+   Nền là thẻ "Có thể chi" của Trang chủ, mỗi giao diện một màu. Phóng nền 150% để phần sáng nhất của dải màu
+   rơi ra ngoài thẻ: ở đó chữ trắng không đủ tương phản. Nét mực và đồng xu cùng màu với Jerry (jerryArt.js). */
+.wallet-face {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
   gap: 10px;
+  padding: 14px 16px 16px;
+  border: 2.5px solid #10281C;
+  border-radius: 18px;
+  background: var(--home-hero-bg) 0 0 / 150% 150% no-repeat;
+  color: #FFFFFF;
+  overflow: hidden;
 }
 
-@media (max-width: 480px) {
-  .wallet-type-grid-pro {
-    grid-template-columns: repeat(2, 1fr);
+/* Đường chỉ khâu */
+.wallet-face::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.34);
+  border-radius: 12px;
+  pointer-events: none;
+}
+
+.wallet-face__field {
+  position: relative;
+  min-width: 0;
+}
+
+.wallet-face__field label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.wallet-face__field input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  border-radius: 10px;
+  background: rgba(4, 20, 14, 0.3);
+  color: #FFFFFF;
+  caret-color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: var(--font-lg); /* dưới 16px thì iPhone tự phóng to trang */
+  font-weight: 600;
+  text-overflow: ellipsis;
+  scroll-margin-block: 32px 12px; /* cuộn tới ô thì thấy cả nhãn phía trên */
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+}
+
+.wallet-face__field input::placeholder {
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 500;
+  opacity: 1;
+}
+
+/* Ô đang nhập, kể cả khi chỉ bàn phím số đang mở: viền vàng của đồng xu, nền sẫm hẳn. */
+.wallet-face__field input:focus,
+.wallet-face__field input[data-keypad="open"] {
+  outline: none;
+  border-color: #F0B43B;
+  background: rgba(4, 20, 14, 0.55);
+  box-shadow: 0 0 0 2px #F0B43B;
+}
+
+.wallet-face__field input[aria-invalid="true"] {
+  border-color: #FFFFFF;
+  box-shadow: 0 0 0 2px #C42B2B;
+}
+
+.wallet-face__amount {
+  position: relative;
+  display: block;
+}
+
+.wallet-face__amount input {
+  padding-right: 34px;
+  font-size: var(--font-4xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.wallet-face__amount b {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  transform: translateY(-50%);
+  font-size: var(--font-lg);
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.wallet-face__money {
+  display: grid;
+  gap: 10px;
+  padding-right: 80px; /* chừa chỗ cho khuy */
+}
+
+.wallet-face--credit .wallet-face__money {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding-right: 0;
+}
+
+.wallet-face--credit .wallet-face__amount input {
+  padding: 0 28px 0 10px;
+  font-size: var(--font-lg);
+}
+
+.wallet-face--credit .wallet-face__amount b {
+  right: 10px;
+  font-size: var(--font-sm);
+}
+
+.wallet-face__error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #FFF1F0;
+  color: #A61B1B;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.wallet-face__error svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.wallet-face__money > .wallet-face__error {
+  grid-column: 1 / -1;
+  margin-top: -2px;
+}
+
+/* Thẻ cũ lưu nợ thành số dương: nói rõ app đang tính thế nào và cho đổi */
+.wallet-surplus-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 14px;
+  background: var(--color-warning-bg);
+  color: var(--color-text);
+  font-size: var(--font-sm);
+  line-height: 1.4;
+}
+
+.wallet-surplus-note button {
+  flex: none;
+  min-height: 44px;
+}
+
+/* Khuy ví gắn đồng xu */
+.wallet-face__clasp {
+  position: absolute;
+  right: 0;
+  bottom: 12px;
+  width: 78px;
+  height: 52px;
+  border: 2.5px solid #10281C;
+  border-right: 0;
+  border-radius: 26px 0 0 26px;
+  background: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.24)), var(--home-hero-bg);
+}
+
+.wallet-face__clasp::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 11px;
+  width: 28px;
+  height: 28px;
+  transform: translateY(-50%);
+  border: 2.5px solid #10281C;
+  border-radius: 50%;
+  background: radial-gradient(circle, #F0B43B 5.5px, #B9770F 6px 7.5px, #F0B43B 8px);
+}
+
+/* Loại ví: một hàng bốn ô */
+.wallet-type-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.wallet-type-card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  min-height: 62px;
+  padding: 0 2px;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background: var(--field-bg);
+  color: var(--color-text-secondary);
+  font-size: var(--font-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+
+@media (hover: hover) {
+  .wallet-type-card:hover {
+    border-color: var(--color-link);
   }
 }
 
-.wallet-type-card-pro {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 14px 6px 12px;
-  background: var(--modal-card-bg);
-  border: 1.5px solid var(--modal-card-border);
+.wallet-type-card[aria-checked="true"] {
+  border-color: var(--color-link);
+  background: color-mix(in srgb, var(--color-link) 9%, var(--color-surface));
+  color: var(--color-link);
+  box-shadow: inset 0 0 0 1px var(--color-link);
+}
+
+/* Hai công tắc chung một khung */
+.wallet-switches {
+  border: 1px solid var(--field-border);
   border-radius: 14px;
-  color: var(--modal-card-text);
-  cursor: pointer;
-  outline: none;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
+  background: var(--field-bg);
 }
 
-.wallet-type-card-pro:hover {
-  border-color: var(--modal-card-hover-border);
-}
-
-.wallet-type-card-pro.active {
-  background: var(--modal-card-active-bg);
-  border-color: var(--modal-card-active-border);
-  color: var(--modal-card-active-text);
-  box-shadow: 0 0 0 3px var(--modal-card-active-ring);
-}
-
-.wallet-type-icon-box {
+.wallet-switch-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 60px;
+  padding: 9px 14px;
+  cursor: pointer;
 }
 
-.wallet-type-card-title {
+.wallet-switch-row + .wallet-switch-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.wallet-switch-row__copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-xs);
+  line-height: 1.4;
+}
+
+.wallet-switch-row__copy strong {
+  color: var(--color-text);
   font-size: var(--font-sm);
   font-weight: 600;
-  white-space: nowrap;
 }
 
-/* ── Section 2: Input with Prefix Icon & Clear Button ── */
+/* ── Chuyển tiền: ô có biểu tượng đứng đầu ── */
 .modal-input-icon-wrap {
   position: relative;
   display: flex;
@@ -102,30 +315,8 @@
   padding-left: 44px;
 }
 
-.modal-pro-input.with-clear {
-  padding-right: 40px;
-}
-
 .modal-pro-input.with-counter {
   padding-right: 64px;
-}
-
-.modal-input-clear-btn {
-  position: absolute;
-  right: 12px;
-  background: transparent;
-  border: none;
-  color: var(--modal-pro-hint);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  transition: color var(--dur-fast) ease;
-}
-
-.modal-input-clear-btn:hover {
-  color: var(--modal-pro-title);
 }
 
 .modal-input-char-counter {
@@ -138,7 +329,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Section 3: Amount Box (Pro) ── */
+/* ── Chuyển tiền: ô số tiền ── */
 .modal-pro-amount-box {
   display: flex;
   align-items: center;
@@ -202,151 +393,12 @@
   opacity: 0.6;
 }
 
-.amount-currency-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
-  background: var(--modal-pill-bg);
-  border: 1px solid var(--modal-pill-border);
-  border-radius: 8px;
-  font-size: var(--font-sm);
-  font-weight: 700;
-  color: var(--modal-pill-text);
-  flex-shrink: 0;
-}
-
 .modal-pro-amount-suffix {
   font-size: var(--font-base);
   font-weight: 700;
   color: var(--modal-pro-hint);
   padding-right: 2px;
   flex-shrink: 0;
-}
-
-/* ── Section 4: Color Presets ── */
-.wallet-color-presets-pro {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding: 4px 2px;
-}
-
-.wallet-color-dot-pro {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  border: 2.5px solid var(--modal-pro-bg);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15);
-  cursor: pointer;
-  outline: none;
-  transition: transform var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
-}
-
-.wallet-color-dot-pro:hover {
-  transform: scale(1.1);
-}
-
-.wallet-color-dot-pro.active {
-  transform: scale(1.18);
-  box-shadow: 0 0 0 2.5px var(--modal-card-active-border);
-}
-
-/* ── Section 5: Option Cards ── */
-.wallet-options-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.wallet-option-card-pro {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 13px 15px;
-  background: var(--modal-option-bg);
-  border: 1.5px solid var(--modal-option-border);
-  border-radius: 14px;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
-  user-select: none;
-}
-
-.wallet-option-card-pro:hover {
-  border-color: var(--modal-card-hover-border);
-}
-
-.wallet-option-card-pro.active {
-  background: var(--modal-option-active-bg);
-  border-color: var(--modal-option-active-border);
-}
-
-.option-check-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 1px;
-}
-
-.option-native-checkbox {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.option-custom-checkbox {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  border: 2px solid var(--modal-checkbox-border);
-  background: var(--modal-pro-bg);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
-}
-
-.option-custom-checkbox.checked {
-  background: var(--modal-checkbox-checked-bg);
-  border-color: var(--modal-checkbox-checked-bg);
-  color: #FFFFFF;
-}
-
-.option-icon-symbol {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding-top: 1px;
-}
-
-.option-icon-symbol.sparkle {
-  color: #8B5CF6;
-}
-
-.option-icon-symbol.lock {
-  color: var(--modal-pro-hint);
-}
-
-.option-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.option-title {
-  font-size: var(--font-base);
-  font-weight: 700;
-  color: var(--modal-pro-label);
-}
-
-.option-desc {
-  margin: 0;
-  font-size: var(--font-xs);
-  color: var(--modal-pro-hint);
-  line-height: 1.4;
 }
 
 /* ── Transfer Route Preview Banner ── */
@@ -622,11 +674,6 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-}
-
-/* ── Chuyển từ inline style của WalletModal.jsx (đợt 4) ── */
-.wallet-color-dot-pro.wallet-color-dot-pro--tone {
-  background-color: var(--wallet-color-dot-pro-background-color);
 }
 
 .archive-wallet-lead-icon {

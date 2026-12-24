@@ -13,6 +13,14 @@ html {
   height: 100%;
 }
 
+/* Nút và ô nhập có phông mặc định riêng (Android ra Roboto), không tự theo phông của trang. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 /* ── Global Sleek Scrollbar (overrides chunky Windows default) ── */
 html, body {
   scrollbar-width: thin;

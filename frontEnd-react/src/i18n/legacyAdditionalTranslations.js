@@ -35,7 +35,6 @@ export const legacyAdditionalEntries = [
   ['Đánh dấu đã nhận kỳ này', 'Mark received this period', '标记本期已收款'],
   ['Đánh dấu đã nhận kỳ tới', 'Mark next period received', '标记下期已收款'],
   ['Tên khoản thu', 'Income name', '收入名称'],
-  ['VD: Lương công ty, Tiền cho thuê nhà...', 'E.g. Company salary, rental income…', '例如：公司工资、房租收入…'],
   ['Danh mục thu nhập', 'Income category', '收入分类'],
   ['Vui lòng nhập tên khoản thu định kỳ.', 'Enter a name for the recurring income.', '请输入定期收入的名称。'],
   ['Vui lòng chọn ngày nhận tiền.', 'Choose the date you receive the money.', '请选择收款日期。'],

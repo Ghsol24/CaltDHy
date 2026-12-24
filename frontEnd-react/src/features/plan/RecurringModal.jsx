@@ -1,5 +1,5 @@
 import { getUserErrorMessage } from '../../utils/userErrors';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useJarStore } from '../../stores/useJarStore';
 import { useWalletStore } from '../../stores/useWalletStore';
 import { useTransactionStore } from '../../stores/useTransactionStore';
@@ -16,15 +16,19 @@ import { translateLegacyText } from '../../i18n/legacyTranslations';
 import { isInstallmentEnded, isValidInstallmentEndDate } from '../../utils/installmentTerm';
 
 import { Icon } from '../../components/ui/AppIcons';
-import { CYCLE_OPTIONS } from './recurring/cycleOptions';
+import { getRecurringFormCopy } from './recurring/recurringFormCopy';
+import { RecurringCategoryRow } from './recurring/RecurringCategoryRow';
 import { RecurringNotesSection } from './recurring/RecurringNotesSection';
 import { RecurringScheduleSection } from './recurring/RecurringScheduleSection';
 import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import { RecurringIdentitySection } from './recurring/RecurringIdentitySection';
+import '../../components/ui/list-rows.css';
 import './recurring-modal.css';
 import { focusAfterOpen } from '../../utils/focusAfterOpen';
+
 export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
-  const { label, lang } = useTranslation();
+  const { lang } = useTranslation();
+  const copy = getRecurringFormCopy(lang);
   const { createInstallment, updateInstallment } = useJarStore();
   const { wallets } = useWalletStore();
   const { expenseCategories, incomeCategories, budgets, transactions, setExpenseCategories } = useTransactionStore();
@@ -110,20 +114,14 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
   // Lỗi nhập gắn vào từng ô (name / amount / date / endDate / wallet); errorMsg chỉ còn cho lỗi lưu.
   const [fieldErrors, setFieldErrors] = useState({});
 
-  // Dropdowns open state
-  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
-  const [isWalletDropdownOpen, setIsWalletDropdownOpen] = useState(false);
-  const [isCycleDropdownOpen, setIsCycleDropdownOpen] = useState(false);
+  // Mỗi lúc chỉ một bảng chọn mở: 'category' | 'wallet' | 'cycle' | null
+  const [openMenu, setOpenMenu] = useState(null);
 
   // Quick Inline Category Creation
   const [isAddingNewCategory, setIsAddingNewCategory] = useState(false);
   const [newCatInputName, setNewCatInputName] = useState('');
 
   const nameInputRef = useRef(null);
-  const catRef = useRef(null);
-  const walRef = useRef(null);
-  const cycRef = useRef(null);
-  const newCatInputRef = useRef(null);
   const amountInputRef = useRef(null);
   // Điện thoại: Số tiền mỗi kỳ dùng bàn phím số riêng; "Xong" thu bàn phím.
   const amountField = useMoneyField({
@@ -143,23 +141,15 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
       : prev));
   }, [nextDueDate, endDate, hasEndDate, walletId]);
 
-  // Close custom dropdowns on click outside
-  useEffect(() => {
-    const handleOutside = (e) => {
-      if (catRef.current && !catRef.current.contains(e.target)) {
-        setIsCategoryDropdownOpen(false);
-        setIsAddingNewCategory(false);
-      }
-      if (walRef.current && !walRef.current.contains(e.target)) {
-        setIsWalletDropdownOpen(false);
-      }
-      if (cycRef.current && !cycRef.current.contains(e.target)) {
-        setIsCycleDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+  const toggleMenu = useCallback((menu, open) => {
+    setOpenMenu(open ? menu : null);
+    setIsAddingNewCategory(false);
   }, []);
+  const menuToggle = useMemo(() => ({
+    category: (open) => toggleMenu('category', open),
+    wallet: (open) => toggleMenu('wallet', open),
+    cycle: (open) => toggleMenu('cycle', open),
+  }), [toggleMenu]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -192,9 +182,7 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
       setNote('');
     }
 
-    setIsCategoryDropdownOpen(false);
-    setIsWalletDropdownOpen(false);
-    setIsCycleDropdownOpen(false);
+    setOpenMenu(null);
     setIsAddingNewCategory(false);
     setNewCatInputName('');
     setErrorMsg('');
@@ -263,16 +251,27 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
 
     setIsAddingNewCategory(false);
     setNewCatInputName('');
-    setIsCategoryDropdownOpen(false);
+    setOpenMenu(null);
   };
 
   if (!isOpen) return null;
+
+  // Trên điện thoại, dòng vừa hiện ra có thể nằm dưới chân form.
+  const revealRow = (id) => requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'nearest' }));
+  const failRow = (field, message) => {
+    setFieldErrors({ [field]: message });
+    revealRow({ date: 'rec-date-error', endDate: 'rec-end-date-error', wallet: 'rec-wallet-error' }[field]);
+  };
+  const handleHasEndDateChange = (checked) => {
+    setHasEndDate(checked);
+    if (checked) revealRow('rec-term-date');
+  };
 
   const handleTypeChange = (nextType) => {
     if (nextType === type) return;
     setType(nextType);
     setCategory(defaultCategoryFor(nextType));
-    setIsCategoryDropdownOpen(false);
+    setOpenMenu(null);
     setIsAddingNewCategory(false);
   };
 
@@ -295,17 +294,17 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
     }
 
     if (!nextDueDate) {
-      setFieldErrors({ date: isIncome ? 'Vui lòng chọn ngày nhận tiền.' : 'Vui lòng chọn ngày đến hạn thanh toán.' });
+      failRow('date', isIncome ? 'Vui lòng chọn ngày nhận tiền.' : 'Vui lòng chọn ngày đến hạn thanh toán.');
       return;
     }
 
     if (hasEndDate && !isValidInstallmentEndDate(endDate)) {
-      setFieldErrors({ endDate: 'Vui lòng chọn ngày kết thúc hợp lệ.' });
+      failRow('endDate', 'Vui lòng chọn ngày kết thúc hợp lệ.');
       return;
     }
 
     if (!installmentToEdit && hasEndDate && endDate < nextDueDate) {
-      setFieldErrors({ endDate: 'Ngày kết thúc không được trước ngày đến hạn đầu tiên.' });
+      failRow('endDate', 'Ngày kết thúc không được trước ngày đến hạn đầu tiên.');
       return;
     }
 
@@ -313,7 +312,7 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
       && !wallets.some((wallet) => String(wallet.id) === String(installmentToEdit.walletId));
     const willBeEnded = isInstallmentEnded({ nextDueDate, endDate: hasEndDate ? endDate : null });
     if (savedWalletUnavailable && !walletId && !willBeEnded) {
-      setFieldErrors({ wallet: 'Vui lòng chọn ví đang hoạt động trước khi tiếp tục khoản định kỳ.' });
+      failRow('wallet', 'Vui lòng chọn ví đang hoạt động trước khi tiếp tục khoản định kỳ.');
       return;
     }
 
@@ -364,8 +363,14 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
   const hasArchivedWallet = Boolean(installmentToEdit?.walletId)
     && !wallets.some((wallet) => String(wallet.id) === String(installmentToEdit.walletId))
     && !walletId;
-  const selectedCycleLabel = CYCLE_OPTIONS.find((c) => c.value === cycle)?.label || 'Hàng tháng';
-  const categoryDisplayName = category ? label(category) : translateLegacyText(lang, 'Chọn danh mục');
+  const originalDueDate = installmentToEdit?.nextDueDate ? String(installmentToEdit.nextDueDate).slice(0, 10) : '';
+  const schedule = {
+    nextDueDate,
+    cycle,
+    endDate: hasEndDate ? endDate : '',
+    // Cùng quy tắc với máy chủ: giữ ngày gốc của khoản cho tới khi người dùng chọn ngày khác.
+    dueDay: nextDueDate === originalDueDate ? installmentToEdit?.dueDay : undefined,
+  };
 
   return (
     <FormDialog
@@ -390,11 +395,21 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
                 </button>
               </div>
             )}
-            <RecurringIdentitySection errors={fieldErrors} isIncome={isIncome} catRef={catRef} category={category} categoryDisplayName={categoryDisplayName} handleCreateNewCategory={handleCreateNewCategory} handleNameChange={handleNameChange} isAddingNewCategory={isAddingNewCategory} isCategoryDropdownOpen={isCategoryDropdownOpen} name={name} nameInputRef={nameInputRef} newCatInputName={newCatInputName} newCatInputRef={newCatInputRef} setCategory={setCategory} setIsAddingNewCategory={setIsAddingNewCategory} setIsCategoryDropdownOpen={setIsCategoryDropdownOpen} setIsCycleDropdownOpen={setIsCycleDropdownOpen} setIsWalletDropdownOpen={setIsWalletDropdownOpen} setNewCatInputName={setNewCatInputName} syncedExpenseCategories={activeCategories} />
+            <RecurringIdentitySection copy={copy} errors={fieldErrors} isIncome={isIncome} name={name} onNameChange={handleNameChange} nameInputRef={nameInputRef}
+              amountInputRef={amountInputRef} amountInputProps={amountField.inputProps} schedule={schedule} />
 
-            <RecurringScheduleSection errors={fieldErrors} isIncome={isIncome} amountInputRef={amountInputRef} amountInputProps={amountField.inputProps} cycRef={cycRef} cycle={cycle} endDate={endDate} hasArchivedWallet={hasArchivedWallet} hasEndDate={hasEndDate} installmentToEdit={installmentToEdit} isCycleDropdownOpen={isCycleDropdownOpen} isWalletDropdownOpen={isWalletDropdownOpen} nextDueDate={nextDueDate} selectedCycleLabel={selectedCycleLabel} selectedWallet={selectedWallet} setCycle={setCycle} setEndDate={setEndDate} setHasEndDate={setHasEndDate} setIsCategoryDropdownOpen={setIsCategoryDropdownOpen} setIsCycleDropdownOpen={setIsCycleDropdownOpen} setIsWalletDropdownOpen={setIsWalletDropdownOpen} setNextDueDate={setNextDueDate} setWalletId={setWalletId} walRef={walRef} wallets={wallets} />
-
-            <RecurringNotesSection note={note} setNote={setNote} />
+            <div className="txn-list-group recurring-rows">
+              <RecurringCategoryRow copy={copy} isIncome={isIncome} category={category} categories={activeCategories} setCategory={setCategory}
+                open={openMenu === 'category'} onOpenChange={menuToggle.category}
+                isAddingNewCategory={isAddingNewCategory} setIsAddingNewCategory={setIsAddingNewCategory}
+                newCatInputName={newCatInputName} setNewCatInputName={setNewCatInputName} handleCreateNewCategory={handleCreateNewCategory} />
+              <RecurringScheduleSection copy={copy} errors={fieldErrors} isIncome={isIncome} wallets={wallets} selectedWallet={selectedWallet}
+                setWalletId={setWalletId} hasArchivedWallet={hasArchivedWallet} cycle={cycle} setCycle={setCycle}
+                nextDueDate={nextDueDate} setNextDueDate={setNextDueDate} hasEndDate={hasEndDate} onHasEndDateChange={handleHasEndDateChange}
+                endDate={endDate} setEndDate={setEndDate} endDateMin={installmentToEdit ? undefined : nextDueDate}
+                openMenu={openMenu} menuToggle={menuToggle} />
+              <RecurringNotesSection copy={copy} note={note} setNote={setNote} />
+            </div>
 
             {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
             <FormErrorBanner message={errorMsg} icon={<Icon name="alertCircle" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />} />

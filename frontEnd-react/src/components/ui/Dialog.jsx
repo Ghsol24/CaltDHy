@@ -13,7 +13,8 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
  * `onEscape` lets Escape peel back an inner layer (a picker, an inline form)
  * before closing; without it Escape calls `onClose`.
  * `autoFocus="container"` focuses the panel itself so a screen reader reads
- * the title first; the default focuses the first control.
+ * the title first; the default focuses the first control. On touch screens opening
+ * a dialog never raises the on-screen keyboard, whatever `initialFocusRef` says.
  */
 export function Dialog({
   isOpen,
@@ -53,6 +54,7 @@ export function Dialog({
     onEscape: closeOnEscape ? escape : undefined,
     initialFocusRef: initialFocusRef || (autoFocus === 'container' ? ref : undefined),
     returnFocusRef,
+    avoidKeyboard: true,
   });
   useBodyScrollLock(isOpen);
 

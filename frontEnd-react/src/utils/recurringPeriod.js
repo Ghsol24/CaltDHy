@@ -40,6 +40,17 @@ export function unpaidDueDates(item, through) {
   return dates;
 }
 
+/** Tối đa `count` kỳ kể từ `nextDueDate`, dừng ở ngày kết thúc: lịch của khoản đang nhập trong form. */
+export function upcomingDueDates({ nextDueDate, endDate, cycle, dueDay }, count) {
+  const last = dayOf(endDate);
+  // Khoản mới chưa có ngày gốc: lấy ngày đang chọn, để 31/1 qua 28/2 rồi vẫn về 31/3.
+  const day = dueDay || Number(dayOf(nextDueDate).slice(-2));
+  const dates = [];
+  for (let date = dayOf(nextDueDate); date && dates.length < count && (!last || isOnOrBefore(date, last));
+    date = nextDueDateAfter(date, cycle, day)) dates.push(date);
+  return dates;
+}
+
 /** Ngày lớn nhất có thể có của tháng 'YYYY-MM'; chỉ dùng để so sánh. */
 const endOf = (month) => `${month}-31`;
 

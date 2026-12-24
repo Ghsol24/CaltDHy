@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { raisesSystemKeyboard } from '../utils/systemKeyboard';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -12,13 +13,15 @@ const isVisible = (el) => el.getClientRects().length > 0;
 /**
  * Keeps keyboard focus inside `containerRef` while `isOpen`.
  *
- * - focuses `initialFocusRef` (or the first focusable, or the container) on open
+ * - focuses `initialFocusRef` (or the first focusable, or the container) on open;
+ *   with `avoidKeyboard`, a field that would raise the on-screen keyboard of a touch
+ *   screen is left alone and the container takes focus instead
  * - Tab / Shift+Tab wrap inside; focus that escaped is pulled back in
  * - Escape calls `onEscape` unless an inner control already handled it
  * - restores focus to the opener on close; when the opener is gone (e.g. a
  *   menu item whose menu closed), to `returnFocusRef` instead
  */
-export function useFocusTrap(containerRef, isOpen, { onEscape, initialFocusRef, returnFocusRef, restoreFocus = true } = {}) {
+export function useFocusTrap(containerRef, isOpen, { onEscape, initialFocusRef, returnFocusRef, restoreFocus = true, avoidKeyboard = false } = {}) {
   // Latest callback without re-running the effect (which would move focus again).
   const escapeRef = useRef(onEscape);
   escapeRef.current = onEscape;
@@ -36,7 +39,8 @@ export function useFocusTrap(containerRef, isOpen, { onEscape, initialFocusRef, 
     const focus = (el) => el?.focus({ preventScroll: true });
 
     if (!container.contains(document.activeElement)) {
-      focus(initialFocusRef?.current || focusables()[0] || container);
+      const wanted = initialFocusRef?.current;
+      focus(avoidKeyboard && raisesSystemKeyboard(wanted) ? container : wanted || focusables()[0] || container);
     }
 
     const handleKeyDown = (event) => {
@@ -71,5 +75,5 @@ export function useFocusTrap(containerRef, isOpen, { onEscape, initialFocusRef, 
       const opener = previousFocus?.isConnected && previousFocus !== document.body ? previousFocus : returnTarget;
       if (opener?.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
     };
-  }, [isOpen, containerRef, initialFocusRef, returnFocusRef, restoreFocus]);
+  }, [isOpen, containerRef, initialFocusRef, returnFocusRef, restoreFocus, avoidKeyboard]);
 }

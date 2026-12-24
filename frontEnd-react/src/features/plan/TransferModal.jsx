@@ -36,7 +36,7 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
   const modalRef = useRef(null);
   const amountInputRef = useRef(null);
   const feeInputRef = useRef(null);
-  // Điện thoại: bàn phím số riêng; ô số tiền tự focus khi mở nên bàn phím mở sẵn.
+  // Điện thoại: bàn phím số riêng, mở sẵn cùng form.
   const amountField = useMoneyField({
     inputRef: amountInputRef,
     value: amount,
@@ -46,6 +46,7 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
     },
     action: 'submit',
     actionLabel: 'Chuyển',
+    autoOpen: isOpen,
   });
   const feeField = useMoneyField({
     inputRef: feeInputRef,

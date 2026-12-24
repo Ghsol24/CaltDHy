@@ -1,141 +1,90 @@
-import React, { useRef } from 'react';
+import React from 'react';
 import { Icon } from '../../../components/ui/AppIcons';
-import { CategoryOutlineIcon } from '../../../utils/categoryIcons';
 import { useTranslation } from '../../../i18n/useTranslation';
-import { FormField } from '../../../components/ui/FormField';
-import { AnchoredMenu } from '../../../components/ui/AnchoredMenu';
+import { upcomingDueDates } from '../../../utils/recurringPeriod';
 
-export function RecurringIdentitySection({ errors = {}, catRef, category, categoryDisplayName, handleCreateNewCategory, handleNameChange, isAddingNewCategory, isCategoryDropdownOpen, isIncome = false, name, nameInputRef, newCatInputName, newCatInputRef, setCategory, setIsAddingNewCategory, setIsCategoryDropdownOpen, setIsCycleDropdownOpen, setIsWalletDropdownOpen, setNewCatInputName, syncedExpenseCategories }) {
-  const { label } = useTranslation();
-  const categoryAnchorRef = useRef(null);
+const SHOWN_PERIODS = 3;
+// Mép dưới răng cưa như hoá đơn xé: 17 răng trên khung 341×12, kéo giãn theo bề ngang tờ giấy.
+const EDGE = (() => {
+  const step = 338.5 / 17;
+  let path = 'M1.25 0V1.5';
+  for (let i = 0; i < 17; i += 1) path += `L${(1.25 + step * (i + 0.5)).toFixed(1)} 10L${(1.25 + step * (i + 1)).toFixed(1)} 1.5`;
+  return `${path}V0`;
+})();
+
+function BillError({ id, children }) {
   return (
-    <>
-      <FormField label={isIncome ? 'Tên khoản thu' : 'Tên khoản chi / dịch vụ'} htmlFor="rec-name" error={errors.name}>
-        {({ describedBy, invalid }) => (
+    <p id={id} className="form-field-error" role="alert">
+      <Icon name="alertCircle" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** Ngày một kỳ, gọn như trên hoá đơn; khoản hằng năm thì ngày tháng nào cũng như nhau nên phải có năm. */
+function formatPeriod(iso, { lang, intlLocale, withYear }) {
+  const [year, month, day] = iso.split('-');
+  if (lang === 'vi') return `${day}/${month}${withYear ? `/${year}` : ''}`;
+  return new Intl.DateTimeFormat(intlLocale, { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) })
+    .format(new Date(Number(year), Number(month) - 1, Number(day)));
+}
+
+/** Tờ hoá đơn: tên, số tiền mỗi kỳ và ba kỳ tới (`schedule` là ngày, chu kỳ, ngày gốc, ngày kết thúc đang chọn). */
+export function RecurringIdentitySection({ copy, errors, isIncome, name, onNameChange, nameInputRef, amountInputRef, amountInputProps, schedule }) {
+  const { lang, intlLocale } = useTranslation();
+  const dates = upcomingDueDates(schedule, SHOWN_PERIODS + 1);
+  const shown = dates.slice(0, SHOWN_PERIODS);
+  return (
+    <div className="recurring-bill">
+      <div className="recurring-bill__paper">
+        <div className="recurring-bill__field">
+          <label htmlFor="rec-name">{isIncome ? copy.incomeName : copy.expenseName}</label>
           <input
             id="rec-name"
             ref={nameInputRef}
             type="text"
-            className="txn-input modal-themed-input"
-            placeholder={isIncome ? 'VD: Lương công ty, Tiền cho thuê nhà...' : 'VD: Youtube Premium, Netflix, Tiền nhà, Internet FPT...'}
+            autoComplete="off"
+            placeholder={isIncome ? copy.incomePlaceholder : copy.expensePlaceholder}
             value={name}
-            onChange={handleNameChange}
+            onChange={onNameChange}
             maxLength={60}
             required
-            aria-invalid={invalid || undefined}
-            aria-describedby={describedBy}
+            aria-invalid={errors.name ? true : undefined}
+            aria-describedby={errors.name ? 'rec-name-error' : undefined}
           />
-        )}
-      </FormField>
+          {errors.name && <BillError id="rec-name-error">{errors.name}</BillError>}
+        </div>
 
-      <FormField label={isIncome ? 'Danh mục thu nhập' : 'Danh mục chi tiêu'} ref={catRef}>
-          <div className="modal-custom-dropdown-wrap" ref={categoryAnchorRef}>
-            <button
-              type="button"
-              className={`modal-custom-dropdown-btn ${isCategoryDropdownOpen ? 'is-open' : ''}`}
-              onClick={() => {
-                setIsCategoryDropdownOpen(!isCategoryDropdownOpen);
-                setIsWalletDropdownOpen(false);
-                setIsCycleDropdownOpen(false);
-                setIsAddingNewCategory(false);
-              }}
-              aria-expanded={isCategoryDropdownOpen}
-            >
-              <div className="dropdown-btn-content">
-                <CategoryOutlineIcon name={category} size={16} className="dropdown-outline-icon text-brand" />
-                <span className="dropdown-btn-text">{categoryDisplayName}</span>
-              </div>
-              <Icon name="chevronDown" className="dropdown-chevron-icon" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </button>
-    
-            {isCategoryDropdownOpen && (
-              <AnchoredMenu anchorRef={categoryAnchorRef} onAnchorHidden={() => setIsCategoryDropdownOpen(false)}
-                className="modal-custom-dropdown-menu" role="listbox">
-                <div className="modal-dropdown-scroll-list">
-                  {syncedExpenseCategories.map((c) => {
-                    const isSelected = c.name.toLowerCase() === category.toLowerCase();
-                    const labelDisplay = label(c.name);
-                    return (
-                      <button
-                        key={c.name}
-                        type="button"
-                        className={`modal-dropdown-item ${isSelected ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          setCategory(c.name);
-                          setIsCategoryDropdownOpen(false);
-                        }}
-                        role="option"
-                        aria-selected={isSelected}
-                      >
-                        <div className="dropdown-item-left">
-                          <CategoryOutlineIcon name={c.name} size={16} className="dropdown-outline-icon" />
-                          <span className="dropdown-item-label">{labelDisplay}</span>
-                        </div>
-                        {isSelected && (
-                          <Icon name="check" className="dropdown-item-check" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-    
-                {/* Nút hoặc Form tạo nhanh danh mục mới (chỉ áp dụng cho danh mục chi tiêu) */}
-                {!isIncome && <div className="modal-dropdown-footer-action">
-                  {!isAddingNewCategory ? (
-                    <button
-                      type="button"
-                      className="dropdown-add-cat-btn"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setIsAddingNewCategory(true);
-                        setTimeout(() => newCatInputRef.current?.focus(), 50);
-                      }}
-                    >
-                      <Icon name="plus" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                      <span>Thêm danh mục mới</span>
-                    </button>
-                  ) : (
-                    <div className="dropdown-add-cat-form" onClick={(e) => e.stopPropagation()}>
-                      <input
-                        ref={newCatInputRef}
-                        type="text"
-                        className="dropdown-add-cat-input"
-                        placeholder="Tên danh mục mới..."
-                        value={newCatInputName}
-                        onChange={(e) => setNewCatInputName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleCreateNewCategory();
-                          } else if (e.key === 'Escape') {
-                            setIsAddingNewCategory(false);
-                          }
-                        }}
-                        maxLength={40}
-                      />
-                      <div className="dropdown-add-cat-btns">
-                        <button
-                          type="button"
-                          className="dropdown-cat-confirm-btn"
-                          onClick={handleCreateNewCategory}
-                        >
-                          Lưu
-                        </button>
-                        <button
-                          type="button"
-                          className="dropdown-cat-cancel-btn"
-                          onClick={() => setIsAddingNewCategory(false)}
-                        >
-                          Hủy
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>}
-              </AnchoredMenu>
-            )}
-          </div>
-      </FormField>
-    </>
+        <div className="recurring-bill__field recurring-bill__field--amount">
+          <label htmlFor="rec-amount">{copy.amount}</label>
+          <span className="recurring-bill__amount">
+            <input
+              id="rec-amount"
+              ref={amountInputRef}
+              type="text"
+              autoComplete="off"
+              placeholder="0"
+              {...amountInputProps}
+              required
+              aria-invalid={errors.amount ? true : undefined}
+              aria-describedby={errors.amount ? 'rec-amount-error' : undefined}
+            />
+            <b aria-hidden="true">₫</b>
+          </span>
+          {errors.amount && <BillError id="rec-amount-error">{errors.amount}</BillError>}
+        </div>
+
+        {shown.length > 0 ? (
+          <ol className={`recurring-bill__periods${dates.length > shown.length ? ' has-more' : ''}`} aria-label={copy.periods}>
+            {shown.map((date) => (
+              <li key={date}><time dateTime={date}>{formatPeriod(date, { lang, intlLocale, withYear: schedule.cycle === 'yearly' })}</time></li>
+            ))}
+          </ol>
+        ) : <p className="recurring-bill__none">{copy.noPeriods}</p>}
+      </div>
+      <svg className="recurring-bill__edge" viewBox="0 0 341 12" preserveAspectRatio="none" aria-hidden="true">
+        <path d={EDGE} vectorEffect="non-scaling-stroke" />
+      </svg>
+    </div>
   );
 }

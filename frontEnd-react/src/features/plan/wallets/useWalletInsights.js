@@ -87,7 +87,8 @@ export function useWalletInsights({ wallets, transactions, searchQuery = '' }) {
   // instead of "Cập nhật: Hôm nay" and a transaction count on every wallet.
   const getWalletNote = (w, formatCurrency) => {
     if (w.type === 'credit' && Number(w.creditLimit) > 0) {
-      const left = Math.max(0, Number(w.creditLimit) - Math.abs(walletBalance(w)));
+      // Chỉ số dư âm mới là nợ, cùng cách tính với WalletDetailPane.
+      const left = Math.max(0, Number(w.creditLimit) - Math.max(0, -walletBalance(w)));
       return `Còn ${formatCurrency(left)} hạn mức`;
     }
     const last = lastTxDateMap[w.id];

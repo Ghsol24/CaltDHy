@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isTextField } from '../../../utils/systemKeyboard';
 
 /**
  * Ô tiền nào đang dùng bàn phím số. Cả ứng dụng chỉ có một ô giữ focus tại một thời điểm,
@@ -7,15 +8,9 @@ import { useSyncExternalStore } from 'react';
 let activeId = null;
 const listeners = new Set();
 
-const TEXT_INPUT_EXCLUDED = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image', 'hidden']);
-
 /** Phần tử cần bàn phím của máy: ô chữ, textarea, contenteditable — trừ chính các ô tiền. */
 export function needsSystemKeyboard(element) {
-  if (!element || typeof element.closest !== 'function') return false;
-  if (element.closest('[data-money-field]')) return false;
-  if (element.isContentEditable) return true;
-  if (element.tagName === 'TEXTAREA') return true;
-  return element.tagName === 'INPUT' && !TEXT_INPUT_EXCLUDED.has(String(element.type || 'text').toLowerCase());
+  return isTextField(element) && !element.closest('[data-money-field]');
 }
 
 // Focus sang một ô chữ khác (Ghi chú, Tên…) thì bàn phím của máy lên, bàn phím số thu lại.
