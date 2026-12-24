@@ -13,6 +13,7 @@ const COIN_SLOTS = [[118, 4, 0], [102.5, 3, 9.5], [87, 4, 0], [71.5, 3, 9.5], [5
  * Hũ nét mực đựng xu vàng, nắp mang màu của hũ.
  *
  * @param {number} percent - Phần trăm đã để dành (0 - 100). Có tiền là có ít nhất một xu.
+ * @param {boolean} completed - Đã đạt mục tiêu. Nơi gọi truyền vào vì `percent` đã làm tròn (99,6 thành 100).
  * @param {string} color - Màu của hũ (nắp và nhãn phần trăm)
  * @param {number} width - Bề ngang khi vẽ (px), khung hình tỉ lệ 92:114
  * @param {number} height - Chiều cao khi vẽ (px)
@@ -20,6 +21,7 @@ const COIN_SLOTS = [[118, 4, 0], [102.5, 3, 9.5], [87, 4, 0], [71.5, 3, 9.5], [5
  */
 export const JarGlassGraphic = React.memo(function JarGlassGraphic({
   percent = 0,
+  completed = percent >= 100,
   color = '#5356F1',
   width = 68,
   height = 84,
@@ -27,7 +29,11 @@ export const JarGlassGraphic = React.memo(function JarGlassGraphic({
 }) {
   const clipId = `jar-clip-${useId().replace(/[^\w-]/g, '')}`;
   const clampedPercent = Math.max(0, Math.min(100, Number(percent) || 0));
-  const coinCount = clampedPercent > 0 ? Math.max(1, Math.round((clampedPercent / 100) * COIN_SLOTS.length)) : 0;
+  // Chưa đạt mục tiêu thì luôn chừa một chỗ, để không lẫn với hũ đã đầy.
+  const maxCoins = completed ? COIN_SLOTS.length : COIN_SLOTS.length - 1;
+  const coinCount = clampedPercent > 0
+    ? Math.min(maxCoins, Math.max(1, Math.round((clampedPercent / 100) * COIN_SLOTS.length)))
+    : 0;
 
   return (
     <div

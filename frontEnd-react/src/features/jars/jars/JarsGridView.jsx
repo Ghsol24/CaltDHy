@@ -50,6 +50,7 @@ export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, 
                 <div className="jar-graphic-center-box">
                   <DeferredJarGlassGraphic
                     percent={percent}
+                    completed={isCompleted}
                     color={accentColor}
                     width={48}
                     height={60}
