@@ -1,11 +1,16 @@
 import React from 'react';
 import { formatCurrency, formatDate } from '../../../utils/formatters';
 import { Icon } from '../../../components/ui/AppIcons';
+import { JerryPeek } from '../../../components/ui/jerry/JerryPeek';
+import { JERRY_GOLD, JERRY_INK } from '../../../components/ui/jerry/jerryArt';
+import { useTranslation } from '../../../i18n/useTranslation';
+import { jarsManagementText } from '../jarsManagementCopy';
 import '../jars-shell.css';
 import { JarEstimate } from './JarEstimate';
 import { DeferredJarGlassGraphic } from './DeferredJarGlassGraphic';
 
 export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, handleDelete, handleDeposit, handleEdit, handleOpenDetail, handleWithdraw, isLoading, jarStatuses, jars, menuTriggerRef, setActiveMenuJarId, viewMode, visibleJars }) {
+  const { lang } = useTranslation();
   return (!isLoading && jars.length > 0 && viewMode === 'grid' && (
     <div className="jars-grid-container">
       {visibleJars.map((jar) => {
@@ -45,9 +50,8 @@ export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, 
                   <DeferredJarGlassGraphic
                     percent={percent}
                     color={accentColor}
-                    icon={jar.icon}
-                    width={38}
-                    height={46}
+                    width={48}
+                    height={60}
                     showPercent={false}
                   />
                 </div>
@@ -189,12 +193,20 @@ export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, 
         );
       })}
 
-      {/* Card "+ Tạo hũ mới" (Dashed Border) */}
-      <button type="button" className="jar-card-add-new" onClick={handleCreateNew}>
-        <div className="jar-card-add-icon-circle">+</div>
-        <h3 className="jar-card-add-title">Tạo hũ mới</h3>
-        <p className="jar-card-add-desc">Bắt đầu một mục tiêu mới ngay hôm nay!</p>
-      </button>
+      {/* Ô "Tạo hũ mới": thẻ viền đứt nằm ngang, Jerry nấp sau mép trên. */}
+      <div className="jars-add-tile jerry-peek-wrap">
+        <JerryPeek />
+        <button type="button" className="jar-card-add-new jerry-peek-card" onClick={handleCreateNew}>
+          <svg className="jar-card-add-coin" viewBox="0 0 48 48" width="48" height="48" fill="none" aria-hidden="true" focusable="false">
+            <circle cx="24" cy="24" r="21" fill={JERRY_GOLD} stroke={JERRY_INK} strokeWidth="3" />
+            <path d="M24 15V33M15 24H33" stroke={JERRY_INK} strokeWidth="3.6" strokeLinecap="round" />
+          </svg>
+          <span className="jar-card-add-text">
+            <span className="jar-card-add-title">{jarsManagementText(lang, 'addTileTitle')}</span>
+            <span className="jar-card-add-desc">{jarsManagementText(lang, 'addTileDesc')}</span>
+          </span>
+        </button>
+      </div>
     </div>
   )) || null;
 }

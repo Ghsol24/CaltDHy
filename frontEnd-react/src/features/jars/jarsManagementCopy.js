@@ -13,6 +13,7 @@ const COPY = {
     filteredSummary: 'Thống kê theo bộ lọc', filterType: 'Loại hoạt động', all: 'Tất cả', deposit: 'Nạp', withdraw: 'Rút', allJars: 'Tất cả hũ', filterJar: 'Lọc theo hũ',
     search: 'Tìm tên hũ hoặc ghi chú', resultCount: '{count} hoạt động theo bộ lọc', empty: 'Không có hoạt động khớp với bộ lọc.', unknownDate: 'Chưa có ngày',
     depositDirection: 'Nạp vào hũ', withdrawDirection: 'Rút từ hũ',
+    addTileTitle: 'Tạo hũ mới', addTileDesc: 'Đặt tên và số tiền muốn để dành.',
     paceOnTrack: 'Đúng tiến độ', paceBehind: 'Chậm tiến độ', paceOverdue: 'Đã quá hạn mục tiêu', paceNeverFunded: 'Chưa nạp lần nào',
   },
   en: {
@@ -29,6 +30,7 @@ const COPY = {
     filteredSummary: 'Summary for current filters', filterType: 'Activity type', all: 'All', deposit: 'Deposits', withdraw: 'Withdrawals', allJars: 'All jars', filterJar: 'Filter by jar',
     search: 'Search jar names or notes', resultCount: '{count} matching activities', empty: 'No activities match these filters.', unknownDate: 'Date unavailable',
     depositDirection: 'Added to jar', withdrawDirection: 'Withdrawn from jar',
+    addTileTitle: 'New jar', addTileDesc: 'Name it and set how much you want to save.',
     paceOnTrack: 'On track', paceBehind: 'Behind schedule', paceOverdue: 'Target date passed', paceNeverFunded: 'No deposit yet',
   },
   'zh-CN': {
@@ -44,6 +46,7 @@ const COPY = {
     filteredSummary: '当前筛选的统计', filterType: '活动类型', all: '全部', deposit: '存入', withdraw: '取出', allJars: '所有储蓄罐', filterJar: '按储蓄罐筛选',
     search: '搜索储蓄罐名称或备注', resultCount: '{count} 条匹配活动', empty: '没有符合筛选条件的活动。', unknownDate: '日期不详',
     depositDirection: '存入储蓄罐', withdrawDirection: '从储蓄罐取出',
+    addTileTitle: '新建储蓄罐', addTileDesc: '起个名字，设定想存的金额。',
     paceOnTrack: '进度正常', paceBehind: '进度落后', paceOverdue: '已超过目标日期', paceNeverFunded: '尚未存入',
   },
 };

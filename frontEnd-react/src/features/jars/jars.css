@@ -918,63 +918,55 @@
 }
 
 
-/* Card "+ Tạo hũ mới" (Dashed) */
-.jar-card-add-new {
-  background: var(--jar-add-bg);
-  border: 1.5px dashed var(--jar-add-border);
-  border-radius: var(--radius-lg, 16px);
-  padding: 24px;
+/* Ô "Tạo hũ mới": thẻ nằm ngang viền đứt, Jerry nấp sau mép trên (.jerry-peek-wrap). */
+.jars-add-tile {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 12px;
-  cursor: pointer;
-  min-height: 280px;
-  width: 100%;
-  font: inherit;
-  transition: transform var(--dur-base) cubic-bezier(0.16, 1, 0.3, 1), background-color var(--dur-base) ease, border-color var(--dur-base) ease;
 }
 
+/* Nền đặc ở mọi giao diện vì đầu Jerry nằm phía sau; --jar-add-bg ở giao diện tối gần như trong suốt. */
+.jar-card-add-new {
+  flex: 1;
+  width: 100%;
+  background: var(--color-surface);
+  border: 1.5px dashed var(--jar-add-border);
+  border-radius: var(--radius-lg, 16px);
+  padding: 20px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  transition: background-color var(--dur-base) ease, border-color var(--dur-base) ease, box-shadow var(--dur-base) ease;
+}
+
+/* Không nhấc thẻ lên khi rê chuột: hai tay Jerry phải nằm yên trên mép. */
 .jar-card-add-new:hover {
   border-color: var(--jar-add-hover-border);
-  background: var(--jar-add-hover-bg);
-  transform: translateY(-2px);
+  background: linear-gradient(var(--jar-add-hover-bg), var(--jar-add-hover-bg)), var(--color-surface);
   box-shadow: var(--jar-add-hover-shadow);
 }
 
-.jar-card-add-icon-circle {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--jar-add-icon-bg);
-  color: var(--jar-add-icon-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--font-4xl);
-  transition: transform var(--dur-base) ease, background var(--dur-base) ease, color var(--dur-base) ease;
-}
+.jar-card-add-coin { flex: none; }
 
-.jar-card-add-new:hover .jar-card-add-icon-circle {
-  transform: scale(1.08);
-  background: var(--jar-add-icon-hover-bg);
-  color: #FFFFFF;
+.jar-card-add-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .jar-card-add-title {
   font-size: var(--font-md);
   font-weight: 700;
   color: var(--jars-strong-text);
-  margin: 0;
 }
 
 .jar-card-add-desc {
   font-size: var(--font-xs);
   color: var(--jars-secondary-text);
-  margin: 0;
-  max-width: 200px;
 }
 
 
@@ -1521,15 +1513,10 @@
   overflow: visible;
 }
 
-.jar-glass-graphic-wrapper__text--box {
-  user-select: none;
-  pointer-events: none;
-}
-
 .jar-glass-graphic-wrapper__span--text {
   position: absolute;
-  top: 2px;
-  right: -4px;
+  top: -12px; /* nằm trên nắp, để màu của hũ còn thấy */
+  right: -8px;
   background: #FFFFFF;
   border: 1.5px solid color-mix(in srgb, currentColor 20%, transparent);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -1638,9 +1625,12 @@
 }
 
 .jar-card-heading .jar-graphic-deferred-host {
-  width: 38px;
-  height: 46px;
+  width: 48px;
+  height: 60px;
 }
+
+/* Hình to hơn khối chữ: ăn vào khoảng đệm của thẻ để thẻ không cao thêm và tên hũ không bị ép. */
+.jar-card-heading .jar-graphic-center-box { margin: -7px -4px; }
 
 .jar-card-heading .jar-graphic-deferred-placeholder {
   min-width: 30px;
@@ -1865,13 +1855,15 @@
 /* Hũ là phần chính: luôn hai thẻ mỗi hàng, hình hũ đủ lớn để thấy mực nước, tên dài xuống dòng. */
 .jars-layout.is-split .jars-grid-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Ô "Tạo hũ mới" chỉ lấp chỗ trống cuối hàng (nút chính đã ở đầu trang). */
-.jars-layout.is-split .jar-card-add-new:nth-child(odd) { display: none; }
+.jars-layout.is-split .jars-add-tile:nth-child(odd) { display: none; }
 
 .jars-layout.is-split .jar-card-heading .jar-graphic-deferred-host,
 .jars-layout.is-split .jar-card-heading .jar-glass-graphic-wrapper {
-  width: 64px;
+  width: 63px;
   height: 78px;
 }
+
+.jars-layout.is-split .jar-card-heading .jar-graphic-center-box { margin: 0; }
 
 .jars-layout.is-split .jar-card-heading .jar-glass-graphic-wrapper__svg--box {
   width: 100%;
