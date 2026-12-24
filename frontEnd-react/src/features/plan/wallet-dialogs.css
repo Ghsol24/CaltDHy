@@ -143,6 +143,31 @@
   margin-top: 1px;
 }
 
+.wallet-face__money > .wallet-face__error {
+  grid-column: 1 / -1;
+  margin-top: -2px;
+}
+
+/* Thẻ cũ lưu nợ thành số dương: nói rõ app đang tính thế nào và cho đổi */
+.wallet-surplus-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--color-warning-border);
+  border-radius: 14px;
+  background: var(--color-warning-bg);
+  color: var(--color-text);
+  font-size: var(--font-sm);
+  line-height: 1.4;
+}
+
+.wallet-surplus-note button {
+  flex: none;
+  min-height: 44px;
+}
+
 /* Khuy ví gắn đồng xu */
 .wallet-face__clasp {
   position: absolute;

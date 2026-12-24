@@ -58,12 +58,16 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
   const [balance, setBalance] = useState('');
   // Chưa chạm vào ô số dư thì khi lưu không gửi số dư: ví giữ nguyên con số cũ, kể cả số âm.
   const [balanceTouched, setBalanceTouched] = useState(false);
+  // Thẻ cũ lưu nợ thành số dương: chỉ đổi dấu khi người dùng bấm "Đổi thành đang nợ".
+  const [surplusToDebt, setSurplusToDebt] = useState(false);
   const [creditLimit, setCreditLimit] = useState('');
   const [isDefault, setIsDefault] = useState(false);
   const [isExcludedFromTotal, setIsExcludedFromTotal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [nameError, setNameError] = useState('');
+  // Bấm lưu mà nợ vượt hạn mức thì hiện lỗi; sửa đúng số là lỗi tự mất.
+  const [checksCredit, setChecksCredit] = useState(false);
 
   const nameInputRef = useRef(null);
   const balanceInputRef = useRef(null);
@@ -83,11 +87,13 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
     setType(walletToEdit?.type || 'cash');
     setBalance(walletToEdit ? formatInputNumber(walletToEdit.initialBalance) : '');
     setBalanceTouched(false);
+    setSurplusToDebt(false);
     setCreditLimit(walletToEdit?.creditLimit > 0 ? formatInputNumber(walletToEdit.creditLimit) : '');
     setIsDefault(Boolean(walletToEdit?.isDefault));
     setIsExcludedFromTotal(Boolean(walletToEdit?.isExcludedFromTotal));
     setErrorMsg('');
     setNameError('');
+    setChecksCredit(false);
 
     return focusAfterOpen(nameInputRef);
   }, [isOpen, walletToEdit]);
@@ -96,7 +102,32 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
 
   const isCredit = type === 'credit';
   const savedBalance = Number(walletToEdit?.initialBalance) || 0;
-  const keepsSavedBalance = isEditing && !balanceTouched;
+  const wasSurplus = isCredit && savedBalance > 0;
+  // Thẻ tín dụng nợ thì số dư âm (máy chủ nhận tới -creditLimit). Người dùng nhập số nợ, form tự thêm dấu.
+  const isDebt = isCredit && (!wasSurplus || surplusToDebt);
+  const keepsSavedBalance = isEditing && !balanceTouched && !(wasSurplus && surplusToDebt);
+  const typedAmount = amountOf(balance);
+  const nextBalance = keepsSavedBalance ? savedBalance : isDebt && typedAmount ? -typedAmount : typedAmount;
+  const limit = isCredit ? amountOf(creditLimit) : 0;
+
+  // Cùng phép so với máy chủ: số dư sau khi lưu (gồm cả giao dịch đã ghi) không được thấp hơn -hạn mức.
+  const recorded = isEditing ? (Number(walletToEdit.currentBalance ?? savedBalance) || 0) - savedBalance : 0;
+  const debtAfterSave = Math.max(0, -(nextBalance + recorded));
+  const changesDebtOrLimit = !isEditing || nextBalance !== savedBalance
+    || limit !== (Number(walletToEdit.creditLimit) || 0) || walletToEdit.type !== 'credit';
+  const overLimit = isCredit && changesDebtOrLimit && debtAfterSave > limit;
+  const creditError = checksCredit && overLimit
+    ? (limit ? copy.overLimit(formatCurrency(debtAfterSave), formatCurrency(limit)) : copy.limitRequired) : '';
+  const creditErrorOnLimit = !limit || keepsSavedBalance;
+  const creditErrorProps = { 'aria-invalid': true, 'aria-describedby': `${formId}-credit-error` };
+
+  const savedMessage = (walletName) => {
+    if (isDebt && !keepsSavedBalance) {
+      const debt = formatCurrency(typedAmount);
+      return isEditing ? copy.cardUpdated(walletName, debt) : copy.cardCreated(walletName, typedAmount ? debt : '');
+    }
+    return isEditing ? copy.updated(walletName) : copy.created(walletName, formatCurrency(nextBalance));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -108,11 +139,17 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
       return;
     }
 
+    if (overLimit) {
+      setChecksCredit(true);
+      (creditErrorOnLimit ? limitInputRef : balanceInputRef).current?.focus();
+      return;
+    }
+
     const payload = {
       name: name.trim(),
       type,
-      ...(keepsSavedBalance ? {} : { initialBalance: amountOf(balance) }),
-      creditLimit: isCredit ? amountOf(creditLimit) : 0,
+      ...(keepsSavedBalance ? {} : { initialBalance: nextBalance }),
+      creditLimit: limit,
       isDefault,
       isExcludedFromTotal,
     };
@@ -125,7 +162,7 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
       onClose();
       addToast({
         type: 'success',
-        message: isEditing ? copy.updated(payload.name) : copy.created(payload.name, formatCurrency(payload.initialBalance)),
+        message: savedMessage(payload.name),
         duration: 4000,
       });
     } catch (err) {
@@ -134,9 +171,12 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
     }
   };
 
-  // Ô tiền chỉ nhận chữ số; số âm đã lưu vẫn phải hiện dấu trừ cho tới khi người dùng sửa số.
+  const balanceLabel = isDebt
+    ? (isEditing ? copy.owedAtStart : copy.owedNow)
+    : (isEditing ? copy.balanceAtStart : copy.balanceNow);
+  // Ô tiền chỉ nhận chữ số; số âm đã lưu của ví thường vẫn phải hiện dấu trừ cho tới khi người dùng sửa số.
   const balanceProps = { ...balanceField.inputProps };
-  if (keepsSavedBalance && savedBalance < 0) balanceProps.value = `−${balanceProps.value}`;
+  if (!isDebt && keepsSavedBalance && savedBalance < 0) balanceProps.value = `−${balanceProps.value}`;
 
   return (
     <FormDialog
@@ -174,9 +214,10 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
 
                 <div className="wallet-face__money">
                   <div className="wallet-face__field">
-                    <label htmlFor="wallet-balance">{isEditing ? copy.balanceAtStart : copy.balanceNow}</label>
+                    <label htmlFor="wallet-balance">{balanceLabel}</label>
                     <span className="wallet-face__amount">
-                      <input id="wallet-balance" ref={balanceInputRef} type="text" autoComplete="off" placeholder="0" {...balanceProps} />
+                      <input id="wallet-balance" ref={balanceInputRef} type="text" autoComplete="off" placeholder="0" {...balanceProps}
+                        {...(creditError && !creditErrorOnLimit ? creditErrorProps : {})} />
                       <b aria-hidden="true">₫</b>
                     </span>
                   </div>
@@ -184,15 +225,26 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
                     <div className="wallet-face__field">
                       <label htmlFor="wallet-limit">{copy.creditLimit}</label>
                       <span className="wallet-face__amount">
-                        <input id="wallet-limit" ref={limitInputRef} type="text" autoComplete="off" placeholder="0" {...limitField.inputProps} />
+                        <input id="wallet-limit" ref={limitInputRef} type="text" autoComplete="off" placeholder="0" {...limitField.inputProps}
+                          {...(creditError && creditErrorOnLimit ? creditErrorProps : {})} />
                         <b aria-hidden="true">₫</b>
                       </span>
                     </div>
                   )}
+                  {creditError && <FaceError id={`${formId}-credit-error`}>{creditError}</FaceError>}
                 </div>
                 {!isCredit && <span className="wallet-face__clasp" aria-hidden="true" />}
               </div>
             </div>
+
+            {wasSurplus && (
+              <div className="wallet-surplus-note">
+                <span role="status">{(surplusToDebt ? copy.willCountAsDebt : copy.countedAsSurplus)(formatCurrency(typedAmount))}</span>
+                <Button variant="secondary" onClick={() => setSurplusToDebt((value) => !value)}>
+                  {surplusToDebt ? copy.keepSurplus : copy.switchToDebt}
+                </Button>
+              </div>
+            )}
 
             <div className="txn-field-group">
               <div className="txn-label" id={`${formId}-type`}>{copy.type}</div>

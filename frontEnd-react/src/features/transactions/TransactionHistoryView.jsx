@@ -83,7 +83,7 @@ export function TransactionHistoryView() {
   const filtered = useMemo(() => {
     if (invalidRange || invalidAmount) return [];
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    const amountOf = (row) => (row.type === 'wallet_created' ? Number(row.initialBalance) || 0 : transactionTotal(row));
+    const amountOf = (row) => (row.type === 'wallet_created' ? Math.abs(Number(row.initialBalance) || 0) : transactionTotal(row));
     return historyRows.filter((row) =>
       (!startDate || row.date >= startDate) && (!endDate || row.date <= endDate) &&
       (type === 'all' || row.type === type) &&
