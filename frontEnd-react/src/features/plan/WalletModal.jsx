@@ -3,35 +3,51 @@ import React, { useState, useEffect, useRef, useId } from 'react';
 import { useWalletStore } from '../../stores/useWalletStore';
 import { useToastStore } from '../../stores/useToastStore';
 import { FormDialog, DialogBody, DialogFooter } from '../../components/ui/FormDialog';
-import { FormField } from '../../components/ui/FormField';
 import { Button } from '../../components/ui/Button';
 import { FormErrorBanner } from '../../components/ui/FormErrorBanner';
+import { SwitchInput } from '../../components/ui/SwitchInput';
+import { WalletOutlineIcon } from '../../components/ui/WalletOutlineIcon';
+import { JerryPeek } from '../../components/ui/jerry/JerryPeek';
 import { formatCurrency, formatInputNumber } from '../../utils/formatters';
-import { WalletOutlineIcon } from './WalletsTab';
+import { useTranslation } from '../../i18n/useTranslation';
+import { useRadioArrows } from '../transactions/modal/useRadioArrows';
 
 import { Icon } from '../../components/ui/AppIcons';
 import { useMoneyField } from '../../components/ui/money-keypad/useMoneyField';
 import './wallet-dialogs.css';
 import { focusAfterOpen } from '../../utils/focusAfterOpen';
-const PRESET_COLORS = [
-  '#078A59', // Brand Mint Emerald
-  '#2563EB', // Royal Blue
-  '#7C3AED', // Vivid Purple
-  '#C026D3', // Fuchsia (replaces orange: warning colours are not wallet colours)
-  '#4D7C0F', // Moss green (replaces red)
-  '#0891B2', // Cyan Teal
-  '#4F46E5', // Indigo
-  '#D97706', // Amber Gold
-  '#059669', // Medium Sea Green
-  '#475569'  // Slate Gray
-];
+import { getWalletFormCopy } from './walletFormCopy';
 
-const getWalletIconByType = (_walletType) => {
-  return '';
-};
+const WALLET_TYPES = ['cash', 'bank', 'credit', 'e-wallet'];
+const amountOf = (text) => Number(String(text).replace(/\D/g, '')) || 0;
+
+/** Lỗi nhập nằm ngay trên mặt ví: nền sáng riêng để chữ đỏ đọc được trên mọi màu ví. */
+function FaceError({ id, children }) {
+  return (
+    <p id={id} className="wallet-face__error" role="alert">
+      <Icon name="alertCircle" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+function SwitchRow({ title, hint, checked, onChange }) {
+  const id = useId();
+  return (
+    <label className="wallet-switch-row">
+      <span className="wallet-switch-row__copy">
+        <strong id={`${id}-title`}>{title}</strong>
+        <span id={`${id}-hint`}>{hint}</span>
+      </span>
+      <SwitchInput checked={checked} onChange={onChange} aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`} />
+    </label>
+  );
+}
 
 export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusRef }) {
-  const optionId = useId();
+  const formId = useId();
+  const { lang } = useTranslation();
+  const copy = getWalletFormCopy(lang);
   const { createWallet, updateWallet } = useWalletStore();
   const { addToast } = useToastStore();
 
@@ -39,167 +55,110 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
 
   const [name, setName] = useState('');
   const [type, setType] = useState('cash');
-  const [initialBalance, setInitialBalance] = useState('');
+  const [balance, setBalance] = useState('');
+  // Chưa chạm vào ô số dư thì khi lưu không gửi số dư: ví giữ nguyên con số cũ, kể cả số âm.
+  const [balanceTouched, setBalanceTouched] = useState(false);
   const [creditLimit, setCreditLimit] = useState('');
-  const [color, setColor] = useState('#078A59');
   const [isDefault, setIsDefault] = useState(false);
   const [isExcludedFromTotal, setIsExcludedFromTotal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [nameError, setNameError] = useState('');
 
-  const modalRef = useRef(null);
   const nameInputRef = useRef(null);
   const balanceInputRef = useRef(null);
   const limitInputRef = useRef(null);
+  const { groupRef: typeGroupRef, onKeyDown: onTypeKeyDown } = useRadioArrows();
   // Điện thoại: Số dư và Hạn mức dùng bàn phím số riêng; "Xong" thu bàn phím để về các ô còn lại.
-  const balanceField = useMoneyField({ inputRef: balanceInputRef, value: initialBalance, onValueChange: (formatted) => setInitialBalance(formatted) });
+  const balanceField = useMoneyField({
+    inputRef: balanceInputRef,
+    value: balance,
+    onValueChange: (formatted) => { setBalance(formatted); setBalanceTouched(true); },
+  });
   const limitField = useMoneyField({ inputRef: limitInputRef, value: creditLimit, onValueChange: (formatted) => setCreditLimit(formatted) });
-
 
   useEffect(() => {
     if (!isOpen) return;
-
-    if (walletToEdit) {
-      setName(walletToEdit.name || '');
-      setType(walletToEdit.type || 'cash');
-      setInitialBalance(
-        walletToEdit.initialBalance !== undefined
-          ? formatInputNumber(walletToEdit.initialBalance)
-          : ''
-      );
-      setCreditLimit(
-        walletToEdit.creditLimit !== undefined && walletToEdit.creditLimit > 0
-          ? formatInputNumber(walletToEdit.creditLimit)
-          : ''
-      );
-      setColor(walletToEdit.color || '#078A59');
-      setIsDefault(Boolean(walletToEdit.isDefault));
-      setIsExcludedFromTotal(Boolean(walletToEdit.isExcludedFromTotal));
-      setErrorMsg('');
-      setNameError('');
-    } else {
-      // New wallet defaults
-      setName('');
-      setType('cash');
-      setInitialBalance('');
-      setCreditLimit('');
-      setColor('#078A59');
-      setIsDefault(false);
-      setIsExcludedFromTotal(false);
-      setErrorMsg('');
-      setNameError('');
-    }
+    setName(walletToEdit?.name || '');
+    setType(walletToEdit?.type || 'cash');
+    setBalance(walletToEdit ? formatInputNumber(walletToEdit.initialBalance) : '');
+    setBalanceTouched(false);
+    setCreditLimit(walletToEdit?.creditLimit > 0 ? formatInputNumber(walletToEdit.creditLimit) : '');
+    setIsDefault(Boolean(walletToEdit?.isDefault));
+    setIsExcludedFromTotal(Boolean(walletToEdit?.isExcludedFromTotal));
+    setErrorMsg('');
+    setNameError('');
 
     return focusAfterOpen(nameInputRef);
   }, [isOpen, walletToEdit]);
 
   if (!isOpen) return null;
 
-  // Handle Type Change
-  const handleTypeChange = (newType) => {
-    setType(newType);
-  };
+  const isCredit = type === 'credit';
+  const savedBalance = Number(walletToEdit?.initialBalance) || 0;
+  const keepsSavedBalance = isEditing && !balanceTouched;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
 
     if (!name.trim()) {
-      setNameError('Vui lòng nhập tên ví hoặc tài khoản.');
+      setNameError(copy.nameRequired);
       nameInputRef.current?.focus();
       return;
     }
 
-    const cleanBalance = initialBalance ? parseInt(String(initialBalance).replace(/\D/g, ''), 10) : 0;
-    const cleanCreditLimit = creditLimit ? parseInt(String(creditLimit).replace(/\D/g, ''), 10) : 0;
+    const payload = {
+      name: name.trim(),
+      type,
+      ...(keepsSavedBalance ? {} : { initialBalance: amountOf(balance) }),
+      creditLimit: isCredit ? amountOf(creditLimit) : 0,
+      isDefault,
+      isExcludedFromTotal,
+    };
 
     setIsSubmitting(true);
     try {
-      const payload = {
-        name: name.trim(),
-        type,
-        initialBalance: cleanBalance,
-        creditLimit: type === 'credit' ? cleanCreditLimit : 0,
-        icon: walletToEdit?.icon || getWalletIconByType(type),
-        color: color || '#078A59',
-        isDefault,
-        isExcludedFromTotal
-      };
-
-      if (isEditing) {
-        await updateWallet(walletToEdit.id, payload);
-        setIsSubmitting(false);
-        onClose();
-        addToast({
-          type: 'success',
-          message: `Đã cập nhật ví "${payload.name}".`,
-          duration: 4000
-        });
-      } else {
-        await createWallet(payload);
-        setIsSubmitting(false);
-        onClose();
-        addToast({
-          type: 'success',
-          message: `Đã thêm ví mới "${payload.name}" với số dư ban đầu ${formatCurrency(cleanBalance)}.`,
-          duration: 4000
-        });
-      }
+      if (isEditing) await updateWallet(walletToEdit.id, payload);
+      else await createWallet(payload);
+      setIsSubmitting(false);
+      onClose();
+      addToast({
+        type: 'success',
+        message: isEditing ? copy.updated(payload.name) : copy.created(payload.name, formatCurrency(payload.initialBalance)),
+        duration: 4000,
+      });
     } catch (err) {
       setIsSubmitting(false);
       setErrorMsg(getUserErrorMessage(err, 'error.save'));
     }
   };
 
+  // Ô tiền chỉ nhận chữ số; số âm đã lưu vẫn phải hiện dấu trừ cho tới khi người dùng sửa số.
+  const balanceProps = { ...balanceField.inputProps };
+  if (keepsSavedBalance && savedBalance < 0) balanceProps.value = `−${balanceProps.value}`;
+
   return (
     <FormDialog
       onClose={onClose}
       returnFocusRef={returnFocusRef}
       busy={isSubmitting}
-      panelRef={modalRef}
       titleId="wallet-modal-title"
-      title={isEditing ? 'Chỉnh sửa ví / tài khoản' : 'Thêm ví / tài khoản mới'}
+      title={isEditing ? copy.editTitle : copy.createTitle}
     >
         <form onSubmit={handleSubmit} noValidate>
           <DialogBody>
-            <FormField label="Loại ví / tài khoản" labelId={`${optionId}-type-label`}>
-              <div className="wallet-type-grid-pro" role="radiogroup" aria-labelledby={`${optionId}-type-label`}>
-                {[
-                  { id: 'cash', label: 'Tiền mặt' },
-                  { id: 'bank', label: 'Ngân hàng' },
-                  { id: 'credit', label: 'Thẻ tín dụng' },
-                  { id: 'e-wallet', label: 'Ví điện tử' }
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={type === item.id}
-                    className={`wallet-type-card-pro ${type === item.id ? 'active' : ''}`}
-                    onClick={() => handleTypeChange(item.id)}
-                  >
-                    <div className="wallet-type-icon-box">
-                      <WalletOutlineIcon type={item.id} size={22} color="currentColor" />
-                    </div>
-                    <span className="wallet-type-card-title">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-            </FormField>
-
-            <FormField label="Tên ví / tài khoản" htmlFor="wallet-name" error={nameError}>
-              {({ describedBy, invalid }) => (
-                <div className="modal-input-icon-wrap">
-                  <span className="modal-input-prefix-icon tag" aria-hidden="true">
-                    <Icon name="tag" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </span>
+            <div className="jerry-peek-wrap wallet-face-wrap">
+              <JerryPeek />
+              <div className={`jerry-peek-card wallet-face${isCredit ? ' wallet-face--credit' : ''}`}>
+                <div className="wallet-face__field">
+                  <label htmlFor="wallet-name">{copy.name}</label>
                   <input
                     id="wallet-name"
                     ref={nameInputRef}
                     type="text"
-                    className="modal-pro-input with-prefix with-clear"
-                    placeholder="VD: Ví tiền mặt, MB Bank, MoMo, Techcom Visa..."
+                    autoComplete="off"
+                    placeholder={copy.namePlaceholder}
                     value={name}
                     onChange={(e) => {
                       setName(e.target.value);
@@ -207,178 +166,57 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
                     }}
                     maxLength={40}
                     required
-                    aria-invalid={invalid || undefined}
-                    aria-describedby={describedBy}
+                    aria-invalid={nameError ? true : undefined}
+                    aria-describedby={nameError ? `${formId}-name-error` : undefined}
                   />
-                  {name && (
-                    <button
-                      type="button"
-                      className="modal-input-clear-btn"
-                      onClick={() => {
-                        setName('');
-                        nameInputRef.current?.focus();
-                      }}
-                      aria-label="Xóa tên ví"
-                    >
-                      <Icon name="xCircleSoft" width="15" height="15" fill="currentColor" />
-                    </button>
+                  {nameError && <FaceError id={`${formId}-name-error`}>{nameError}</FaceError>}
+                </div>
+
+                <div className="wallet-face__money">
+                  <div className="wallet-face__field">
+                    <label htmlFor="wallet-balance">{isEditing ? copy.balanceAtStart : copy.balanceNow}</label>
+                    <span className="wallet-face__amount">
+                      <input id="wallet-balance" ref={balanceInputRef} type="text" autoComplete="off" placeholder="0" {...balanceProps} />
+                      <b aria-hidden="true">₫</b>
+                    </span>
+                  </div>
+                  {isCredit && (
+                    <div className="wallet-face__field">
+                      <label htmlFor="wallet-limit">{copy.creditLimit}</label>
+                      <span className="wallet-face__amount">
+                        <input id="wallet-limit" ref={limitInputRef} type="text" autoComplete="off" placeholder="0" {...limitField.inputProps} />
+                        <b aria-hidden="true">₫</b>
+                      </span>
+                    </div>
                   )}
                 </div>
-              )}
-            </FormField>
-
-            <FormField label="Số dư khởi tạo" htmlFor="wallet-balance" hint="Nhập số dư hiện có khi tạo ví">
-              {({ describedBy }) => (
-                <div className="modal-pro-amount-box input-shell">
-                  <div className="amount-prefix-badge wallet" aria-hidden="true">
-                    <Icon name="wallet" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </div>
-                  <input
-                    id="wallet-balance"
-                    ref={balanceInputRef}
-                    type="text"
-                    autoComplete="off"
-                    className="modal-pro-amount-input"
-                    placeholder="0"
-                    {...balanceField.inputProps}
-                    aria-describedby={describedBy}
-                  />
-                  <div className="amount-currency-pill" title="Đơn vị tiền tệ">
-                    <span>₫</span>
-                    <Icon name="chevronDown" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                  </div>
-                </div>
-              )}
-            </FormField>
-
-            {/* Hạn mức thẻ tín dụng (chỉ khi chọn loại thẻ tín dụng) */}
-            {type === 'credit' && (
-              <FormField label="Hạn mức thẻ tín dụng" htmlFor="wallet-limit">
-                <div className="modal-pro-amount-box input-shell">
-                  <div className="amount-prefix-badge credit-card" aria-hidden="true">
-                    <Icon name="creditCardAlt" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </div>
-                  <input
-                    id="wallet-limit"
-                    ref={limitInputRef}
-                    type="text"
-                    autoComplete="off"
-                    className="modal-pro-amount-input"
-                    placeholder="0"
-                    {...limitField.inputProps}
-                  />
-                  <div className="amount-currency-pill">
-                    <span>₫</span>
-                  </div>
-                </div>
-              </FormField>
-            )}
-
-            <FormField label="Màu nhận diện" labelId={`${optionId}-color-label`}>
-              <div className="wallet-color-presets-pro" role="group" aria-labelledby={`${optionId}-color-label`}>
-                {PRESET_COLORS.map((hex) => {
-                  const isSelected = color.toLowerCase() === hex.toLowerCase();
-                  return (
-                    <button
-                      key={hex}
-                      type="button"
-                      className={`wallet-color-dot-pro ${isSelected ? 'active' : ''} wallet-color-dot-pro--tone`}
-                      style={{ '--wallet-color-dot-pro-background-color': hex }}
-                      onClick={() => setColor(hex)}
-                      aria-label={`Màu ${hex}`}
-                    />
-                  );
-                })}
+                {!isCredit && <span className="wallet-face__clasp" aria-hidden="true" />}
               </div>
-            </FormField>
+            </div>
 
-            {/* Hai ô đánh dấu tự có tên và mô tả: không cần nhãn nhóm */}
-            <div className="wallet-options-stack">
-              {/* Option 1: Đặt làm ví mặc định */}
-              <div
-                className={`wallet-option-card-pro ${isDefault ? 'active' : ''}`}
-                onClick={() => setIsDefault(!isDefault)}
-                role="checkbox"
-                aria-checked={isDefault}
-                aria-labelledby={`${optionId}-default-title`}
-                aria-describedby={`${optionId}-default-desc`}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    setIsDefault(!isDefault);
-                  }
-                }}
-              >
-                <div className="option-check-wrap">
-                  <input
-                    type="checkbox"
-                    checked={isDefault}
-                    onChange={(e) => setIsDefault(e.target.checked)}
-                    onClick={(e) => e.stopPropagation()}
-                    className="option-native-checkbox"
-                    aria-hidden="true"
-                    tabIndex={-1}
-                  />
-                  <span className={`option-custom-checkbox ${isDefault ? 'checked' : ''}`}>
-                    {isDefault && (
-                      <Icon name="check" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                    )}
-                  </span>
-                </div>
-
-                <div className="option-icon-symbol sparkle" aria-hidden="true">
-                  <Icon name="sparkle" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                </div>
-
-                <div className="option-content">
-                  <strong className="option-title" id={`${optionId}-default-title`}>Đặt làm ví mặc định</strong>
-                  <p className="option-desc" id={`${optionId}-default-desc`}>Tự động chọn ví này khi mở popup thêm giao dịch mới</p>
-                </div>
+            <div className="txn-field-group">
+              <div className="txn-label" id={`${formId}-type`}>{copy.type}</div>
+              <div className="wallet-type-grid" role="radiogroup" aria-labelledby={`${formId}-type`} ref={typeGroupRef} onKeyDown={onTypeKeyDown}>
+                {WALLET_TYPES.map((id) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={type === id}
+                    tabIndex={type === id ? 0 : -1}
+                    className="wallet-type-card"
+                    onClick={() => setType(id)}
+                  >
+                    <WalletOutlineIcon type={id} size={20} />
+                    <span>{copy.types[id]}</span>
+                  </button>
+                ))}
               </div>
+            </div>
 
-              {/* Option 2: Không tính vào tổng tài sản chi tiêu */}
-              <div
-                className={`wallet-option-card-pro ${isExcludedFromTotal ? 'active' : ''}`}
-                onClick={() => setIsExcludedFromTotal(!isExcludedFromTotal)}
-                role="checkbox"
-                aria-checked={isExcludedFromTotal}
-                aria-labelledby={`${optionId}-excluded-title`}
-                aria-describedby={`${optionId}-excluded-desc`}
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === ' ' || e.key === 'Enter') {
-                    e.preventDefault();
-                    setIsExcludedFromTotal(!isExcludedFromTotal);
-                  }
-                }}
-              >
-                <div className="option-check-wrap">
-                  <input
-                    type="checkbox"
-                    checked={isExcludedFromTotal}
-                    onChange={(e) => setIsExcludedFromTotal(e.target.checked)}
-                    onClick={(e) => e.stopPropagation()}
-                    className="option-native-checkbox"
-                    aria-hidden="true"
-                    tabIndex={-1}
-                  />
-                  <span className={`option-custom-checkbox ${isExcludedFromTotal ? 'checked' : ''}`}>
-                    {isExcludedFromTotal && (
-                      <Icon name="check" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                    )}
-                  </span>
-                </div>
-
-                <div className="option-icon-symbol lock" aria-hidden="true">
-                  <Icon name="lock" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </div>
-
-                <div className="option-content">
-                  <strong className="option-title" id={`${optionId}-excluded-title`}>Không tính vào tổng tài sản chi tiêu</strong>
-                  <p className="option-desc" id={`${optionId}-excluded-desc`}>Phù hợp cho tài khoản tiết kiệm dài hạn hoặc tài khoản doanh nghiệp</p>
-                </div>
-              </div>
+            <div className="wallet-switches">
+              <SwitchRow title={copy.setDefault} hint={copy.setDefaultHint} checked={isDefault} onChange={setIsDefault} />
+              <SwitchRow title={copy.exclude} hint={copy.excludeHint} checked={isExcludedFromTotal} onChange={setIsExcludedFromTotal} />
             </div>
 
             {/* Lỗi lưu từ máy chủ; lỗi nhập nằm dưới từng ô */}
@@ -387,10 +225,10 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
 
           <DialogFooter>
             <Button variant="secondary" size="lg" className="txn-btn-cancel" onClick={onClose} disabled={isSubmitting}>
-              Hủy
+              {copy.cancel}
             </Button>
             <Button type="submit" variant="primary" size="lg" className="txn-btn-submit" loading={isSubmitting}>
-              {isSubmitting ? 'Đang lưu...' : isEditing ? 'Cập nhật ví' : 'Tạo ví mới'}
+              {isSubmitting ? copy.saving : isEditing ? copy.update : copy.create}
             </Button>
           </DialogFooter>
         </form>
