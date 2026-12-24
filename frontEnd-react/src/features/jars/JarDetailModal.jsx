@@ -114,9 +114,9 @@ export function JarDetailModal({
 
             <JarGlassGraphic
               percent={percent}
+              completed={isCompleted}
               color={accentColor}
-              icon={jar.icon}
-              width={70}
+              width={68}
               height={84}
             />
           </div>
