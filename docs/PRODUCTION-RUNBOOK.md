@@ -61,7 +61,7 @@ Test backend và browser tạo MongoDB replica set tạm. Lần đầu có thể
 
 `npm run dev` chạy hai tiến trình con do runner sở hữu, backend development tại 127.0.0.1:24127 và Vite tại 127.0.0.1:5173. Runner không cài dependency, không dọn cổng, không tự mở trình duyệt; nếu một dịch vụ dừng thì dịch vụ còn lại được dừng theo. Cấp URI database phát triển và khóa riêng trước khi chạy. Trước khi chạy, runner in tên máy chủ và tên database đang dùng, và cảnh báo nếu máy chủ không nằm trên máy này; nên dùng database riêng `caltdhy_dev`. Sau khi cập nhật mã nguồn có thêm gói, chạy lại ba lệnh `npm ci` ở trên, nếu không launcher và server báo thiếu dependency.
 
-Cổng kiểm tra hiện dùng test thật trong `backEnd/server/tests/*.test.js`, `tests/release-guards.cjs` và `tests/browser-security.cjs`. `tests/run-e2e.js` gọi lại cổng kiểm tra hiện tại.
+Cổng kiểm tra hiện dùng test thật trong `backEnd/server/tests/*.test.js`, `tests/release-guards.cjs` và `tests/browser-security.cjs`. Chạy toàn bộ bằng `npm run test:all`.
 
 ## Phát hành sạch
 

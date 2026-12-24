@@ -24,7 +24,7 @@ test('release allowlist rejects secrets, dumps, archives and symlink-prone runti
 test('release keeps public sources and docs while ignoring local instructions, reports and old simulations', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'caltdhy-release-local-files-'));
     const publicFiles = ['README.md', '.github/workflows/test.yml', 'backEnd/server/server.js',
-        'frontEnd-react/src/App.jsx', 'frontEnd-react/public/manifest.json', 'tests/run-e2e.js',
+        'frontEnd-react/src/App.jsx', 'frontEnd-react/public/manifest.json',
         'tests/browser-security.cjs', 'scripts/release.cjs', 'CaltDHy.app/Contents/MacOS/CaltDHy',
         'docs/PRODUCTION-RUNBOOK.md', 'docs/PWA-DEPLOYMENT.md', 'docs/financial-transaction-rules.md',
         'docs/i18n-display-currency.md', 'docs/transaction-editing-rules.md'];

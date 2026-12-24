@@ -299,7 +299,7 @@
   }
 
   /* Text links that act as buttons: give them a full-height hit area. */
-  :is(.category-history-link, .home-callout-link-btn, .jars-tip-link, .jars-section-action-link,
+  :is(.category-history-link, .home-callout-link-btn, .jars-tip-link,
     .jar-activity-view-all, .jar-open-detail-btn) {
     display: inline-flex;
     align-items: center;
