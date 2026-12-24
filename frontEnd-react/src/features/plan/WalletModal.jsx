@@ -249,13 +249,13 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
             <div className="txn-field-group">
               <div className="txn-label" id={`${formId}-type`}>{copy.type}</div>
               <div className="wallet-type-grid" role="radiogroup" aria-labelledby={`${formId}-type`} ref={typeGroupRef} onKeyDown={onTypeKeyDown}>
-                {WALLET_TYPES.map((id) => (
+                {WALLET_TYPES.map((id, index) => (
                   <button
                     key={id}
                     type="button"
                     role="radio"
                     aria-checked={type === id}
-                    tabIndex={type === id ? 0 : -1}
+                    tabIndex={type === id || (index === 0 && !WALLET_TYPES.includes(type)) ? 0 : -1}
                     className="wallet-type-card"
                     onClick={() => setType(id)}
                   >
