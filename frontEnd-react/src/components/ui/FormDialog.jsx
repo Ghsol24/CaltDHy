@@ -76,10 +76,11 @@ export function FormDialog({
       overlay.style.setProperty('--dialog-keyboard-inset', `${inset}px`);
       overlay.style.setProperty('--dialog-viewport-top', `${Math.max(0, viewport.offsetTop)}px`);
       // The browser scrolled the focused field into view before the body got shorter, so the footer
-      // may now cover it: bring it back, with its label.
+      // may now cover it: bring it back, with its label. A field in a row's menu brings the row back: the menu
+      // is anchored to it and closes, losing what was typed, once the row is out of view.
       if (inset > covered && overlay.contains(document.activeElement)) {
         const field = document.activeElement;
-        (field.closest('.txn-field-group') || field).scrollIntoView({ block: 'nearest' });
+        (field.closest('.txn-field-group, .txn-row') || field).scrollIntoView({ block: 'nearest' });
       }
       covered = inset;
     };
