@@ -32,6 +32,10 @@
   animation: moneyKeypadIn 180ms var(--ease-smooth, ease-out);
 }
 
+.money-keypad--still {
+  animation: none;
+}
+
 /* Máy thấp (iPhone SE…): phím thấp lại để thân form vẫn thấy ô Số tiền và Danh mục. */
 @media (max-height: 700px) {
   .money-keypad {
