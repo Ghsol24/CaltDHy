@@ -411,16 +411,25 @@
   z-index: 5;
   display: flex;
   align-items: flex-end;
+}
+
+/* Chỉ lớp mờ hiện dần, tờ chọn luôn đặc (như .txn-modal-backdrop::before). */
+.txn-sheet-layer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background: var(--color-overlay-nested, rgba(0, 0, 0, 0.4));
   animation: overlayFadeIn 150ms ease;
 }
 
 .txn-sheet {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
   max-height: calc(100% - 32px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* Ô tìm danh mục mở bàn phím của máy: tờ chọn nằm trong tấm form nên cũng phải chừa phần bị che. */
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--dialog-keyboard-inset, 0px));
   background: var(--color-surface, var(--surface));
   color: var(--text-primary);
   border-radius: 20px 20px 0 0;
@@ -635,7 +644,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .txn-sheet,
-  .txn-sheet-layer {
+  .txn-sheet-layer::before {
     animation: none;
   }
 }

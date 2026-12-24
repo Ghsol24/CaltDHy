@@ -6,11 +6,19 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
+}
+
+/* Chỉ lớp mờ hiện dần, tấm trượt luôn đặc (như .txn-modal-backdrop::before). */
+.calt-sheet-backdrop::before {
+  content: '';
+  position: fixed;
+  inset: 0;
   background: var(--color-overlay, rgba(15, 23, 42, 0.45));
   animation: caltSheetFade 160ms ease-out;
 }
 
 .calt-sheet {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: min(560px, 100%);
@@ -21,7 +29,7 @@
   background: var(--menu-bg);
   color: var(--menu-text);
   box-shadow: var(--shadow-dialog, var(--menu-shadow));
-  animation: caltSheetUp 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: caltSheetUp 260ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .calt-sheet-handle {
@@ -82,8 +90,8 @@
 }
 
 @keyframes caltSheetUp {
-  from { transform: translateY(24px); opacity: 0.6; }
-  to { transform: translateY(0); opacity: 1; }
+  from { transform: translateY(100%); }
+  to { transform: none; }
 }
 
 @keyframes caltSheetFade {
@@ -92,5 +100,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .calt-sheet, .calt-sheet-backdrop { animation: none; }
+  .calt-sheet, .calt-sheet-backdrop::before { animation: none; }
 }
