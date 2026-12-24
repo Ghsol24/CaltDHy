@@ -8,9 +8,12 @@ import { isTextField } from '../../../utils/systemKeyboard';
 let activeId = null;
 const listeners = new Set();
 
-/** Phần tử cần bàn phím của máy: ô chữ, textarea, contenteditable — trừ chính các ô tiền. */
+/**
+ * Phần tử cần bàn phím của máy: ô chữ, textarea, contenteditable — trừ chính các ô tiền và ô khai
+ * inputmode="none" (ô ngày trên màn cảm ứng, xem CustomDatePicker).
+ */
 export function needsSystemKeyboard(element) {
-  return isTextField(element) && !element.closest('[data-money-field]');
+  return isTextField(element) && element.inputMode !== 'none' && !element.closest('[data-money-field]');
 }
 
 // Focus sang một ô chữ khác (Ghi chú, Tên…) thì bàn phím của máy lên, bàn phím số thu lại.
