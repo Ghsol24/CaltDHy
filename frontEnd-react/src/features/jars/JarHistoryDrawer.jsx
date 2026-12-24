@@ -130,6 +130,8 @@ export function JarHistoryDrawer({ isOpen, onClose, jars = [] }) {
   }, [filteredActivities]);
 
   const net = totals.deposit - totals.withdraw;
+  // Máy chủ chỉ giữ 200 lượt mới nhất mỗi hũ: đủ ngần ấy thì tổng nạp/rút có thể thiếu các lượt cũ.
+  const isCapped = jars.some((jar) => (jar.history?.length || 0) >= 200);
 
   const handleClose = () => {
     const dialog = dialogRef.current;
@@ -255,7 +257,7 @@ export function JarHistoryDrawer({ isOpen, onClose, jars = [] }) {
 
           <p className="jm-history-footer">
             <span className="jm-history-count" role="status">{text('resultCount', { count: filteredActivities.length })}</span>
-            <span>{text('historyCap')}</span>
+            {isCapped && <span>{text('historyCapped')}</span>}
           </p>
         </div>
       </div>

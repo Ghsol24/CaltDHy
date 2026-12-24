@@ -1,30 +1,39 @@
-import React from 'react';
+import React, { useId } from 'react';
+import { JERRY_GOLD, JERRY_INK } from '../../components/ui/jerry/jerryArt';
+
+const BODY = 'M22 60Q22 47 36 47H84Q98 47 98 60V113Q98 129 82 129H38Q22 129 22 113Z';
+const GLASS = '#F3FAF6';
+const COIN_RING = '#B9770F';
+
+// 18 chỗ đặt xu, xếp so le 4-3-4-3-4 từ đáy lên, mỗi hàng đặt từ giữa ra.
+const COIN_SLOTS = [[118, 4, 0], [102.5, 3, 9.5], [87, 4, 0], [71.5, 3, 9.5], [58, 4, 0]]
+  .flatMap(([y, count, shift]) => (count === 4 ? [1, 2, 0, 3] : [1, 0, 2]).map((i) => [31.5 + shift + i * 19, y]));
 
 /**
- * JarGlassGraphic — Vector SVG 3D Glass Jar illustration with dynamic liquid level
- * and percentage badge, matching the reference design.
+ * Hũ nét mực đựng xu vàng, nắp mang màu của hũ.
  *
- * @param {number} percent - Completion percentage (0 - 100)
- * @param {string} color - Accent color for jar liquid & badge
- * @param {string} icon - Emoji or icon to show inside jar
- * @param {number} width - Render width in px (default 80)
- * @param {number} height - Render height in px (default 96)
- * @param {boolean} showPercent - Show the floating % badge (off for the small graphic beside a jar name)
+ * @param {number} percent - Phần trăm đã để dành (0 - 100). Có tiền là có ít nhất một xu.
+ * @param {boolean} completed - Đã đạt mục tiêu. Nơi gọi truyền vào vì `percent` đã làm tròn (99,6 thành 100).
+ * @param {string} color - Màu của hũ (nắp và nhãn phần trăm)
+ * @param {number} width - Bề ngang khi vẽ (px), khung hình tỉ lệ 92:114
+ * @param {number} height - Chiều cao khi vẽ (px)
+ * @param {boolean} showPercent - Hiện nhãn % (tắt ở hình nhỏ cạnh tên hũ)
  */
 export const JarGlassGraphic = React.memo(function JarGlassGraphic({
   percent = 0,
+  completed = percent >= 100,
   color = '#5356F1',
-  icon = '🫙',
-  width = 84,
-  height = 100,
+  width = 68,
+  height = 84,
   showPercent = true
 }) {
+  const clipId = `jar-clip-${useId().replace(/[^\w-]/g, '')}`;
   const clampedPercent = Math.max(0, Math.min(100, Number(percent) || 0));
-
-  // Liquid height within the glass jar body (y from 32 to 92 -> total inner height = 60)
-  const innerHeight = 60;
-  const liquidH = Math.round((clampedPercent / 100) * innerHeight);
-  const liquidY = 92 - liquidH;
+  // Chưa đạt mục tiêu thì luôn chừa một chỗ, để không lẫn với hũ đã đầy.
+  const maxCoins = completed ? COIN_SLOTS.length : COIN_SLOTS.length - 1;
+  const coinCount = clampedPercent > 0
+    ? Math.min(maxCoins, Math.max(1, Math.round((clampedPercent / 100) * COIN_SLOTS.length)))
+    : 0;
 
   return (
     <div
@@ -35,134 +44,27 @@ export const JarGlassGraphic = React.memo(function JarGlassGraphic({
       <svg className="jar-glass-graphic-wrapper__svg--box"
         width={width}
         height={height}
-        viewBox="0 0 100 120"
+        viewBox="14 20 92 114"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-       
+        focusable="false"
       >
         <defs>
-          {/* Jar Body Clip Path for Liquid */}
-          <clipPath id={`jar-clip-${clampedPercent}-${color.replace('#', '')}`}>
-            <path d="M22 36C22 34 24 32 26 32H74C76 32 78 34 78 36V82C78 90 72 96 64 96H36C28 96 22 90 22 82V36Z" />
-          </clipPath>
-
-          {/* Liquid Gradient */}
-          <linearGradient id={`liquid-grad-${color.replace('#', '')}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.85" />
-            <stop offset="100%" stopColor={color} stopOpacity="1" />
-          </linearGradient>
-
-          {/* Glass Reflection Gradient */}
-          <linearGradient id="glass-reflection" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.5" />
-            <stop offset="30%" stopColor="#FFFFFF" stopOpacity="0.1" />
-            <stop offset="70%" stopColor="#FFFFFF" stopOpacity="0" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.3" />
-          </linearGradient>
-
-          {/* Lid Metallic Gradient */}
-          <linearGradient id="lid-grad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#E2E8F0" />
-            <stop offset="50%" stopColor="#FFFFFF" />
-            <stop offset="100%" stopColor="#CBD5E1" />
-          </linearGradient>
+          <clipPath id={clipId}><path d={BODY} /></clipPath>
         </defs>
-
-        {/* Jar Soft Drop Shadow */}
-        <ellipse cx="50" cy="98" rx="30" ry="7" fill="rgba(15, 23, 42, 0.08)" />
-
-        {/* 1. Jar Glass Back Body */}
-        <path
-          d="M22 36C22 34 24 32 26 32H74C76 32 78 34 78 36V82C78 90 72 96 64 96H36C28 96 22 90 22 82V36Z"
-          fill="#F8FAFC"
-          fillOpacity="0.75"
-        />
-
-        {/* 2. Liquid Layer (Clipped to Jar Body) */}
-        {liquidH > 0 && (
-          <g clipPath={`url(#jar-clip-${clampedPercent}-${color.replace('#', '')})`}>
-            {/* Liquid Fill */}
-            <rect
-              x="20"
-              y={liquidY}
-              width="60"
-              height={liquidH + 6}
-              fill={`url(#liquid-grad-${color.replace('#', '')})`}
-            />
-
-            {/* Liquid Top Wave / Surface Curve */}
-            <ellipse
-              cx="50"
-              cy={liquidY}
-              rx="28"
-              ry="4"
-              fill="#FFFFFF"
-              fillOpacity="0.35"
-            />
-
-            {/* Rising Bubbles */}
-            {liquidH > 18 && (
-              <>
-                <circle cx="36" cy={liquidY + 12} r="2" fill="#FFFFFF" fillOpacity="0.5" />
-                <circle cx="62" cy={liquidY + 16} r="2.5" fill="#FFFFFF" fillOpacity="0.4" />
-                <circle cx="48" cy={liquidY + 24} r="1.5" fill="#FFFFFF" fillOpacity="0.6" />
-              </>
-            )}
-          </g>
-        )}
-
-        {/* 3. Center Icon / Emoji Inside Jar */}
-        <text className="jar-glass-graphic-wrapper__text--box"
-          x="50"
-          y="70"
-          fontSize="22"
-          textAnchor="middle"
-          dominantBaseline="central"
-         
-        >
-          {icon || '🫙'}
-        </text>
-
-        {/* 4. Glass Highlights & Outer Outline */}
-        <path
-          d="M22 36C22 34 24 32 26 32H74C76 32 78 34 78 36V82C78 90 72 96 64 96H36C28 96 22 90 22 82V36Z"
-          fill="url(#glass-reflection)"
-          stroke="#CBD5E1"
-          strokeWidth="2"
-        />
-
-        {/* Left Vertical Glass Light Reflection Stripe */}
-        <path
-          d="M26 38C26 38 27 55 27 75C27 82 28 86 32 90"
-          stroke="#FFFFFF"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeOpacity="0.75"
-        />
-
-        {/* 5. Jar Neck & Ring */}
-        <path
-          d="M28 26C28 24.5 29.5 23 31 23H69C70.5 23 72 24.5 72 26V32H28V26Z"
-          fill="#F1F5F9"
-          stroke="#CBD5E1"
-          strokeWidth="1.5"
-        />
-
-        {/* 6. Jar Lid */}
-        <rect
-          x="26"
-          y="18"
-          width="48"
-          height="7"
-          rx="3.5"
-          fill="url(#lid-grad)"
-          stroke="#94A3B8"
-          strokeWidth="1.5"
-        />
-        {/* Lid Groove Lines */}
-        <line x1="38" y1="20" x2="38" y2="23" stroke="#94A3B8" strokeWidth="1" strokeLinecap="round" />
-        <line x1="50" y1="20" x2="50" y2="23" stroke="#94A3B8" strokeWidth="1" strokeLinecap="round" />
-        <line x1="62" y1="20" x2="62" y2="23" stroke="#94A3B8" strokeWidth="1" strokeLinecap="round" />
+        <path d={BODY} fill={GLASS} />
+        <g clipPath={`url(#${clipId})`}>
+          {COIN_SLOTS.slice(0, coinCount).map(([x, y]) => (
+            <g key={`${x}-${y}`}>
+              <circle cx={x} cy={y} r="10.4" fill={JERRY_GOLD} stroke={JERRY_INK} strokeWidth="3" />
+              <circle cx={x} cy={y} r="4.8" stroke={COIN_RING} strokeWidth="2" />
+            </g>
+          ))}
+        </g>
+        <path d={clampedPercent > 0 ? 'M32 62V92' : 'M32 62V78'} stroke="#FFFFFF" strokeWidth="5" strokeLinecap="round" opacity=".9" />
+        <path d={BODY} stroke={JERRY_INK} strokeWidth="4.6" strokeLinejoin="round" />
+        <rect x="27" y="26" width="66" height="21" rx="7" fill={color} stroke={JERRY_INK} strokeWidth="4.6" />
+        <path d="M36 33.5H66" stroke="#FFFFFF" strokeWidth="3.4" strokeLinecap="round" opacity=".55" />
       </svg>
 
       {/* Floating Percentage Badge on top-right */}
