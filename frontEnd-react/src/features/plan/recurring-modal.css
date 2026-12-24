@@ -1,68 +1,238 @@
 /* Kế hoạch — hộp thoại khoản định kỳ
    (tách từ assets/css/dialogs.css — đợt 4; từ đợt 17E tải cùng chunk PlanView, thứ tự chốt ở PlanView.jsx) */
 
-/* ── Recurring Modal Custom Themed Selects & Dropdowns ── */
-
-.modal-custom-dropdown-wrap {
-  position: relative;
-  width: 100%;
+/* ── Tờ hoá đơn: tên, số tiền, ba kỳ tới ──
+   Giấy kem, nét mực và đồng xu giữ một màu ở mọi giao diện, như tờ dự báo ở Trang chủ (features/forecast/forecast.css). */
+.recurring-bill {
+  flex: none;
+  color: #10281C;
 }
 
-.modal-custom-dropdown-btn {
+.recurring-bill__paper {
+  display: grid;
+  gap: 7px;
+  padding: 11px 16px 10px;
+  border: solid #10281C;
+  border-width: 2.5px 2.5px 0;
+  border-radius: 6px 6px 0 0;
+  background: #F5F1E3;
+}
+
+.recurring-bill__edge {
+  display: block;
   width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 14px;
-  /* Cùng nền / viền với ô nhập bên cạnh (từ khi bỏ khung nhóm, 7d) */
-  background: var(--field-bg);
-  border: 1px solid var(--field-border);
-  border-radius: var(--radius-md, 10px);
-  color: var(--text-primary, #173126);
-  font-family: var(--font-sans);
-  font-size: var(--font-base);
+  height: 12px;
+  margin-top: -0.5px; /* không hở một vệt nền giữa tờ giấy và mép răng cưa */
+}
+
+.recurring-bill__edge path {
+  fill: #F5F1E3;
+  stroke: #10281C;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.recurring-bill__field label {
+  display: block;
+  color: #4B5F53;
+  font-size: var(--font-xs);
   font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
-  outline: none;
+  line-height: 1.35;
 }
 
-.modal-custom-dropdown-btn:hover,
-.modal-custom-dropdown-btn.is-open {
-  background: var(--color-surface, #ffffff);
-  border-color: var(--color-brand-700, #4F46E5);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
-}
-
-.dropdown-btn-content {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.dropdown-outline-icon {
-  color: var(--color-link);
-  flex-shrink: 0;
-}
-
-.dropdown-btn-text {
-  white-space: nowrap;
-  overflow: hidden;
+.recurring-bill__field input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px dashed rgba(16, 40, 28, 0.4);
+  border-radius: 0;
+  background: none;
+  color: #10281C;
+  caret-color: #10281C;
+  font-family: var(--font-sans);
+  font-size: var(--font-xl);
+  font-weight: 700;
   text-overflow: ellipsis;
+  scroll-margin-block: 32px 12px;
 }
 
-.dropdown-chevron-icon {
-  color: var(--text-muted, #8A98A9);
-  transition: transform var(--dur-fast) ease;
-  flex-shrink: 0;
+.recurring-bill__field input::placeholder {
+  color: #5F6F64;
+  font-weight: 500;
+  opacity: 1;
 }
 
-.modal-custom-dropdown-btn.is-open .dropdown-chevron-icon {
-  transform: rotate(180deg);
+/* Dòng đang viết: nét đứt thành nét mực liền, giấy ửng vàng như tô bút dạ. */
+.recurring-bill__field input:focus,
+.recurring-bill__field input[data-keypad="open"] {
+  outline: none;
+  border-bottom: 2px solid #10281C;
+  background: linear-gradient(to top, rgba(240, 180, 59, 0.42), rgba(240, 180, 59, 0) 75%);
+  box-shadow: none;
 }
 
+.recurring-bill__field input[aria-invalid="true"] {
+  border-bottom: 2px solid #B3261E;
+}
+
+.recurring-bill__field .form-field-error {
+  color: #B3261E;
+}
+
+.recurring-bill__amount {
+  position: relative;
+  display: block;
+}
+
+.recurring-bill__field--amount input {
+  height: 48px;
+  padding-right: 28px;
+  font-size: var(--font-6xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.recurring-bill__amount b {
+  position: absolute;
+  right: 2px;
+  bottom: 11px;
+  color: #4B5F53;
+  font-size: var(--font-2xl);
+  font-weight: 800;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+/* Mỗi kỳ một đồng xu trên cùng một đường mực; còn kỳ sau nữa thì đường mực chấm tiếp. */
+.recurring-bill__periods {
+  display: flex;
+  margin: 5px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recurring-bill__periods li {
+  position: relative;
+  flex: 0 0 33.333%;
+  padding-top: 25px;
+  font-size: var(--font-xs);
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.recurring-bill__periods li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid #10281C;
+  border-radius: 50%;
+}
+
+.recurring-bill__periods li:first-child::before {
+  background: radial-gradient(circle, #F0B43B 3px, #B9770F 3.5px 4.5px, #F0B43B 5px);
+}
+
+.recurring-bill__periods li:not(:last-child)::after,
+.recurring-bill__periods.has-more li:last-child::after {
+  content: '';
+  position: absolute;
+  top: 8.75px;
+  left: 20px;
+  right: 0;
+  height: 2.5px;
+  background: #10281C;
+}
+
+.recurring-bill__periods.has-more li:last-child::after {
+  left: 26px;
+  right: auto;
+  width: 32px;
+  background: radial-gradient(circle, #10281C 1.25px, transparent 1.6px) 0 0 / 8px 2.5px repeat-x;
+}
+
+.recurring-bill__none {
+  margin: 5px 0 0;
+  color: #4B5F53;
+  font-size: var(--font-sm);
+  line-height: 42px;
+}
+
+/* ── Danh sách trường (kiểu dòng: components/ui/list-rows.css) ── */
+.recurring-rows {
+  --list-row-height: 48px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.recurring-rows .txn-row:first-child { border-radius: 13px 13px 0 0; }
+.recurring-rows .txn-row:last-child { border-radius: 0 0 13px 13px; }
+.recurring-rows .txn-row__icon { color: var(--color-link); }
+
+/* Dưới 16px thì iPhone tự phóng to trang khi chạm vào ô (cùng điều kiện với .txn-input). */
+@media (max-width: 900px), (pointer: coarse) {
+  .recurring-rows .txn-row__value,
+  .recurring-rows .txn-row__input {
+    font-size: var(--font-lg);
+  }
+}
+
+.recurring-rows .txn-row__input--note {
+  height: 46px;
+}
+
+/* Ngày và mũi tên thẳng cột với các dòng còn lại; vùng chạm của mũi tên rộng 44px. */
+.recurring-rows .calt-date-picker--row .calt-date-input.txn-row__input {
+  padding-right: 26px;
+}
+
+/* Không nền: nút rộng 44px chồm lên chữ số cuối của ngày. Dòng đang mở đã có nền riêng. */
+.recurring-rows .txn-row .calt-date-picker--row .calt-date-toggle {
+  right: -14px;
+  width: 44px;
+  height: 44px;
+  background: none;
+}
+
+/* Lỗi hoặc lời nhắc của dòng ngay phía trên, thẳng hàng với nhãn */
+.recurring-row-note {
+  margin: -4px 14px 10px 44px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-xs);
+  line-height: 1.4;
+}
+
+.form-field-error.recurring-row-note {
+  color: var(--color-danger);
+}
+
+.recurring-term-toggle {
+  justify-content: flex-start;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+/* Công tắc tự có vòng focus, không tô nền cả dòng như ô nhập. */
+.recurring-term-toggle:focus-within {
+  background: var(--color-surface);
+}
+
+.recurring-term-copy {
+  flex: 1;
+}
+
+.recurring-term-copy strong {
+  font-weight: inherit;
+}
+
+/* ── Bảng chọn của các dòng ── */
 .modal-custom-dropdown-menu {
   position: absolute;
   top: calc(100% + 6px);
@@ -116,10 +286,10 @@
   min-width: 0;
 }
 
-.wallet-dropdown-text-group {
-  display: flex;
-  flex-direction: column;
+.dropdown-item-text {
+  display: grid;
   gap: 1px;
+  min-width: 0;
 }
 
 .dropdown-item-label {
@@ -228,147 +398,17 @@
   cursor: pointer;
 }
 
-/* ── Lưới 2 cột, công tắc kỳ hạn (vỏ và nhãn trường: form-dialog-shell.css) ── */
-
-.recurring-form-grid-2col {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.recurring-term-control {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.recurring-term-toggle {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 58px;
-  padding: 10px 12px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md, 10px);
-  cursor: pointer;
-}
-
-.recurring-term-toggle:hover,
-.recurring-term-toggle:focus-within {
-  border-color: var(--color-link);
-}
-
-.recurring-term-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-xs);
-  line-height: 1.35;
-}
-
-.recurring-term-copy strong {
-  color: var(--color-text);
-  font-size: var(--font-sm);
-  font-weight: 650;
-}
-
-.recurring-term-toggle input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-}
-
-.recurring-term-switch {
-  position: relative;
-  display: inline-block;
-  width: 42px;
-  height: 24px;
-  flex: 0 0 42px;
-  border-radius: 99px;
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-neutral-bg);
-  transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease;
-}
-
-.recurring-term-switch::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-sm);
-  transition: transform var(--dur-fast) ease;
-}
-
-.recurring-term-toggle input:checked + .recurring-term-switch {
-  background: var(--color-brand-700);
-  border-color: var(--color-brand-700);
-}
-
-.recurring-term-toggle input:checked + .recurring-term-switch::after {
-  transform: translateX(18px);
-}
-
-.recurring-term-toggle input:focus-visible + .recurring-term-switch {
-  outline: 2px solid var(--color-link);
-  outline-offset: 3px;
-}
-
-.recurring-term-date-field {
-  max-width: calc(50% - 6px);
-}
-
-.recurring-term-hint {
-  color: var(--color-text-muted);
-  font-size: var(--font-xs);
-}
-
-@media (max-width: 520px) {
-  .recurring-form-grid-2col {
-    grid-template-columns: 1fr;
+@media (pointer: coarse) {
+  .recurring-modal-type-toggle .txn-type-btn,
+  .modal-dropdown-item,
+  .dropdown-add-cat-btn,
+  .dropdown-add-cat-input,
+  .dropdown-cat-confirm-btn,
+  .dropdown-cat-cancel-btn {
+    min-height: 44px;
   }
 
-  .recurring-term-date-field {
-    max-width: none;
+  .dropdown-add-cat-input {
+    font-size: var(--font-lg);
   }
 }
-
-/* ── Đợt 10 (FORM-10): phần ghi chú gập mặc định ── */
-.recurring-notes-toggle {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  padding: 0 12px;
-  border: 1px dashed var(--color-border-strong, var(--color-border));
-  border-radius: var(--radius-md, 12px);
-  background: none;
-  color: var(--color-text);
-  font: 600 var(--font-sm) var(--font-sans);
-  cursor: pointer;
-  text-align: left;
-}
-
-.recurring-notes-toggle:hover {
-  border-color: var(--color-link);
-}
-
-.recurring-notes-chevron {
-  margin-left: auto;
-  color: var(--color-text-secondary);
-  font-size: var(--font-lg);
-  line-height: 1;
-}
-
