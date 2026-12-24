@@ -7,6 +7,7 @@ import { useTranslation } from '../../../i18n/useTranslation';
 import { jarsManagementText } from '../jarsManagementCopy';
 import '../jars-shell.css';
 import { JarEstimate } from './JarEstimate';
+import { JerryScatter } from './JerryScatter';
 import { DeferredJarGlassGraphic } from './DeferredJarGlassGraphic';
 
 export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, handleDelete, handleDeposit, handleEdit, handleOpenDetail, handleWithdraw, isLoading, jarStatuses, jars, menuTriggerRef, setActiveMenuJarId, viewMode, visibleJars }) {
@@ -193,10 +194,12 @@ export function JarsGridView({ activeMenuJarId, deletingJarId, handleCreateNew, 
         );
       })}
 
-      {/* Ô "Tạo hũ mới": thẻ viền đứt nằm ngang, Jerry nấp sau mép trên. */}
+      {/* Ô "Tạo hũ mới": thẻ viền đứt. Màn hẹp có Jerry nấp sau mép trên; bố cục hai cột, ô cao bằng thẻ hũ,
+          được lát kín Jerry nét chìm. */}
       <div className="jars-add-tile jerry-peek-wrap">
         <JerryPeek />
         <button type="button" className="jar-card-add-new jerry-peek-card" onClick={handleCreateNew}>
+          <JerryScatter />
           <svg className="jar-card-add-coin" viewBox="0 0 48 48" width="48" height="48" fill="none" aria-hidden="true" focusable="false">
             <circle cx="24" cy="24" r="21" fill={JERRY_GOLD} stroke={JERRY_INK} strokeWidth="3" />
             <path d="M24 15V33M15 24H33" stroke={JERRY_INK} strokeWidth="3.6" strokeLinecap="round" />

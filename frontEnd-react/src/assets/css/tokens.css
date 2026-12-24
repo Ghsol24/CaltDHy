@@ -423,6 +423,7 @@
   --txn-row-wallet-bg: var(--color-surface-muted);
   /* Hũ tiết kiệm */
   --jar-add-bg: var(--color-surface, #FFFFFF);
+  --jar-add-jerry-opacity: 0.3; /* độ rõ của Jerry nét chìm trong ô Tạo hũ mới */
   --jar-add-border: var(--color-border, #CBD5E1);
   --jar-add-hover-bg: rgba(83, 86, 241, 0.03);
   --jar-add-hover-border: var(--color-brand-600, #5356F1);
@@ -729,6 +730,7 @@ html.dark-theme {
   --txn-row-wallet-bg: rgba(255, 255, 255, .045);
   /* Hũ tiết kiệm */
   --jar-add-bg: rgba(255, 255, 255, 0.02);
+  --jar-add-jerry-opacity: 0.55; /* nét mảnh trên nền đen cần đậm hơn mới thấy */
   --jar-add-border: rgba(255, 255, 255, 0.12);
   --jar-add-hover-bg: rgba(99, 102, 241, 0.06);
   --jar-add-hover-border: rgba(99, 102, 241, 0.6);

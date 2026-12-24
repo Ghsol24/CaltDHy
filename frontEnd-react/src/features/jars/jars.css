@@ -918,7 +918,8 @@
 }
 
 
-/* Ô "Tạo hũ mới": thẻ nằm ngang viền đứt, Jerry nấp sau mép trên (.jerry-peek-wrap). */
+/* Ô "Tạo hũ mới": thẻ nằm ngang viền đứt, Jerry nấp sau mép trên (.jerry-peek-wrap).
+   Bố cục hai cột (.is-split) đổi sang Jerry nét chìm lát kín trong thẻ. */
 .jars-add-tile {
   display: flex;
   flex-direction: column;
@@ -949,7 +950,12 @@
   box-shadow: var(--jar-add-hover-shadow);
 }
 
+.jar-card-add-coin,
+.jar-card-add-text { position: relative; }
+
 .jar-card-add-coin { flex: none; }
+
+.jerry-scatter { display: none; }
 
 .jar-card-add-text {
   display: flex;
@@ -1856,6 +1862,38 @@
 .jars-layout.is-split .jars-grid-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Ô "Tạo hũ mới" chỉ lấp chỗ trống cuối hàng (nút chính đã ở đầu trang). */
 .jars-layout.is-split .jars-add-tile:nth-child(odd) { display: none; }
+
+.jars-layout.is-split .jars-add-tile { padding-top: 0; }
+.jars-layout.is-split .jars-add-tile .jerry-peek { display: none; }
+.jars-layout.is-split .jar-card-add-new { overflow: hidden; }
+
+.jars-layout.is-split .jerry-scatter {
+  display: block;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 672px;
+  height: 448px;
+  transform: translate(-50%, -50%);
+  color: var(--color-text-muted);
+  opacity: var(--jar-add-jerry-opacity);
+  pointer-events: none;
+}
+
+/* Chữ nằm trên nền có nét vẽ: viền màu nền quanh chữ cho dễ đọc. */
+.jars-layout.is-split .jar-card-add-text {
+  text-shadow: 0 0 4px var(--color-surface), 0 0 6px var(--color-surface), 0 0 10px var(--color-surface);
+}
+
+.jerry-scatter__head {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  transform: rotate(var(--turn));
+}
+
+.jerry-scatter__head > svg { display: block; width: 100%; height: auto; }
 
 .jars-layout.is-split .jar-card-heading .jar-graphic-deferred-host,
 .jars-layout.is-split .jar-card-heading .jar-glass-graphic-wrapper {
