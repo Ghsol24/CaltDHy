@@ -992,7 +992,7 @@
 
 .debts-pay-grid {
   display: grid;
-  grid-template-columns: minmax(150px, 0.9fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(170px, 0.9fr) minmax(0, 1.1fr);
   gap: 0 12px;
 }
 
