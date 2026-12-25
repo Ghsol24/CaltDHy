@@ -859,11 +859,12 @@ html.is-resizing-sidebar .app-sidebar-nav {
     gap: 4px;
     padding: 6px;
     position: relative;
+    isolation: isolate;
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-full, 999px);
-    background: color-mix(in srgb, var(--color-surface) 52%, transparent);
-    -webkit-backdrop-filter: blur(12px) saturate(200%);
-    backdrop-filter: blur(12px) saturate(200%);
+    background: var(--glass-bg);
+    -webkit-backdrop-filter: var(--glass-pill-filter);
+    backdrop-filter: var(--glass-pill-filter);
     box-shadow: var(--glass-shadow), var(--glass-rim);
   }
 
@@ -937,9 +938,9 @@ html.is-resizing-sidebar .app-sidebar-nav {
    dưới con trỏ không bật hiệu ứng hover / mouseenter liên tục. Dừng cuộn 150ms là trở lại. */
 @media (min-width: 901px) {
   html[data-scrolling] .tb-right {
-    background: color-mix(in srgb, var(--color-surface) 58%, transparent);
-    -webkit-backdrop-filter: blur(8px) saturate(180%);
-    backdrop-filter: blur(8px) saturate(180%);
+    background: var(--glass-scroll-bg);
+    -webkit-backdrop-filter: var(--glass-scroll-filter);
+    backdrop-filter: var(--glass-scroll-filter);
   }
 }
 

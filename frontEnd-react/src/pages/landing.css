@@ -600,6 +600,8 @@ html.green-theme .landing-page {
 }
 
 .lp-glass-pill {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -607,10 +609,34 @@ html.green-theme .landing-page {
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-full);
   background: var(--glass-bg);
-  -webkit-backdrop-filter: var(--glass-filter);
-  backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-shadow), var(--glass-highlight);
+  -webkit-backdrop-filter: var(--glass-pill-filter);
+  backdrop-filter: var(--glass-pill-filter);
+  box-shadow: var(--glass-shadow), var(--glass-rim);
   min-width: 0;
+}
+
+.lp-glass-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass-sheen);
+  pointer-events: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lp-glass-pill {
+    background: var(--color-surface);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .lp-glass-pill {
+    background: var(--color-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 .lp-glass-add {
@@ -634,7 +660,7 @@ html.green-theme .landing-page {
   height: 32px;
   padding: 0 11px;
   border-right: 1px solid var(--glass-border);
-  color: var(--text-secondary);
+  color: var(--color-text);
   font-size: var(--font-xs);
   font-weight: 500;
   white-space: nowrap;
@@ -646,7 +672,7 @@ html.green-theme .landing-page {
   gap: 7px;
   height: 32px;
   padding: 0 11px 0 2px;
-  color: var(--text-primary);
+  color: var(--color-text);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
