@@ -16,7 +16,7 @@ const { PUBLIC_USER_FIELDS, publicPreferences, publicUser } = require('../utils/
 const { DEFAULT_SIDEBAR_PINNED_GROUPS, validPreferencesUpdate, preferenceUpdateFields } = require('../utils/cashFlowPreferences');
 const PushSubscription = require('../models/PushSubscription');
 const { validPushEndpoint, vapidConfig } = require('../utils/webPush');
-const { applyReminderChoice } = require('../utils/reminders');
+const { applyReminderChoice, reminderStatus } = require('../utils/reminders');
 const totp = require('../utils/totp');
 const { passwordHashCost } = require('../utils/passwordHash');
 const { runWithMoneyLock } = require('../utils/financialRequest');
@@ -427,13 +427,15 @@ router.post('/email-reminders', async (req, res) => {
 });
 
 // Thông báo đẩy: khóa công khai để trình duyệt đăng ký, và danh sách thiết bị của tài khoản.
+// Chỉ đưa khóa khi máy chủ thật sự gửi: đăng ký thiết bị mà không gửi là lời hứa suông.
 router.get('/push-config', protect, (req, res) => {
-    res.json({ success: true, publicKey: vapidConfig()?.publicKey || null });
+    const status = reminderStatus();
+    res.json({ success: true, publicKey: status.push ? vapidConfig().publicKey : null, emailReminders: status.email });
 });
 router.post('/push-subscriptions', protect, async (req, res) => {
     try {
         const endpoint = req.body?.endpoint;
-        if (!vapidConfig()) return res.status(503).json({ success: false, message: 'Thông báo đẩy chưa được cấu hình.' });
+        if (!reminderStatus().push) return res.status(503).json({ success: false, message: 'Thông báo đẩy chưa được cấu hình.' });
         if (!validPushEndpoint(endpoint)) return res.status(400).json({ success: false, message: 'Thiết bị đăng ký thông báo không hợp lệ.' });
         const mine = await PushSubscription.find({ userId: req.user.id }).sort({ createdAt: 1 }).select('endpoint').lean();
         if (!mine.some(item => item.endpoint === endpoint)) {

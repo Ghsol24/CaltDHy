@@ -95,12 +95,20 @@ Múi giờ nghiệp vụ của ứng dụng cố định là giờ Việt Nam (`
 
 **Cách chạy hiện tại.** Tiến trình web tự kiểm tra bằng `setInterval` mỗi 10 phút (`server.js`). Thông báo đẩy "hôm nay chưa ghi gì" gửi từ giờ người dùng chọn; email chỉ gửi từ 08:00 giờ Việt Nam. Cả hai tự chống gửi trùng nên chạy nhiều lần hoặc nhiều instance vẫn an toàn. Điều kiện:
 
-- Phải đặt `REMINDERS_ENABLED=true` trên dịch vụ web. Mặc định (và trong `render.yaml`) biến này không bật nên không có nhắc nhở nào được gửi.
+- Phải đặt `REMINDERS_ENABLED=true` trên dịch vụ web (hoặc `external` khi dùng lịch ngoài, xem dưới). Mặc định (và trong `render.yaml`) biến này không bật nên không có nhắc nhở nào được gửi.
 - `setInterval` chỉ chạy khi tiến trình đang thức. Render Free cho dịch vụ web ngủ sau khoảng 15 phút không có truy cập, nên cần dịch vụ ping bên ngoài gọi `/api/health` khoảng 10 phút một lần để giữ server thức. Dịch vụ ping hiện có của dự án đảm nhiệm việc này; nếu ngừng ping thì nhắc nhở ngừng theo.
 - Render Free có 750 giờ instance mỗi tháng và một dịch vụ chạy liên tục 31 ngày tốn 744 giờ, nên chỉ vừa đủ cho **một** dịch vụ chạy không nghỉ. Không thêm dịch vụ Free thứ hai trong cùng workspace nếu cần giữ server thức cả tháng.
-- Email còn cần cấu hình gửi email (Brevo/Gmail); thông báo đẩy cần cặp khóa VAPID. Thiếu phần nào thì phần đó bị bỏ qua.
+- Email còn cần cấu hình gửi email (Brevo/Gmail); thông báo đẩy cần cặp khóa VAPID. Thiếu phần nào thì phần đó bị bỏ qua, và Cài đặt > Thông báo khóa công tắc tương ứng kèm ghi chú "chưa dùng được trên máy chủ này" (công tắc đang bật vẫn tắt được).
 
-**Nếu bỏ dịch vụ ping.** Tắt `REMINDERS_ENABLED` (để trống/`false`) và chạy `node backEnd/server/scripts/send-reminders.js` theo lịch ngoài, cần `MONGODB_URI` và cấu hình email/VAPID trong môi trường chạy:
+**Kiểm tra nhắc nhở đang bật.** Sau mỗi lần deploy hoặc đổi biến môi trường:
+
+1. Trong log của dịch vụ web, tìm dòng in lúc khởi động. Đúng một trong ba dạng: `[reminders] on email=yes push=yes`, `[reminders] external email=yes push=yes` hoặc `[reminders] off`. `email=no` là thiếu cấu hình gửi email; `push=no` là thiếu hoặc sai khóa VAPID (hay không xác định được `VAPID_SUBJECT`). Dòng này không in giá trị cấu hình nào.
+2. Đăng nhập app, mở Cài đặt > Thông báo: không có ghi chú "chưa dùng được trên máy chủ này".
+3. Khi soát biến trên trang Environment của Render, bấm **"Show more"**: trang cắt bớt danh sách, nên biến đã có hoặc còn thiếu dễ bị nhìn nhầm.
+
+Các bước trên chỉ xác nhận cấu hình có mặt, không chứng minh thư hay thông báo đã tới nơi.
+
+**Nếu bỏ dịch vụ ping.** Đặt `REMINDERS_ENABLED=external` trên dịch vụ web (web không tự hẹn giờ nhưng app vẫn cho bật nhắc; để trống/`false` thì app báo là chưa dùng được) và chạy `node backEnd/server/scripts/send-reminders.js` theo lịch ngoài, cần `MONGODB_URI` và cấu hình email/VAPID trong môi trường chạy. Dịch vụ web cũng phải giữ cấu hình email/VAPID, vì app dựa vào đó để cho bật công tắc:
 
 - chạy mỗi giờ để thông báo đẩy đúng giờ từng người chọn;
 - ngoài khung 08:00 giờ Việt Nam thì thêm `--push-only` (email vẫn tự chặn trùng nhưng không nên gửi trước 08:00);
