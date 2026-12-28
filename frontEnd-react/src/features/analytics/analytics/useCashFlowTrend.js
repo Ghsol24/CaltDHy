@@ -87,7 +87,7 @@ export function useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefa
       await setCashFlowView(patch);
       if (typeof patch.excludeRecurring === 'boolean') {
         const { count, amount } = recurringFilterSummary;
-        addToast({ dedupeKey: 'analytics-recurring-filter', type: 'info', duration: 3000,
+        addToast({ dedupeKey: 'analytics-recurring-filter', type: 'info',
           message: count === 0 ? t('analytics.recurringEmptyToast')
             : t(patch.excludeRecurring ? 'analytics.recurringExcludedToast' : 'analytics.recurringIncludedToast', {
                 count, amount: formatCurrency(amount, { locale: lang }),

@@ -450,8 +450,7 @@ export function TransactionModal() {
           close();
           addToast({
             type: 'success',
-            message: t('transaction.updated', { category: label(category), amount: formatCurrency(numAmount) }),
-            duration: 4000
+            message: t('transaction.updated', { category: label(category), amount: formatCurrency(numAmount) })
           });
         }
       } else {
@@ -473,8 +472,7 @@ export function TransactionModal() {
                     undoAddTransaction(createdTxn.id);
                   }
                 }
-              : null,
-            duration: 5000
+              : null
           });
         }
       }

@@ -141,8 +141,7 @@ export function TransferModal({ isOpen, onClose, initialFromWalletId = null }) {
       onClose();
       addToast({
         type: 'success',
-        message: `Đã chuyển ${formatCurrency(cleanAmount)} từ ${fromWallet?.name || 'ví'} sang ${toWallet?.name || 'ví'}.`,
-        duration: 4500
+        message: `Đã chuyển ${formatCurrency(cleanAmount)} từ ${fromWallet?.name || 'ví'} sang ${toWallet?.name || 'ví'}.`
       });
     } catch (err) {
       setIsSubmitting(false);

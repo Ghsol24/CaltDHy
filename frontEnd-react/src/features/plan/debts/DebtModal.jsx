@@ -71,7 +71,6 @@ export function DebtModal({ debt, presetPerson = '', personNames, onClose, onSav
       addToast({
         type: 'success',
         message: isEdit ? t('debts.toast.updated') : t('debts.toast.created', { name: saved.person }),
-        duration: 3500,
       });
       onSaved?.(saved);
       onClose();
