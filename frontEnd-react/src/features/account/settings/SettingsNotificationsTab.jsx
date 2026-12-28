@@ -36,6 +36,7 @@ export function SettingsNotificationsTab({ activeTab }) {
   const user = useAuthStore((state) => state.user);
   const updatePreferences = useAuthStore((state) => state.updatePreferences);
   const addToast = useToastStore((state) => state.addToast);
+  const dismissToast = useToastStore((state) => state.dismissToast);
   const [saving, setSaving] = useState('');
   const [support, setSupport] = useState(() => pushSupport());
   const [deviceOn, setDeviceOn] = useState(false);
@@ -68,8 +69,12 @@ export function SettingsNotificationsTab({ activeTab }) {
     if (saving) return false;
     setSaving(key);
     // Lưu kèm ngôn ngữ đang dùng để email nhắc gửi đúng ngôn ngữ đó.
-    try { await updatePreferences({ notifications: { ...notifications, locale: lang } }); return true; }
-    catch (error) { addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save') }); return false; }
+    try {
+      await updatePreferences({ notifications: { ...notifications, locale: lang } });
+      dismissToast('notification-settings');
+      return true;
+    }
+    catch (error) { addToast({ type: 'error', dedupeKey: 'notification-settings', message: getUserErrorMessage(error, 'error.save') }); return false; }
     finally { setSaving(''); }
   };
 
@@ -86,7 +91,7 @@ export function SettingsNotificationsTab({ activeTab }) {
     setSaving('daily');
     let outcome;
     try { outcome = await enablePushOnThisDevice(pushCopy); }
-    catch (error) { addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save') }); outcome = 'error'; }
+    catch (error) { addToast({ type: 'error', dedupeKey: 'notification-settings', message: getUserErrorMessage(error, 'error.save') }); outcome = 'error'; }
     finally { setSaving(''); }
     setSupport(pushSupport());
     if (outcome !== 'enabled') {
