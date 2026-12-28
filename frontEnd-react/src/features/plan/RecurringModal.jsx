@@ -238,12 +238,13 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
       const updatedList = [...syncedExpenseCategories, newCategoryObj];
       try { await setExpenseCategories(updatedList); }
       catch (error) {
-        addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save') });
+        addToast({ type: 'error', dedupeKey: 'recurring-add-category', message: getUserErrorMessage(error, 'error.save') });
         return;
       }
       setCategory(trimmed);
       addToast({
         type: 'success',
+        dedupeKey: 'recurring-add-category',
         message: `Đã thêm danh mục mới "${trimmed}" vào hệ thống.`
       });
     }

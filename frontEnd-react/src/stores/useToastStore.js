@@ -115,6 +115,15 @@ export const useToastStore = create((set, get) => ({
   },
 
   /**
+   * Gỡ toast theo dedupeKey: thao tác vừa làm lại được mà không có thông báo thành công để thay báo lỗi cũ
+   * @param {string} dedupeKey
+   */
+  dismissToast: (dedupeKey) => {
+    const toast = get().toasts.find((item) => item.dedupeKey === dedupeKey);
+    if (toast) get().removeToast(toast.id);
+  },
+
+  /**
    * Dừng đồng hồ của mọi toast, nhớ thời gian còn lại
    */
   pauseToasts: () => {
