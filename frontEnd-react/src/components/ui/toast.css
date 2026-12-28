@@ -264,3 +264,11 @@ body:has([aria-modal="true"]:not(.mobile-drawer)) .toast-region {
     bottom: auto;
   }
 }
+
+/* Ngăn "Giao dịch ngày" sát mép phải: nâng toast lên trên hàng nút ở chân ngăn, vì báo lỗi ở lại
+   và sẽ che đúng nút cần bấm lại. Dưới 901px toast vốn đã cao hơn hàng nút này. */
+@media (min-width: 901px) {
+  body:has(.day-drawer) .toast-region {
+    bottom: 96px;
+  }
+}

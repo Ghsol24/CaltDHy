@@ -160,9 +160,9 @@ export function AnalyticsView() {
     try {
       await spendingService.setExpectedDay(date, expected);
       setExpectedDays((days) => expected ? [...new Set([...days, date])] : days.filter((day) => day !== date));
-      dismissToast('expected-day');
+      dismissToast(`expected-day-${date}`);
     } catch (error) {
-      addToast({ type: 'error', dedupeKey: 'expected-day', message: getUserErrorMessage(error, 'analytics.unusualSaveFailed') });
+      addToast({ type: 'error', dedupeKey: `expected-day-${date}`, message: getUserErrorMessage(error, 'analytics.unusualSaveFailed') });
     } finally {
       setSavingExpectedDay('');
     }

@@ -86,7 +86,6 @@ export function DebtsTab() {
   useCommandRequest('addDebt', () => openCreate());
 
   const handleDeleteDebt = (debt, returnFocusRef) => {
-    const dedupeKey = `debt-delete-${debt.id}`;
     confirm({
       returnFocusRef,
       title: t('debts.confirm.deleteTitle'),
@@ -97,16 +96,15 @@ export function DebtsTab() {
       onConfirm: async () => {
         try {
           await deleteDebt(debt.id);
-          addToast({ type: 'success', dedupeKey, message: t('debts.toast.deleted') });
+          addToast({ type: 'success', dedupeKey: `debt-delete-${debt.id}`, message: t('debts.toast.deleted') });
         } catch (error) {
-          addToast({ type: 'error', dedupeKey, message: getUserErrorMessage(error, 'error.save') });
+          addToast({ type: 'error', dedupeKey: `debt-delete-${debt.id}`, message: getUserErrorMessage(error, 'error.save') });
         }
       },
     });
   };
 
   const handleDeletePayment = (debt, payment, returnFocusRef) => {
-    const dedupeKey = `debt-payment-delete-${payment.id}`;
     confirm({
       returnFocusRef,
       title: t('debts.confirm.paymentTitle'),
@@ -117,9 +115,9 @@ export function DebtsTab() {
       onConfirm: async () => {
         try {
           await deletePayment(debt.id, payment.id);
-          addToast({ type: 'success', dedupeKey, message: t('debts.toast.paymentDeleted') });
+          addToast({ type: 'success', dedupeKey: `debt-payment-delete-${payment.id}`, message: t('debts.toast.paymentDeleted') });
         } catch (error) {
-          addToast({ type: 'error', dedupeKey, message: getUserErrorMessage(error, 'error.save') });
+          addToast({ type: 'error', dedupeKey: `debt-payment-delete-${payment.id}`, message: getUserErrorMessage(error, 'error.save') });
         }
       },
     });
