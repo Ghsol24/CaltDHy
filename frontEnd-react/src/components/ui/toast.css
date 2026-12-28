@@ -20,6 +20,7 @@
 }
 
 .toast-item {
+  --toast-hit: 36px; /* vùng bấm của các nút; lấn vào lề của toast nên toast không cao thêm */
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -187,6 +188,7 @@
 }
 
 .toast-item__action-btn {
+  position: relative;
   background: var(--primary-light);
   color: var(--color-link);
   border: 1px solid var(--primary-border);
@@ -196,6 +198,14 @@
   font-weight: 600;
   cursor: pointer;
   transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
+}
+
+.toast-item__action-btn::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 auto;
+  height: var(--toast-hit);
+  transform: translateY(-50%);
 }
 
 .toast-item__action-btn:hover {
@@ -208,7 +218,12 @@
   border: none;
   color: var(--text-muted);
   cursor: pointer;
-  padding: 4px;
+  width: var(--toast-hit);
+  height: var(--toast-hit);
+  /* Bù phần rộng hơn hình cũ (22px); bên trái chỉ lấn hết khe 8px để không đè nút hành động. */
+  margin: calc((22px - var(--toast-hit)) / 2);
+  margin-left: max(-8px, (22px - var(--toast-hit)) / 2);
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -227,5 +242,33 @@
     bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     width: auto;
     max-width: none;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .toast-item {
+    --toast-hit: 44px;
+  }
+}
+
+/* Đang mở hộp thoại: toast nằm trên lớp phủ, kể cả hộp xác nhận lồng nhau, nhưng dưới màn phủ kín
+   (Jerry chào, đăng nhập). Điện thoại đưa toast lên đầu màn hình để không che nút ở chân tấm.
+   Sidebar trượt không tính: nó không sinh toast, và toast ở đầu màn sẽ che nút đóng của nó. */
+body:has([aria-modal="true"]:not(.mobile-drawer)) .toast-region {
+  z-index: calc(var(--z-dialog-nested) + 10);
+}
+
+@media (max-width: 599px) {
+  body:has([aria-modal="true"]:not(.mobile-drawer)) .toast-region {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+}
+
+/* Ngăn "Giao dịch ngày" sát mép phải: nâng toast lên trên hàng nút ở chân ngăn, vì báo lỗi ở lại
+   và sẽ che đúng nút cần bấm lại. Dưới 901px toast vốn đã cao hơn hàng nút này. */
+@media (min-width: 901px) {
+  body:has(.day-drawer) .toast-region {
+    bottom: 96px;
   }
 }

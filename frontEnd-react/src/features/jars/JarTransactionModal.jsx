@@ -152,12 +152,11 @@ export function JarTransactionModal({ isOpen, onClose, jar, initialAction = 'dep
           badge: copy.milestoneBadge,
           title: copy.milestoneTitle(jar.name),
           message: copy.milestoneMessage(money(targetAmount)),
-          duration: 6000,
         });
       } else {
         addToast({ type: 'success', message: isDeposit
           ? copy.depositSuccess(money(enteredAmount), jar.name)
-          : copy.withdrawSuccess(money(enteredAmount), jar.name), duration: 4000 });
+          : copy.withdrawSuccess(money(enteredAmount), jar.name) });
       }
     } catch (error) {
       setErrorMsg(getUserErrorMessage(error, 'error.save', lang));

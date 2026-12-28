@@ -130,7 +130,7 @@ export function WalletsTab() {
         setDeletingWalletId(wallet.id);
         try {
           await deleteWallet(wallet.id);
-          addToast({ type: 'success', message: `Đã xóa ví "${wallet.name}".`, duration: 4000 });
+          addToast({ type: 'success', message: `Đã xóa ví "${wallet.name}".` });
         } finally {
           setDeletingWalletId(null);
         }
@@ -152,14 +152,14 @@ export function WalletsTab() {
       await unarchiveWallet(wallet.id);
       addToast({
         type: 'success',
-        message: `Đã mở lại ví "${wallet.name}".`,
-        duration: 4000
+        dedupeKey: `wallet-unarchive-${wallet.id}`,
+        message: `Đã mở lại ví "${wallet.name}".`
       });
     } catch (err) {
       addToast({
         type: 'error',
-        message: getUserErrorMessage(err, 'error.save'),
-        duration: 4000
+        dedupeKey: `wallet-unarchive-${wallet.id}`,
+        message: getUserErrorMessage(err, 'error.save')
       });
     } finally {
       unarchivingRef.current = null;

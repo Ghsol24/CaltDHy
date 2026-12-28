@@ -94,7 +94,6 @@ export function ImportCsvDialog({ isOpen, onClose }) {
         message: skipped > 0
           ? `Đã nhập ${imported} giao dịch, bỏ qua ${skipped} giao dịch đã có.`
           : `Đã nhập ${imported} giao dịch.`,
-        duration: 5000,
       });
       onClose();
     } catch (err) {

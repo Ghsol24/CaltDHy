@@ -6,7 +6,7 @@ import { unusualSpendingDays } from '../../../utils/transactionInsights';
 import { getUserErrorMessage, isSilentError } from '../../../utils/userErrors.js';
 import { useSpendingStore } from '../../../stores/useSpendingStore';
 
-export function useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefault, drilldown, drilldownRevision, excludeRecurring, expectedDays, intlLocale, isCompactChart, lang, mobileWeek, monthLabel, navigate, navigateTo, pinDefault, setCashFlowView, setDrilldown, setMobileWeek, setSelectedDay, setSelectedMonth, t, transactions, trendMode, trendSeries }) {
+export function useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefault, dismissToast, drilldown, drilldownRevision, excludeRecurring, expectedDays, intlLocale, isCompactChart, lang, mobileWeek, monthLabel, navigate, navigateTo, pinDefault, setCashFlowView, setDrilldown, setMobileWeek, setSelectedDay, setSelectedMonth, t, transactions, trendMode, trendSeries }) {
   const trendTransactions = useMemo(
     () => filterTrendTransactions(transactions, excludeRecurring),
     [transactions, excludeRecurring]
@@ -85,9 +85,10 @@ export function useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefa
     if (patch.series) setMobileWeek({ month: null, index: null });
     try {
       await setCashFlowView(patch);
+      dismissToast('cashflow-preferences');
       if (typeof patch.excludeRecurring === 'boolean') {
         const { count, amount } = recurringFilterSummary;
-        addToast({ dedupeKey: 'analytics-recurring-filter', type: 'info', duration: 3000,
+        addToast({ dedupeKey: 'analytics-recurring-filter', type: 'info',
           message: count === 0 ? t('analytics.recurringEmptyToast')
             : t(patch.excludeRecurring ? 'analytics.recurringExcludedToast' : 'analytics.recurringIncludedToast', {
                 count, amount: formatCurrency(amount, { locale: lang }),
@@ -101,7 +102,7 @@ export function useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefa
       });
       return isSilentError(error) ? null : false;
     }
-  }, [barChartRef, setMobileWeek, setCashFlowView, recurringFilterSummary, addToast, t, lang]);
+  }, [barChartRef, setMobileWeek, setCashFlowView, recurringFilterSummary, addToast, dismissToast, t, lang]);
   const changeCashFlowPeriod = useCallback(async (mode) => {
     const previousDrilldown = drilldown;
     const revision = ++drilldownRevision.current;
@@ -141,12 +142,13 @@ export function useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefa
         // Pin the visible view independently of remembered deliberate choices.
         await pinDefault({ mode: trendMode });
       }
+      dismissToast('cashflow-preferences');
     } catch (error) {
       addToast({
         dedupeKey: 'cashflow-preferences', type: 'error', message: getUserErrorMessage(error, 'analytics.cashflow.saveFailed'),
       });
     }
-  }, [setDrilldown, drilldownRevision, pinDefault, clearDefault, drilldown, trendMode, activeMonth, setSelectedMonth, addToast]);
+  }, [setDrilldown, drilldownRevision, pinDefault, clearDefault, drilldown, trendMode, activeMonth, setSelectedMonth, addToast, dismissToast]);
   const viewCashFlowHistory = useCallback(() => {
     const [year, month] = activeMonth.split('-').map(Number);
     const search = new URLSearchParams({ from: `${trendMonths[0]}-01`,

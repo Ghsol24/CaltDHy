@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useToastStore } from '../../stores/useToastStore';
 import { useTranslation } from '../../i18n/useTranslation';
 import { BrandMark } from './BrandMark';
@@ -34,7 +34,35 @@ function ToastIcon({ type }) {
 
 export function ToastRegion() {
   const { t } = useTranslation();
-  const { toasts, removeToast } = useToastStore();
+  const { toasts, removeToast, pauseToasts, resumeToasts } = useToastStore();
+  const regionRef = useRef(null);
+  const hoveredRef = useRef(null);
+  const isHovered = () => Boolean(hoveredRef.current?.isConnected);
+  const hasKeyboardFocus = () => Boolean(regionRef.current?.querySelector(':focus-visible'));
+
+  // Danh sách đổi thì xét lại: còn đang ở trên một toast thì dừng tiếp, toast dưới con trỏ vừa bị thay thì chạy tiếp.
+  useEffect(() => {
+    if (isHovered() || hasKeyboardFocus()) pauseToasts();
+    else resumeToasts();
+  }, [toasts, pauseToasts, resumeToasts]);
+  useEffect(() => () => resumeToasts(), [resumeToasts]);
+
+  const handlePointerEnter = (event) => {
+    if (event.pointerType !== 'mouse') return;
+    hoveredRef.current = event.currentTarget;
+    pauseToasts();
+  };
+  const handlePointerLeave = (event) => {
+    if (event.pointerType !== 'mouse') return;
+    hoveredRef.current = null;
+    if (!hasKeyboardFocus()) resumeToasts();
+  };
+  const handleFocus = (event) => {
+    if (event.target.matches(':focus-visible')) pauseToasts();
+  };
+  const handleBlur = (event) => {
+    if (!event.currentTarget.contains(event.relatedTarget) && !isHovered()) resumeToasts();
+  };
 
   if (!toasts || toasts.length === 0) {
     return null;
@@ -42,6 +70,7 @@ export function ToastRegion() {
 
   return (
     <div
+      ref={regionRef}
       className="toast-region"
       aria-label={t('toast.region')}
       tabIndex={-1}
@@ -51,10 +80,14 @@ export function ToastRegion() {
         const isMilestone = toast.type === 'milestone';
         return (
           <div
-            key={toast.id}
+            key={`${toast.id}-${toast.revision}`}
             className={`toast-item toast-item--${toast.type || 'info'}`}
             role={isAlert ? 'alert' : 'status'}
             aria-live={isAlert ? 'assertive' : 'polite'}
+            onPointerEnter={handlePointerEnter}
+            onPointerLeave={handlePointerLeave}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
           >
             <div className="toast-item__lead">
               <ToastIcon type={toast.type} />

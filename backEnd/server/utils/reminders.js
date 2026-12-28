@@ -241,4 +241,13 @@ async function sendDailyPushReminders({ now = new Date(), push = sendPush } = {}
     return { sent };
 }
 
-module.exports = { sendReminderEmails, sendDailyPushReminders, buildReminderEmail, applyReminderChoice, reminderToken };
+/**
+ * Loại nhắc nhở máy chủ này thật sự gửi được, để app không mời bật thứ không bao giờ tới.
+ * `external`: lịch ngoài chạy scripts/send-reminders.js, tiến trình web không tự hẹn giờ.
+ */
+function reminderStatus() {
+    const running = ['true', 'external'].includes(process.env.REMINDERS_ENABLED);
+    return { email: running && Boolean(configuredProvider()), push: running && Boolean(vapidConfig()) };
+}
+
+module.exports = { sendReminderEmails, sendDailyPushReminders, buildReminderEmail, applyReminderChoice, reminderToken, reminderStatus };

@@ -1,7 +1,7 @@
 'use strict';
 // Gửi email nhắc (khoản định kỳ đến hạn, 3 ngày chưa ghi) và thông báo đẩy hằng ngày rồi thoát.
-// Dùng cho cron ngoài khi không bật REMINDERS_ENABLED trong tiến trình web, ví dụ khi dịch vụ web
-// ngủ lúc không có truy cập. Chạy lại không gửi trùng. Muốn nhắc hằng ngày đúng giờ người dùng chọn,
+// Dùng cho cron ngoài khi dịch vụ web đặt REMINDERS_ENABLED=external (không tự hẹn giờ), ví dụ khi
+// dịch vụ web ngủ lúc không có truy cập. Chạy lại không gửi trùng. Muốn nhắc hằng ngày đúng giờ người dùng chọn,
 // hãy cho cron chạy mỗi giờ; email chỉ nên gửi từ 08:00 giờ Việt Nam nên truyền --push-only cho các
 // lần chạy khác giờ đó.
 // Cách chạy: node backEnd/server/scripts/send-reminders.js [--push-only]

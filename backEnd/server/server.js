@@ -328,8 +328,14 @@ if (require.main === module) {
     // chọn; email chỉ gửi từ 08:00 giờ Việt Nam. Cả hai tự chống gửi trùng nên chạy nhiều lần hoặc
     // nhiều instance vẫn an toàn.
     function startReminders() {
-        if (process.env.REMINDERS_ENABLED !== 'true') return;
-        const { sendReminderEmails, sendDailyPushReminders } = require('./utils/reminders');
+        const mode = process.env.REMINDERS_ENABLED;
+        if (mode !== 'true' && mode !== 'external') { console.log('[reminders] off'); return; }
+        const { sendReminderEmails, sendDailyPushReminders, reminderStatus } = require('./utils/reminders');
+        // Một dòng lúc khởi động để thấy ngay cấu hình còn thiếu; không in giá trị nào.
+        const status = reminderStatus();
+        console.log('[reminders] ' + (mode === 'true' ? 'on' : 'external') +
+            ' email=' + (status.email ? 'yes' : 'no') + ' push=' + (status.push ? 'yes' : 'no'));
+        if (mode !== 'true') return;
         const { getAppHour } = require('./utils/localDate');
         const EMAIL_START_HOUR = 8; // giờ Việt Nam (APP_TIMEZONE)
         const tick = () => {

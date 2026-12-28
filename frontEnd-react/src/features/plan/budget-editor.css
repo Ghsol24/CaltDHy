@@ -830,19 +830,6 @@
   }
 }
 
-/* Removing a category shows an "Undo" toast: lift toasts above the editor
-   while it is open (top of the screen on phones, clear of the sheet buttons). */
-body:has(.blimit-overlay) .toast-region {
-  z-index: calc(var(--z-dialog, 1000) + 10);
-}
-
-@media (max-width: 599px) {
-  body:has(.blimit-overlay) .toast-region {
-    top: calc(12px + env(safe-area-inset-top, 0px));
-    bottom: auto;
-  }
-}
-
 /* ── Chuyển từ inline style của BudgetEditModal.jsx (đợt 4) ── */
 .blimit-meter__fill.blimit-meter__fill--box {
   width: var(--blimit-meter__fill-width);

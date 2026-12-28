@@ -221,7 +221,7 @@ export function JarsView() {
         setDeletingJarId(jar.id);
         try {
           await deleteJar(jar.id);
-          addToast({ type: 'success', message: `Đã xóa hũ "${jar.name}".`, duration: 4000 });
+          addToast({ type: 'success', message: `Đã xóa hũ "${jar.name}".` });
         } finally {
           setDeletingJarId(null);
         }

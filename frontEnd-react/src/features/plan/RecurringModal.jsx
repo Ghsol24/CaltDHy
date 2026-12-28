@@ -238,14 +238,14 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
       const updatedList = [...syncedExpenseCategories, newCategoryObj];
       try { await setExpenseCategories(updatedList); }
       catch (error) {
-        addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save') });
+        addToast({ type: 'error', dedupeKey: 'recurring-add-category', message: getUserErrorMessage(error, 'error.save') });
         return;
       }
       setCategory(trimmed);
       addToast({
         type: 'success',
-        message: `Đã thêm danh mục mới "${trimmed}" vào hệ thống.`,
-        duration: 3000
+        dedupeKey: 'recurring-add-category',
+        message: `Đã thêm danh mục mới "${trimmed}" vào hệ thống.`
       });
     }
 
@@ -338,15 +338,13 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
         await updateInstallment(installmentToEdit.id, payload);
         addToast({
           type: 'success',
-          message: `Đã cập nhật khoản định kỳ "${name.trim()}".`,
-          duration: 4000
+          message: `Đã cập nhật khoản định kỳ "${name.trim()}".`
         });
       } else {
         await createInstallment(payload);
         addToast({
           type: 'success',
-          message: `Đã tạo khoản ${isIncome ? 'thu ' : ''}định kỳ "${name.trim()}" (${formatCurrency(cleanAmount)}/${cycle === 'yearly' ? 'năm' : cycle === 'quarterly' ? 'quý' : 'tháng'}).`,
-          duration: 4000
+          message: `Đã tạo khoản ${isIncome ? 'thu ' : ''}định kỳ "${name.trim()}" (${formatCurrency(cleanAmount)}/${cycle === 'yearly' ? 'năm' : cycle === 'quarterly' ? 'quý' : 'tháng'}).`
         });
       }
 

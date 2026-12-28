@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import '../../../i18n/lazyTranslations';
 import { useAuthStore } from '../../../stores/useAuthStore';
 import { useToastStore } from '../../../stores/useToastStore';
+import { authService } from '../../../services/authService';
 import { getUserErrorMessage } from '../../../utils/userErrors';
 import { formatDate } from '../../../utils/formatters';
 import { useTranslation } from '../../../i18n/useTranslation';
@@ -15,7 +16,7 @@ import {
 const HOURS = Array.from({ length: 18 }, (_, index) => index + 6); // 06:00 – 23:00
 const hourLabel = (hour) => `${String(hour).padStart(2, '0')}:00`;
 
-/** Hàng có công tắc bên phải. `blocked`: chưa bật được (trình duyệt chặn, email chưa xác minh) nhưng vẫn tắt được. */
+/** Hàng có công tắc bên phải. `blocked`: chưa bật được (trình duyệt chặn, email chưa xác minh, máy chủ chưa bật) nhưng vẫn tắt được. */
 function SwitchRow({ id, icon, title, hint, hintRole, checked, saving, blocked, onChange }) {
   return (
     <label className="settings-row settings-row--switch">
@@ -35,10 +36,13 @@ export function SettingsNotificationsTab({ activeTab }) {
   const user = useAuthStore((state) => state.user);
   const updatePreferences = useAuthStore((state) => state.updatePreferences);
   const addToast = useToastStore((state) => state.addToast);
+  const dismissToast = useToastStore((state) => state.dismissToast);
   const [saving, setSaving] = useState('');
   const [support, setSupport] = useState(() => pushSupport());
   const [deviceOn, setDeviceOn] = useState(false);
   const [pushNote, setPushNote] = useState('');
+  // null: chưa hỏi được máy chủ, coi như mọi thứ dùng được để không báo nhầm.
+  const [server, setServer] = useState(null);
 
   const isActive = activeTab === 'notifications';
   useEffect(() => {
@@ -46,6 +50,10 @@ export function SettingsNotificationsTab({ activeTab }) {
     let cancelled = false;
     setSupport(pushSupport());
     currentPushEndpoint().then((endpoint) => { if (!cancelled) setDeviceOn(Boolean(endpoint)); }).catch(() => {});
+    authService.getPushConfig().then((config) => {
+      if (cancelled || !config?.success) return;
+      setServer({ emailOff: config.emailReminders === false, pushOff: !config.publicKey });
+    }).catch(() => {});
     return () => { cancelled = true; };
   }, [isActive]);
 
@@ -61,8 +69,12 @@ export function SettingsNotificationsTab({ activeTab }) {
     if (saving) return false;
     setSaving(key);
     // Lưu kèm ngôn ngữ đang dùng để email nhắc gửi đúng ngôn ngữ đó.
-    try { await updatePreferences({ notifications: { ...notifications, locale: lang } }); return true; }
-    catch (error) { addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save') }); return false; }
+    try {
+      await updatePreferences({ notifications: { ...notifications, locale: lang } });
+      dismissToast('notification-settings');
+      return true;
+    }
+    catch (error) { addToast({ type: 'error', dedupeKey: 'notification-settings', message: getUserErrorMessage(error, 'error.save') }); return false; }
     finally { setSaving(''); }
   };
 
@@ -79,7 +91,7 @@ export function SettingsNotificationsTab({ activeTab }) {
     setSaving('daily');
     let outcome;
     try { outcome = await enablePushOnThisDevice(pushCopy); }
-    catch (error) { addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save') }); outcome = 'error'; }
+    catch (error) { addToast({ type: 'error', dedupeKey: 'notification-settings', message: getUserErrorMessage(error, 'error.save') }); outcome = 'error'; }
     finally { setSaving(''); }
     setSupport(pushSupport());
     if (outcome !== 'enabled') {
@@ -95,12 +107,15 @@ export function SettingsNotificationsTab({ activeTab }) {
     if (await save('hour', { dailyReminder: { enabled: daily.enabled, hour } })) await savePushCopy(pushCopy);
   };
 
-  const pushBlocked = support !== 'ready';
+  const emailOff = server?.emailOff === true;
+  const pushOff = server?.pushOff === true;
+  const pushBlocked = support !== 'ready' || pushOff;
   const pushHint = support === 'denied' ? t('notify.pushDenied')
     : support === 'needs-install' ? t('notify.pushNeedsInstall')
       : support === 'unsupported' ? t('notify.pushUnsupported')
-        : daily.enabled && !deviceOn ? t('notify.pushOtherDevice')
-          : t('notify.dailyHint');
+        : pushOff ? t('notify.pushUnavailable')
+          : daily.enabled && !deviceOn ? t('notify.pushOtherDevice')
+            : t('notify.dailyHint');
   const dailyOnHere = daily.enabled && deviceOn;
 
   return (
@@ -130,11 +145,13 @@ export function SettingsNotificationsTab({ activeTab }) {
 
       <SettingsGroup title={t('notify.emailHeading')}>
         <SwitchRow id="notify-due" icon="calendar" title={t('notify.dueEmail')} hint={t('notify.dueEmailHint')}
-          checked={settings.dueEmail === true} saving={Boolean(saving)} blocked={!emailVerified} onChange={(value) => save('due', { dueEmail: value })} />
+          checked={settings.dueEmail === true} saving={Boolean(saving)} blocked={!emailVerified || emailOff} onChange={(value) => save('due', { dueEmail: value })} />
         <SwitchRow id="notify-inactive" icon="mail" title={t('notify.inactivityEmail')} hint={t('notify.inactivityEmailHint')}
-          checked={settings.inactivityEmail === true} saving={Boolean(saving)} blocked={!emailVerified} onChange={(value) => save('inactive', { inactivityEmail: value })} />
+          checked={settings.inactivityEmail === true} saving={Boolean(saving)} blocked={!emailVerified || emailOff} onChange={(value) => save('inactive', { inactivityEmail: value })} />
       </SettingsGroup>
-      {!emailVerified && <div className="settings-info-note" role="note">{t('notify.emailUnverified')}</div>}
+      {(emailOff || !emailVerified) && (
+        <div className="settings-info-note" role="note">{t(emailOff ? 'notify.emailUnavailable' : 'notify.emailUnverified')}</div>
+      )}
       {pausedUntil && (
         <div className="settings-info-note settings-notify-paused" role="status">
           <span>{t('notify.emailPaused', { date: formatDate(pausedUntil, 'short', { locale: lang }) })}</span>

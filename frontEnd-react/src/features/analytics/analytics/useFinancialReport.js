@@ -7,7 +7,7 @@ import { translateLegacyText } from '../../../i18n/legacyTranslations';
 import { csvRow } from '../../../utils/csv';
 import { getUserErrorMessage } from '../../../utils/userErrors.js';
 
-export function useFinancialReport({ activeMonth, addToast, budgets, curQuarterMonths, label, lang, monthLabel, prevMonthStr, prevQuarterLabel, prevQuarterMonths, quarterLabel, reportPeriodType, t, transactions }) {
+export function useFinancialReport({ activeMonth, addToast, budgets, curQuarterMonths, dismissToast, label, lang, monthLabel, prevMonthStr, prevQuarterLabel, prevQuarterMonths, quarterLabel, reportPeriodType, t, transactions }) {
   const reportData = useMemo(() => {
     const isQuarter = reportPeriodType === 'quarterly';
     const curLabel = isQuarter ? quarterLabel : monthLabel;
@@ -345,8 +345,9 @@ export function useFinancialReport({ activeMonth, addToast, budgets, curQuarterM
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      dismissToast('report-export');
     } catch (error) {
-      addToast({ type: 'error', message: getUserErrorMessage(error, 'settings.exportFailed') });
+      addToast({ type: 'error', dedupeKey: 'report-export', message: getUserErrorMessage(error, 'settings.exportFailed') });
     }
   };
 

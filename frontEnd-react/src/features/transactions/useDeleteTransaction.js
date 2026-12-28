@@ -32,10 +32,10 @@ export function useDeleteTransaction() {
     const restore = async () => {
       try {
         await restoreTransaction(transaction.id);
-        addToast({ type: 'success', message: t('transaction.restored', { name }), duration: 4000 });
+        addToast({ type: 'success', message: t('transaction.restored', { name }) });
       } catch (error) {
         const message = getUserErrorMessage(error, 'transaction.restoreFailed');
-        if (message) addToast({ type: 'error', message, duration: 6000 });
+        if (message) addToast({ type: 'error', message });
       }
     };
     return confirm({
@@ -54,7 +54,6 @@ export function useDeleteTransaction() {
           type: 'info',
           message: t('home.deleted', { name }),
           action: { label: t('transaction.undo'), onClick: () => { void restore(); } },
-          duration: 6000,
         });
       },
     });

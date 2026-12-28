@@ -63,7 +63,7 @@ export function RestoreBackupPanel({ onRestored }) {
         useFinanceSettingsStore.getState().load({ force: true })
       ]);
       setPicked(null);
-      addToast({ type: 'success', message: copy.restoreDone, duration: 6000 });
+      addToast({ type: 'success', message: copy.restoreDone });
       onRestored?.();
     } catch (cause) {
       if (cause?.status === 413) setError(copy.restoreTooLarge);

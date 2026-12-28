@@ -7,7 +7,7 @@ export function greetingSlot(now = new Date()) {
   return 'late';
 }
 
-/** Khóa `ngày:buổi` (ngày theo giờ máy) để biết buổi này đã chào chưa. */
+/** Khóa `ngày:buổi` (ngày theo giờ máy): đổi khi sang buổi mới để câu chào đổi theo. */
 export function greetingKey(now = new Date()) {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');

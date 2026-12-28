@@ -170,18 +170,18 @@ export function RecurringTab() {
       addToast({
         type: 'success',
         // Trả liền hai kỳ thì thông báo sau thay thông báo trước: chỉ lần trả gần nhất hoàn tác được.
+        // Trả, hoàn tác và lỗi của chúng dùng chung khoá: kết quả mới thay báo lỗi cũ.
         dedupeKey: `recurring-pay-${item.id}`,
         action: { label: t('transaction.undo'), onClick: () => { void undoFromToast(item, period); } },
         message: isRecurringIncome(item)
           ? `Đã ghi nhận khoản thu "${item.name}" (${formatCurrency(item.amount)}).`
-          : `Đã đánh dấu đã trả khoản "${item.name}" (${formatCurrency(item.amount)}).`,
-        duration: 6000
+          : `Đã đánh dấu đã trả khoản "${item.name}" (${formatCurrency(item.amount)}).`
       });
     } catch (err) {
       addToast({
         type: 'error',
-        message: getUserErrorMessage(err, 'error.save'),
-        duration: 4000
+        dedupeKey: `recurring-pay-${item.id}`,
+        message: getUserErrorMessage(err, 'error.save')
       });
     } finally {
       finishAction(item.id);
@@ -192,7 +192,7 @@ export function RecurringTab() {
     if (!beginAction(item.id, 'pay')) return;
     try {
       await undoInstallmentPayment(item.id, period);
-      addToast({ type: 'info', message: copy.undoDone(item.name, formatDate(period, 'short', { locale: lang }), isRecurringIncome(item)), duration: 4000 });
+      addToast({ type: 'info', dedupeKey: `recurring-pay-${item.id}`, message: copy.undoDone(item.name, formatDate(period, 'short', { locale: lang }), isRecurringIncome(item)) });
     } finally {
       finishAction(item.id);
     }
@@ -203,7 +203,7 @@ export function RecurringTab() {
     try {
       await undoPayment(item, period);
     } catch (err) {
-      addToast({ type: 'error', message: getUserErrorMessage(err, 'error.save'), duration: 6000 });
+      addToast({ type: 'error', dedupeKey: `recurring-pay-${item.id}`, message: getUserErrorMessage(err, 'error.save') });
     }
   };
 
@@ -231,16 +231,16 @@ export function RecurringTab() {
       const isNowActive = item.active === false;
       addToast({
         type: 'info',
+        dedupeKey: `recurring-toggle-${item.id}`,
         message: isNowActive
           ? `Đã kích hoạt lại khoản "${item.name}".`
-          : `Đã tạm dừng theo dõi khoản "${item.name}".`,
-        duration: 3500
+          : `Đã tạm dừng theo dõi khoản "${item.name}".`
       });
     } catch (err) {
       addToast({
         type: 'error',
-        message: getUserErrorMessage(err, 'error.save'),
-        duration: 4000
+        dedupeKey: `recurring-toggle-${item.id}`,
+        message: getUserErrorMessage(err, 'error.save')
       });
     } finally {
       finishAction(item.id);
@@ -260,7 +260,7 @@ export function RecurringTab() {
         if (!beginAction(item.id, 'delete')) return;
         try {
           await deleteInstallment(item.id);
-          addToast({ type: 'success', message: `Đã xóa khoản định kỳ "${item.name}".`, duration: 4000 });
+          addToast({ type: 'success', message: `Đã xóa khoản định kỳ "${item.name}".` });
         } finally {
           finishAction(item.id);
         }

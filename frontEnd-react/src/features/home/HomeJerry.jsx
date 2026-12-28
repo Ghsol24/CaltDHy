@@ -2,7 +2,6 @@ import React from 'react';
 import { JerryFace } from '../../components/ui/jerry/JerryMark';
 import { translateChoice } from '../../i18n/translations';
 import { useTranslation } from '../../i18n/useTranslation';
-import { useSpendingStore } from '../../stores/useSpendingStore';
 import { greetingKey } from './homeGreeting';
 
 const HOP_MS = 420;
@@ -15,9 +14,6 @@ const HOP_FRAMES = [
   { transform: 'none' },
 ];
 
-// Khóa buổi đã chào gần nhất, chỉ nằm trong bộ nhớ: rời Trang chủ rồi quay lại cùng buổi thì không chào nữa.
-let lastGreetedKey = null;
-
 // Số bốc thăm câu chào, giữ nguyên trong một buổi: Trang chủ bị dựng lại cũng không nhảy sang câu khác.
 let greetingRoll = { key: null, value: 0 };
 const rollFor = (key) => {
@@ -28,12 +24,10 @@ const rollFor = (key) => {
 /** Jerry nấp sau thẻ "Có thể chi": câu chào theo buổi, bấm vào thì nhún một cái rồi cười tít. */
 export const HomeJerry = React.memo(function HomeJerry() {
   const { t, lang } = useTranslation();
-  const [greeting, setGreeting] = React.useState(() => {
-    const key = greetingKey();
-    return { key, visible: key !== lastGreetedKey };
-  });
+  // Khóa buổi (ngày:buổi) của câu đang hiện; sang buổi mới thì câu đổi theo.
+  const [key, setKey] = React.useState(greetingKey);
   const [joy, setJoy] = React.useState(false);
-  const keyRef = React.useRef(greeting.key);
+  const keyRef = React.useRef(key);
   const buttonRef = React.useRef(null);
   const hopRef = React.useRef(null);
   const hoppingRef = React.useRef(false);
@@ -46,15 +40,10 @@ export const HomeJerry = React.memo(function HomeJerry() {
       const key = greetingKey();
       if (key === keyRef.current) return;
       keyRef.current = key;
-      setGreeting({ key, visible: true });
+      setKey(key);
     };
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-      // Chỉ tính là đã chào khi người dùng sang mục khác. Trang chủ còn bị dựng lại lúc đang tải dữ liệu
-      // hoặc đổi ngôn ngữ; tính cả những lần đó thì câu chào mất ngay khi vừa mở app.
-      if (useSpendingStore.getState().activeView !== 'home') lastGreetedKey = keyRef.current;
-    };
+    return () => document.removeEventListener('visibilitychange', onVisible);
   }, []);
 
   React.useEffect(() => () => {
@@ -91,7 +80,7 @@ export const HomeJerry = React.memo(function HomeJerry() {
     hop.finished.then(done, () => { hoppingRef.current = false; });
   };
 
-  const slot = greeting.key.split(':')[1];
+  const slot = key.split(':')[1];
 
   return (
     <div className="home-hero-jerry">
@@ -100,7 +89,7 @@ export const HomeJerry = React.memo(function HomeJerry() {
       </button>
       <span className="home-hero-jerry__paw home-hero-jerry__paw--left" aria-hidden="true" />
       <span className="home-hero-jerry__paw home-hero-jerry__paw--right" aria-hidden="true" />
-      {greeting.visible && <p className="home-hero-jerry__bubble">{translateChoice(lang, `home.jerry.${slot}`, rollFor(greeting.key))}</p>}
+      <p className="home-hero-jerry__bubble">{translateChoice(lang, `home.jerry.${slot}`, rollFor(key))}</p>
     </div>
   );
 });

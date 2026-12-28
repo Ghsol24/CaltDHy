@@ -20,7 +20,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useSpendingStore } from '../../stores/useSpendingStore';
-import { useToastStore } from '../../stores/useToastStore';
+import { LOAD_ERROR_MS, useToastStore } from '../../stores/useToastStore';
 import { useThemeStore } from '../../stores/useThemeStore';
 import { formatDate, getLocalMonthString } from '../../utils/formatters';
 import { BREAKPOINTS, useIsMobile } from '../../hooks/useMediaQuery';
@@ -92,6 +92,7 @@ export function AnalyticsView() {
   const navigateTo = useSpendingStore((s) => s.navigateTo);
   const setAnalyticsInViewSection = useSpendingStore((s) => s.setAnalyticsInViewSection);
   const addToast = useToastStore((s) => s.addToast);
+  const dismissToast = useToastStore((s) => s.dismissToast);
   const theme = useThemeStore((s) => s.theme);
   const prefersReducedMotion = usePrefersReducedMotion();
   const isMobile = useIsMobile();
@@ -149,7 +150,7 @@ export function AnalyticsView() {
     spendingService.getExpectedDays(activeMonth).then((result) => {
       if (active) setExpectedDays(Array.isArray(result.data) ? result.data : []);
     }).catch((error) => {
-      if (active) addToast({ type: 'error', message: getUserErrorMessage(error, 'analytics.unusualLoadFailed') });
+      if (active) addToast({ type: 'error', message: getUserErrorMessage(error, 'analytics.unusualLoadFailed'), duration: LOAD_ERROR_MS });
     });
     return () => { active = false; };
   }, [activeMonth, financialResetVersion, addToast, t]);
@@ -159,12 +160,13 @@ export function AnalyticsView() {
     try {
       await spendingService.setExpectedDay(date, expected);
       setExpectedDays((days) => expected ? [...new Set([...days, date])] : days.filter((day) => day !== date));
+      dismissToast(`expected-day-${date}`);
     } catch (error) {
-      addToast({ type: 'error', message: getUserErrorMessage(error, 'analytics.unusualSaveFailed') });
+      addToast({ type: 'error', dedupeKey: `expected-day-${date}`, message: getUserErrorMessage(error, 'analytics.unusualSaveFailed') });
     } finally {
       setSavingExpectedDay('');
     }
-  }, [addToast]);
+  }, [addToast, dismissToast]);
 
   // Month & Quarter navigation helpers
   const {
@@ -227,13 +229,13 @@ export function AnalyticsView() {
   const { monthData } = useMonthStats({ activeMonth, transactions });
   const { monthData: previousMonthData } = useMonthStats({ activeMonth: prevMonthStr, transactions });
 
-  const { backToCashFlowPeriod, changeCashFlowMonth, changeCashFlowPeriod, dailyTrend, hasTrendData, highestSpendingDays, manageTransactionSource, monthlyTrend, openDay, periodLabel, saveCashFlowChoice, saveCashFlowDefault, selectedWeekIndex, trendSummary, unusualDays, viewCashFlowHistory, viewCategoryHistory, viewDayHistory, visibleDailyDays, weekCount, weekEnd, weekStart } = useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefault, drilldown, drilldownRevision, excludeRecurring, expectedDays, intlLocale, isCompactChart, lang, mobileWeek, monthLabel, navigate, navigateTo, pinDefault, setCashFlowView, setDrilldown, setMobileWeek, setSelectedDay, setSelectedMonth, t, transactions, trendMode, trendSeries });
+  const { backToCashFlowPeriod, changeCashFlowMonth, changeCashFlowPeriod, dailyTrend, hasTrendData, highestSpendingDays, manageTransactionSource, monthlyTrend, openDay, periodLabel, saveCashFlowChoice, saveCashFlowDefault, selectedWeekIndex, trendSummary, unusualDays, viewCashFlowHistory, viewCategoryHistory, viewDayHistory, visibleDailyDays, weekCount, weekEnd, weekStart } = useCashFlowTrend({ activeMonth, addToast, barChartRef, clearDefault, dismissToast, drilldown, drilldownRevision, excludeRecurring, expectedDays, intlLocale, isCompactChart, lang, mobileWeek, monthLabel, navigate, navigateTo, pinDefault, setCashFlowView, setDrilldown, setMobileWeek, setSelectedDay, setSelectedMonth, t, transactions, trendMode, trendSeries });
 
   // Resolve semantic tokens for canvas, which cannot interpret CSS variables.
   const { barChartData, barOptions, chartContext, today } = useAnalyticsCharts({ activeMonth, drilldownRevision, isCompactChart, lang, monthlyTrend, openDay, prefersReducedMotion, setDrilldown, setMobileWeek, setSelectedMonth, t, theme, trendMode, trendSeries, unusualDays, visibleDailyDays, weekSwiped: Boolean(mobileWeek.swiped) });
 
   // ── Financial Report Statistics & Comparison ──
-  const { handleExportCSV, handlePrint, reportData } = useFinancialReport({ activeMonth, addToast, budgets, curQuarterMonths, label, lang, monthLabel, prevMonthStr, prevQuarterLabel, prevQuarterMonths, quarterLabel, reportPeriodType, t, transactions });
+  const { handleExportCSV, handlePrint, reportData } = useFinancialReport({ activeMonth, addToast, budgets, curQuarterMonths, dismissToast, label, lang, monthLabel, prevMonthStr, prevQuarterLabel, prevQuarterMonths, quarterLabel, reportPeriodType, t, transactions });
   useCommandRequest('export-csv', () => handleExportCSV());
 
   return (

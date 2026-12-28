@@ -65,7 +65,8 @@ function withVapid() {
     process.env.VAPID_PUBLIC_KEY = Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]).toString('base64url');
     process.env.VAPID_PRIVATE_KEY = jwk.d;
     process.env.VAPID_SUBJECT = 'mailto:push@example.test';
-    return () => { for (const name of ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT']) delete process.env[name]; };
+    process.env.REMINDERS_ENABLED = 'true';
+    return () => { for (const name of ['VAPID_PUBLIC_KEY', 'VAPID_PRIVATE_KEY', 'VAPID_SUBJECT', 'REMINDERS_ENABLED']) delete process.env[name]; };
 }
 const fcm = suffix => 'https://fcm.googleapis.com/fcm/send/' + suffix;
 
