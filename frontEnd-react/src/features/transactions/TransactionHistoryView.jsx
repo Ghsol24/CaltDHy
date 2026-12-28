@@ -21,7 +21,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { getTransactionExtrasCopy } from './transactionExtrasCopy';
 import { AmountRangeInputs, SavedFiltersBody } from './HistoryAdvancedFilters';
 import { useFinanceSettingsStore } from '../../stores/useFinanceSettingsStore';
-import { useToastStore } from '../../stores/useToastStore';
+import { LOAD_ERROR_MS, useToastStore } from '../../stores/useToastStore';
 
 import { Icon } from '../../components/ui/AppIcons';
 const VALID_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -107,7 +107,7 @@ export function TransactionHistoryView() {
   const loadOlderWith = (load) => {
     setOlderLoading(true);
     void load().then((ok) => {
-      if (!ok) addToast({ type: 'error', message: getUserErrorMessage(null, 'error.load') });
+      if (!ok) addToast({ type: 'error', message: getUserErrorMessage(null, 'error.load'), duration: LOAD_ERROR_MS });
     }).finally(() => setOlderLoading(false));
   };
   // Chọn ngày bắt đầu cũ hơn phần đã tải thì tải luôn tới tháng đó.
@@ -115,7 +115,7 @@ export function TransactionHistoryView() {
     if (!startDate || historyComplete || !loadedFrom || startDate >= `${loadedFrom}-01`) return;
     setOlderLoading(true);
     void ensureFrom(startDate.slice(0, 7)).then((ok) => {
-      if (!ok) addToast({ type: 'error', message: getUserErrorMessage(null, 'error.load') });
+      if (!ok) addToast({ type: 'error', message: getUserErrorMessage(null, 'error.load'), duration: LOAD_ERROR_MS });
     }).finally(() => setOlderLoading(false));
   }, [startDate, historyComplete, loadedFrom, ensureFrom, addToast]);
 

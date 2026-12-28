@@ -55,7 +55,6 @@ export function useDebtPayment({ person, direction, today }) {
       addToast({
         type: 'success',
         message: settlesPerson ? t('debts.toast.settled', { name: person.name }) : t('debts.toast.paid', { amount: formatCurrency(value) }),
-        duration: 3500,
       });
       reset();
       return true;

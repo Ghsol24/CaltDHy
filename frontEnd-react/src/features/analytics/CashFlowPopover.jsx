@@ -90,6 +90,8 @@ export function CashFlowPopover({ id, name, triggersRef, onClose, children }) {
     first?.focus({ preventScroll: true });
 
     const handlePointer = (event) => {
+      // Điện thoại: đóng tấm lúc này làm toast nhảy về đáy màn, cú chạm nút đóng toast sẽ trượt.
+      if (isMobile && event.target.closest?.('.toast-region')) return;
       if (!panel?.contains(event.target) && !trigger?.contains(event.target)) onClose();
     };
     const handleKey = (event) => {

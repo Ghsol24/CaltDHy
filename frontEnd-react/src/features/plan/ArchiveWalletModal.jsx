@@ -104,8 +104,7 @@ export function ArchiveWalletModal({ isOpen, onClose, wallet = null, onSuccess =
 
       addToast({
         type: 'success',
-        message: `Đã đóng và lưu trữ ví "${wallet.name}".`,
-        duration: 4000
+        message: `Đã đóng và lưu trữ ví "${wallet.name}".`
       });
 
       if (onSuccess) onSuccess();

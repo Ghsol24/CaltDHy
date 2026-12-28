@@ -96,9 +96,9 @@ export function DebtsTab() {
       onConfirm: async () => {
         try {
           await deleteDebt(debt.id);
-          addToast({ type: 'success', message: t('debts.toast.deleted'), duration: 3500 });
+          addToast({ type: 'success', message: t('debts.toast.deleted') });
         } catch (error) {
-          addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save'), duration: 4000 });
+          addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save') });
         }
       },
     });
@@ -115,9 +115,9 @@ export function DebtsTab() {
       onConfirm: async () => {
         try {
           await deletePayment(debt.id, payment.id);
-          addToast({ type: 'success', message: t('debts.toast.paymentDeleted'), duration: 3500 });
+          addToast({ type: 'success', message: t('debts.toast.paymentDeleted') });
         } catch (error) {
-          addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save'), duration: 4000 });
+          addToast({ type: 'error', message: getUserErrorMessage(error, 'error.save') });
         }
       },
     });

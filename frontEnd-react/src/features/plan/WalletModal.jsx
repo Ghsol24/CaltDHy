@@ -163,7 +163,6 @@ export function WalletModal({ isOpen, onClose, walletToEdit = null, returnFocusR
       addToast({
         type: 'success',
         message: savedMessage(payload.name),
-        duration: 4000,
       });
     } catch (err) {
       setIsSubmitting(false);

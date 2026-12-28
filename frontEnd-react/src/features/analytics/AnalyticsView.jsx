@@ -20,7 +20,7 @@ import {
 import { useNavigate } from 'react-router';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useSpendingStore } from '../../stores/useSpendingStore';
-import { useToastStore } from '../../stores/useToastStore';
+import { LOAD_ERROR_MS, useToastStore } from '../../stores/useToastStore';
 import { useThemeStore } from '../../stores/useThemeStore';
 import { formatDate, getLocalMonthString } from '../../utils/formatters';
 import { BREAKPOINTS, useIsMobile } from '../../hooks/useMediaQuery';
@@ -149,7 +149,7 @@ export function AnalyticsView() {
     spendingService.getExpectedDays(activeMonth).then((result) => {
       if (active) setExpectedDays(Array.isArray(result.data) ? result.data : []);
     }).catch((error) => {
-      if (active) addToast({ type: 'error', message: getUserErrorMessage(error, 'analytics.unusualLoadFailed') });
+      if (active) addToast({ type: 'error', message: getUserErrorMessage(error, 'analytics.unusualLoadFailed'), duration: LOAD_ERROR_MS });
     });
     return () => { active = false; };
   }, [activeMonth, financialResetVersion, addToast, t]);

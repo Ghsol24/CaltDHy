@@ -244,8 +244,7 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
       setCategory(trimmed);
       addToast({
         type: 'success',
-        message: `Đã thêm danh mục mới "${trimmed}" vào hệ thống.`,
-        duration: 3000
+        message: `Đã thêm danh mục mới "${trimmed}" vào hệ thống.`
       });
     }
 
@@ -338,15 +337,13 @@ export function RecurringModal({ isOpen, onClose, installmentToEdit = null }) {
         await updateInstallment(installmentToEdit.id, payload);
         addToast({
           type: 'success',
-          message: `Đã cập nhật khoản định kỳ "${name.trim()}".`,
-          duration: 4000
+          message: `Đã cập nhật khoản định kỳ "${name.trim()}".`
         });
       } else {
         await createInstallment(payload);
         addToast({
           type: 'success',
-          message: `Đã tạo khoản ${isIncome ? 'thu ' : ''}định kỳ "${name.trim()}" (${formatCurrency(cleanAmount)}/${cycle === 'yearly' ? 'năm' : cycle === 'quarterly' ? 'quý' : 'tháng'}).`,
-          duration: 4000
+          message: `Đã tạo khoản ${isIncome ? 'thu ' : ''}định kỳ "${name.trim()}" (${formatCurrency(cleanAmount)}/${cycle === 'yearly' ? 'năm' : cycle === 'quarterly' ? 'quý' : 'tháng'}).`
         });
       }
 

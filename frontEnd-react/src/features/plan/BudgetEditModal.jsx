@@ -96,7 +96,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
   const { label } = useTranslation();
   const { budgets, expenseCategories, transactions, hasUserTransactions, updateBudgetsAndCategories } = useTransactionStore();
   const selectedMonth = useSpendingStore((s) => s.selectedMonth);
-  const { addToast } = useToastStore();
+  const { addToast, removeToast } = useToastStore();
   const { wallets, walletHistory } = useWalletStore();
   const { jars } = useJarStore();
 
@@ -122,6 +122,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
   const deleteTriggerRef = useRef(null);
   const prevIsOpenRef = useRef(false);
   const seenRef = useRef(null);
+  const undoToastIdsRef = useRef([]);
 
 
   const activeMonthStr = selectedMonth || getLocalMonthString();
@@ -195,6 +196,15 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
     }
     prevIsOpenRef.current = isOpen;
   }, [isOpen, initialCategory, budgets, expenseCategories, transactions]);
+
+  // "Hoàn tác" chỉ sửa bản nháp: bản nháp đóng hoặc đã lưu thì nút đó không còn tác dụng, nên gỡ toast.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    return () => {
+      undoToastIdsRef.current.forEach(removeToast);
+      undoToastIdsRef.current = [];
+    };
+  }, [isOpen, removeToast]);
 
   const cancelAdd = useCallback(() => {
     setIsAdding(false);
@@ -286,7 +296,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
       (next || addTriggerRef.current || modalRef.current)?.focus();
     });
 
-    addToast({
+    const toastId = addToast({
       type: 'info',
       message: `Đã bỏ "${label(name)}" khỏi bản nháp. Nhấn Lưu để xác nhận.`,
       action: {
@@ -299,9 +309,9 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
           });
           addToast({ type: 'success', message: `Đã khôi phục danh mục "${label(removed.name)}".` });
         }
-      },
-      duration: 5000
+      }
     });
+    undoToastIdsRef.current.push(toastId);
   };
 
   const handleAddNewCategory = () => {
@@ -352,7 +362,7 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
       await updateBudgetsAndCategories(payload, finalCategories, activeMonthStr, seenRef.current);
       setIsSubmitting(false);
       onClose();
-      addToast({ type: 'success', message: `Đã cập nhật hạn mức ${monthDisplay}!`, duration: 4000 });
+      addToast({ type: 'success', message: `Đã cập nhật hạn mức ${monthDisplay}!` });
     } catch (err) {
       setIsSubmitting(false);
       setErrorMsg(getUserErrorMessage(err, 'error.save'));
