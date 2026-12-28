@@ -5,7 +5,7 @@ import { readFresh } from '../services/api';
 import { spendingService } from '../services/spendingService';
 import { registerMonthLoader, useSpendingStore } from './useSpendingStore';
 import { ledger, registerLedgerLinks } from './ledgerLinks';
-import { useToastStore } from './useToastStore';
+import { LOAD_ERROR_MS, useToastStore } from './useToastStore';
 import { registerSessionStore } from './sessionStores';
 import { DEFAULT_EXPENSE_CATEGORIES, DEFAULT_INCOME_CATEGORIES, defaultsWithUsed, withExpenseNames } from '../utils/categories';
 import { getLocalDateString, getLocalMonthString } from '../utils/formatters';
@@ -479,7 +479,7 @@ registerMonthLoader((month) => {
     return true;
   }
   return state.ensureFrom(needed).then((ok) => {
-    if (!ok) useToastStore.getState().addToast({ type: 'error', message: getUserErrorMessage(null, 'error.load') });
+    if (!ok) useToastStore.getState().addToast({ type: 'error', message: getUserErrorMessage(null, 'error.load'), duration: LOAD_ERROR_MS });
     return ok;
   });
 });

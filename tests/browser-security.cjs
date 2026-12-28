@@ -1540,11 +1540,19 @@ function blendCssColor(color, background) {
     const recurringErrorToast = mobilePage.locator('.toast-item--error');
     await expect(recurringErrorToast).toContainText('Ứng dụng đang gặp sự cố. Vui lòng thử lại sau.');
     await expect(recurringErrorToast).not.toContainText('Temporary preference failure');
+    await mobilePage.unroute('**/api/auth/preferences');
+    // Đóng tấm chọn trước khi đo: lúc nó mở, toast nằm ở đầu màn hình.
+    await mobilePage.keyboard.press('Escape');
+    await expect(mobilePage.getByTestId('cashflow-popover')).toHaveCount(0);
     const [toastBox, mobileNavBox] = await Promise.all([recurringErrorToast.boundingBox(), primaryNav.boundingBox()]);
     assert.ok(toastBox && mobileNavBox && toastBox.y + toastBox.height <= mobileNavBox.y,
       'Toast mobile phải nằm phía trên thanh điều hướng');
-    await mobilePage.unroute('**/api/auth/preferences');
-    await mobilePage.keyboard.press('Escape');
+    // Báo lỗi không tự tắt nên che nút phía sau: đóng nó như người dùng.
+    await recurringErrorToast.locator('.toast-item__close-btn').click();
+    await expect(recurringErrorToast).toHaveCount(0);
+    // Toast còn lại trượt xuống dưới con trỏ và đang dừng đồng hồ: đưa chuột ra thì nó phải tự tắt.
+    await mobilePage.mouse.move(0, 0);
+    await expect(mobilePage.locator('.toast-item')).toHaveCount(0, { timeout: 12000 });
     await mobilePage.getByTestId('cashflow-top-day').first().click();
     const dayDrawer = mobilePage.getByRole('dialog', { name: /Giao dịch ngày/ });
     await expect(dayDrawer).toBeVisible();
