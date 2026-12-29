@@ -1,0 +1,42 @@
+/* Đồ theo mùa của Jerry ở Trang chủ. Tải cùng chunk với hình (seasonParts.js). */
+.season-over {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* Trước mép thẻ (z-index 1); hai tay cũng ở 2 nhưng đứng sau trong DOM nên nằm trên. */
+.season-over--front {
+  z-index: 2;
+  transform-origin: 50% 90%;
+}
+
+/* Cánh đang bay ở sau Jerry, bong bóng và thẻ nên không che chữ; cánh đậu nằm trên mép. */
+.season-petals {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+}
+
+.season-petals--resting {
+  z-index: 2;
+}
+
+.season-petals__petal {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.season-petals__petal > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

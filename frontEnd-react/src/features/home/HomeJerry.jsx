@@ -1,10 +1,30 @@
 import React from 'react';
 import { JerryFace } from '../../components/ui/jerry/JerryMark';
-import { translateChoice } from '../../i18n/translations';
 import { useTranslation } from '../../i18n/useTranslation';
-import { greetingKey } from './homeGreeting';
+import { seasonFor } from '../season/seasonCalendar';
+import { useSeasonDecor } from '../season/seasonPref';
+import { greetingKey, jerryLine } from './homeGreeting';
 
-const HOP_MS = 420;
+// Đồ theo mùa nằm ở một chunk riêng, chỉ tải khi đang trong mùa. Là phần thêm nên tải hỏng thì coi như không có:
+// Jerry như ngày thường, Trang chủ không bị ảnh hưởng.
+let loading;
+let loadedParts = null;
+const loadSeasonParts = () => (loading ??= import('../season/seasonParts').catch(() => ({})).then((parts) => (loadedParts = parts)));
+
+// Không dùng React.lazy: khi file về trễ một nhịp, Suspense hoãn tới 0,3 giây mới hiện, thành ra thấy Jerry trơ
+// rồi mới có mũ. Ở đây tải xong từ trước thì có ngay trong lượt vẽ đầu, về trễ thì hiện ngay khi về.
+function useSeasonParts(wanted) {
+  const [parts, setParts] = React.useState(loadedParts);
+  React.useEffect(() => {
+    if (!wanted || parts) return undefined;
+    let mounted = true;
+    loadSeasonParts().then((next) => { if (mounted) setParts(next); });
+    return () => { mounted = false; };
+  }, [wanted, parts]);
+  return (wanted && parts) || {};
+}
+
+const HOP_TIMING = { duration: 420, easing: 'ease-out' };
 const JOY_AT_MS = 150;
 const JOY_HOLD_MS = 1300;
 const HOP_FRAMES = [
@@ -21,6 +41,16 @@ const rollFor = (key) => {
   return greetingRoll.value;
 };
 
+// Mã của Trang chủ vừa nạp là tải luôn đồ của hôm nay, để Jerry hiện ra đã mặc sẵn.
+function decorTurnedOff() {
+  try {
+    return localStorage.getItem('caltdhy_season_decor') === 'off';
+  } catch {
+    return false;
+  }
+}
+if (seasonFor(greetingKey().split(':')[0]) && !decorTurnedOff()) loadSeasonParts();
+
 /** Jerry nấp sau thẻ "Có thể chi": câu chào theo buổi, bấm vào thì nhún một cái rồi cười tít. */
 export const HomeJerry = React.memo(function HomeJerry() {
   const { t, lang } = useTranslation();
@@ -28,7 +58,8 @@ export const HomeJerry = React.memo(function HomeJerry() {
   const [key, setKey] = React.useState(greetingKey);
   const [joy, setJoy] = React.useState(false);
   const keyRef = React.useRef(key);
-  const buttonRef = React.useRef(null);
+  const headRef = React.useRef(null);
+  const frontRef = React.useRef(null);
   const hopRef = React.useRef(null);
   const hoppingRef = React.useRef(false);
   // Một hẹn giờ duy nhất: đổi sang cười tít lúc đang nhún, rồi trở về cười nhẹ.
@@ -58,10 +89,10 @@ export const HomeJerry = React.memo(function HomeJerry() {
   };
 
   const onTap = () => {
-    // Chỉ nhún cái svg, không nhún nút, để vùng bấm đứng yên.
-    const face = buttonRef.current?.querySelector('svg');
+    // Nhún khung đầu (mặt cùng mũ, hoa cài tai), không nhún nút, để vùng bấm đứng yên.
+    const head = headRef.current;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!face || typeof face.animate !== 'function' || reduced) {
+    if (!head || typeof head.animate !== 'function' || reduced) {
       holdJoy();
       return;
     }
@@ -70,8 +101,9 @@ export const HomeJerry = React.memo(function HomeJerry() {
     // Bấm lại lúc đang cười: huỷ hẹn giờ cũ, đoạn cười tính lại từ khi nhún xong.
     clearTimeout(faceTimerRef.current);
     faceTimerRef.current = setTimeout(() => setJoy(true), JOY_AT_MS);
-    const hop = face.animate(HOP_FRAMES, { duration: HOP_MS, easing: 'ease-out' });
+    const hop = head.animate(HOP_FRAMES, HOP_TIMING);
     hopRef.current = hop;
+    frontRef.current?.hop(HOP_TIMING);
     const done = () => {
       hoppingRef.current = false;
       hopRef.current = null;
@@ -80,16 +112,26 @@ export const HomeJerry = React.memo(function HomeJerry() {
     hop.finished.then(done, () => { hoppingRef.current = false; });
   };
 
-  const slot = key.split(':')[1];
+  const [day, slot] = key.split(':');
+  const decorOn = useSeasonDecor();
+  const season = decorOn ? seasonFor(day) : null;
+  const { SeasonHead, SeasonFront, SeasonPetals } = useSeasonParts(Boolean(season));
 
   return (
-    <div className="home-hero-jerry">
-      <button ref={buttonRef} type="button" className="home-hero-jerry__btn" onClick={onTap} aria-label={t('home.jerry.hello')}>
-        <JerryFace mood={joy ? 'joy' : 'happy'} className="home-hero-jerry__face" />
-      </button>
-      <span className="home-hero-jerry__paw home-hero-jerry__paw--left" aria-hidden="true" />
-      <span className="home-hero-jerry__paw home-hero-jerry__paw--right" aria-hidden="true" />
-      <p className="home-hero-jerry__bubble">{translateChoice(lang, `home.jerry.${slot}`, rollFor(key))}</p>
-    </div>
+    <>
+      {SeasonPetals && <SeasonPetals season={season} day={day} />}
+      <div className="home-hero-jerry">
+        <button type="button" className="home-hero-jerry__btn" onClick={onTap} aria-label={t('home.jerry.hello')}>
+          <span ref={headRef} className="home-hero-jerry__head">
+            <JerryFace mood={joy ? 'joy' : 'happy'} className="home-hero-jerry__face" />
+            {SeasonHead && <SeasonHead season={season} />}
+          </span>
+        </button>
+        {SeasonFront && <SeasonFront ref={frontRef} season={season} />}
+        <span className="home-hero-jerry__paw home-hero-jerry__paw--left" aria-hidden="true" />
+        <span className="home-hero-jerry__paw home-hero-jerry__paw--right" aria-hidden="true" />
+        <p className="home-hero-jerry__bubble">{jerryLine(lang, season, slot, rollFor(key))}</p>
+      </div>
+    </>
   );
 });

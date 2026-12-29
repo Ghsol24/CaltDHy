@@ -149,6 +149,13 @@
   border-radius: 14px;
 }
 
+/* Khung nhún: khuôn mặt cùng món theo mùa đội trên đầu (features/season). */
+.home-hero-jerry__head {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
 .home-hero-jerry__face {
   display: block;
   width: 100%;
