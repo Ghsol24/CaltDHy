@@ -31,10 +31,11 @@ function clearPrivateState() {
   try {
     for (const key of Object.keys(localStorage)) {
       // Device-level display choices (theme, language, currency, sidebar
-      // width, phone number pad) hold no account data, so they survive page
-      // loads and sign-out.
+      // width, phone number pad, seasonal decorations) hold no account data,
+      // so they survive page loads and sign-out.
       if (key.startsWith('caltdhy_') && !['caltdhy_theme', 'caltdhy_lang', 'caltdhy_curr',
-        'caltdhy_sidebar_width', 'caltdhy_money_keypad', 'caltdhy_oauth_providers', EVENT_KEY, LOGOUT_KEY].includes(key)) {
+        'caltdhy_sidebar_width', 'caltdhy_money_keypad', 'caltdhy_season_decor',
+        'caltdhy_season_petals', 'caltdhy_oauth_providers', EVENT_KEY, LOGOUT_KEY].includes(key)) {
         localStorage.removeItem(key);
       }
     }
