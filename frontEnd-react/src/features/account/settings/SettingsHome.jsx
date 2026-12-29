@@ -5,6 +5,7 @@ import { useLangStore } from '../../../stores/useLangStore';
 import { useCurrencyStore } from '../../../stores/useCurrencyStore';
 import { Icon } from '../../../components/ui/AppIcons';
 import { setMoneyKeypadPreference, useMoneyKeypadPreference } from '../../../components/ui/money-keypad/moneyKeypadPref';
+import { setSeasonDecor, useSeasonDecor } from '../../season/seasonPref';
 import { THEME_OPTIONS } from '../../../utils/themes';
 import { CurrencyRateNote } from './CurrencyRateNote';
 import { SettingsChoiceSheet } from './SettingsChoiceSheet';
@@ -25,6 +26,7 @@ export function SettingsHome({ user, userInitials, theme, onSelectTheme, onOpenS
   const setDisplayCurrency = useCurrencyStore((state) => state.setDisplayCurrency);
   const usdAvailable = useCurrencyStore((state) => state.usdAvailable);
   const moneyKeypad = useMoneyKeypadPreference();
+  const seasonDecor = useSeasonDecor();
   const [openChoice, setOpenChoice] = useState(null);
   const closeChoice = () => setOpenChoice(null);
 
@@ -35,6 +37,7 @@ export function SettingsHome({ user, userInitials, theme, onSelectTheme, onOpenS
   const values = {
     security: t(user?.twoFactorEnabled ? 'settings.twoFactorOn' : 'settings.twoFactorOff'),
     appearance: themeOption && t(themeOption.labelKey),
+    season: t(seasonDecor ? 'settings.on' : 'settings.off'),
     language: LOCALE_META[lang]?.label,
     currency: displayCurrency,
     notifications: t(remindersOn ? 'settings.on' : 'settings.off'),
@@ -88,6 +91,9 @@ export function SettingsHome({ user, userInitials, theme, onSelectTheme, onOpenS
       <SettingsChoiceSheet open={openChoice === 'theme'} onClose={closeChoice} keepOpen title={t('settings.appearance')}
         value={theme} onSelect={onSelectTheme}
         options={THEME_OPTIONS.map((option) => ({ id: option.id, label: t(option.labelKey), swatch: option.swatch }))} />
+      <SettingsChoiceSheet open={openChoice === 'season'} onClose={closeChoice} title={t('settings.seasonDecor')}
+        hint={t('settings.seasonDecorHint')} value={seasonDecor} onSelect={setSeasonDecor}
+        options={[true, false].map((on) => ({ id: on, label: t(on ? 'settings.on' : 'settings.off') }))} />
       <SettingsChoiceSheet open={openChoice === 'language'} onClose={closeChoice} title={t('settings.language')}
         value={lang} onSelect={setLang}
         options={SUPPORTED_LOCALES.map((locale) => ({ id: locale, label: LOCALE_META[locale].label }))} />
