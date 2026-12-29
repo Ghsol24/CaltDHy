@@ -45,6 +45,11 @@ export function setSeasonDecor(on) {
   notify();
 }
 
+/** Đọc ngoài React, ví dụ để quyết định có tải trước đồ của hôm nay không. */
+export function isSeasonDecorOn() {
+  return read();
+}
+
 export function useSeasonDecor() {
   return useSyncExternalStore(subscribe, read, () => true);
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { JerryFace } from '../../components/ui/jerry/JerryMark';
 import { useTranslation } from '../../i18n/useTranslation';
 import { seasonFor } from '../season/seasonCalendar';
-import { useSeasonDecor } from '../season/seasonPref';
+import { isSeasonDecorOn, useSeasonDecor } from '../season/seasonPref';
 import { greetingKey, jerryLine } from './homeGreeting';
 
 // Đồ theo mùa nằm ở một chunk riêng, chỉ tải khi đang trong mùa. Là phần thêm nên tải hỏng thì coi như không có:
@@ -42,14 +42,7 @@ const rollFor = (key) => {
 };
 
 // Mã của Trang chủ vừa nạp là tải luôn đồ của hôm nay, để Jerry hiện ra đã mặc sẵn.
-function decorTurnedOff() {
-  try {
-    return localStorage.getItem('caltdhy_season_decor') === 'off';
-  } catch {
-    return false;
-  }
-}
-if (seasonFor(greetingKey().split(':')[0]) && !decorTurnedOff()) loadSeasonParts();
+if (isSeasonDecorOn() && seasonFor(greetingKey().split(':')[0])) loadSeasonParts();
 
 /** Jerry nấp sau thẻ "Có thể chi": câu chào theo buổi, bấm vào thì nhún một cái rồi cười tít. */
 export const HomeJerry = React.memo(function HomeJerry() {
