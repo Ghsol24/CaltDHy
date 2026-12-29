@@ -292,7 +292,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await expect(dialog.locator('.settings-user-summary')).toBeVisible();
     // Every row shows the value in use, and the groups are the same ones the desktop dialog uses.
     await expect(dialog.locator('.settings-nav-group > p')).toHaveText(['Tài khoản', 'Ứng dụng', 'Hỗ trợ']);
-    for (const [row, value] of [['Đăng nhập & bảo mật', '2 lớp: tắt'], ['Giao diện', 'Xanh'], ['Ngôn ngữ', 'Tiếng Việt'],
+    for (const [row, value] of [['Đăng nhập & bảo mật', '2 lớp: tắt'], ['Giao diện', 'Xanh'], ['Trang trí theo mùa', 'Bật'], ['Ngôn ngữ', 'Tiếng Việt'],
       ['Tiền hiển thị', 'VND'], ['Thông báo', 'Tắt'], ['Bàn phím nhập tiền', 'Bàn phím riêng'], ['Giới thiệu', 'Phiên bản']]) {
       await expect(dialog.locator('.settings-nav-item').filter({ hasText: row }).locator('.settings-nav-value')).toContainText(value);
     }

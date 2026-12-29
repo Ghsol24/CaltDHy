@@ -1868,7 +1868,7 @@ function blendCssColor(color, background) {
     const mobileSettingsDialog = mobilePage.locator('.settings-center-dialog');
     await expect(mobileSettingsDialog).toBeVisible();
     await expect(mobileSettingsDialog).toHaveAccessibleName('Cài đặt');
-    await expect(mobileSettingsDialog.locator('.settings-nav-list .settings-nav-item')).toHaveCount(9);
+    await expect(mobileSettingsDialog.locator('.settings-nav-list .settings-nav-item')).toHaveCount(10);
     const mobileSettingsBox = await mobileSettingsDialog.boundingBox();
     assert.ok(mobileSettingsBox && mobileSettingsBox.width >= 389 && mobileSettingsBox.height >= 843,
       'Settings Center phải chiếm toàn màn hình trên mobile');

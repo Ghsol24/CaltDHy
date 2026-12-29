@@ -3,7 +3,8 @@
  *
  * - `choice`: trên điện thoại mục này mở bảng chọn nhanh (SettingsChoiceSheet) thay vì một trang.
  * - `only`: mục chỉ có ở một cỡ màn. Máy tính gộp ngôn ngữ, tiền và bàn phím vào một trang ('general');
- *   điện thoại tách thành từng hàng để thấy ngay giá trị đang dùng.
+ *   điện thoại tách thành từng hàng để thấy ngay giá trị đang dùng. Trang trí theo mùa cũng vậy:
+ *   máy tính đặt ở cuối trang Giao diện, điện thoại có hàng riêng.
  * - `action`: không phải một trang trong Cài đặt ('guide' mở thẳng hướng dẫn).
  */
 export const SETTINGS_GROUPS = [
@@ -20,6 +21,7 @@ export const SETTINGS_GROUPS = [
     items: [
       { id: 'general', labelKey: 'settings.languageCurrency', icon: 'general', only: 'desktop' },
       { id: 'appearance', labelKey: 'settings.appearance', icon: 'appearance', choice: 'theme' },
+      { id: 'season', labelKey: 'settings.seasonDecor', icon: 'season', only: 'phone', choice: 'season' },
       { id: 'language', labelKey: 'settings.language', icon: 'general', only: 'phone', choice: 'language' },
       { id: 'currency', labelKey: 'settings.displayCurrency', icon: 'currency', only: 'phone', choice: 'currency' },
       { id: 'notifications', labelKey: 'notify.title', icon: 'notifications' },

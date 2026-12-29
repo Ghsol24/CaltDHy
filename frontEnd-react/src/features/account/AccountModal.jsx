@@ -29,6 +29,7 @@ import { SettingsUserSummary } from './settings/SettingsUserSummary';
 import { SettingsAboutTab } from './settings/SettingsAboutTab';
 import { findSettingsSection, settingsGroupsFor } from './settings/settingsSections';
 import { SettingsGeneralTab } from './settings/SettingsGeneralTab';
+import { SettingsSeasonRow } from './settings/SettingsSeasonRow';
 import { SettingsDataTab } from './settings/SettingsDataTab';
 import { SettingsSecurityTab } from './settings/SettingsSecurityTab';
 import { SettingsNotificationsTab } from './settings/SettingsNotificationsTab';
@@ -513,6 +514,7 @@ export function AccountModal() {
                   <p className="settings-theme-hint">{t('settings.themeHint')}</p>
                 </div>
                 <SettingsThemePicker theme={theme} onChange={handleSelectTheme} />
+                <SettingsSeasonRow />
               </div>
             )}
 
