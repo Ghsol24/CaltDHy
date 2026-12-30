@@ -216,7 +216,6 @@
 
 .metric-mini-fill.fill-brand { background: var(--color-brand-700); }
 .metric-mini-fill.fill-warning { background: var(--color-warning); }
-.metric-mini-fill.fill-danger { background: var(--color-danger); }
 
 .metric-sub-trend {
   font-size: var(--font-xs);
@@ -423,7 +422,6 @@
 
 .budget-mini-fill.fill-brand { background: var(--color-brand-700); }
 .budget-mini-fill.fill-warning { background: var(--color-warning); }
-.budget-mini-fill.fill-danger { background: var(--color-danger); }
 
 .budget-item-amounts {
   font-size: var(--font-xs);

@@ -332,3 +332,15 @@
   font-weight: 800;
   line-height: 1;
 }
+
+/* ── Thanh đã vượt hạn mức (Trang chủ, Kế hoạch) ──
+   Cả thanh là số đã chi: đỏ nhạt là phần trong hạn mức, khe hở là đúng hạn mức, đỏ đậm là phần vượt.
+   `--limit-at` lấy từ limitMark (utils/financeMath.js). Vượt chút xíu thì phần đậm vẫn còn 5px để thấy.
+   Viết đôi class vì CSS riêng của từng màn tải sau: cùng độ đặc hiệu thì màu của màn đó sẽ đè lên. */
+.limit-over.limit-over {
+  --limit-cut: min(var(--limit-at), 100% - 7px);
+  background: linear-gradient(to right,
+    color-mix(in srgb, var(--color-danger) 34%, var(--color-surface)) calc(var(--limit-cut) - 1px),
+    transparent 0 calc(var(--limit-cut) + 1px),
+    var(--color-danger) 0);
+}

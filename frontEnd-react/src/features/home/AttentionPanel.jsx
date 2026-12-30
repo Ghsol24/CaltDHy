@@ -2,7 +2,7 @@ import React from 'react';
 import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { useJarStore } from '../../stores/useJarStore';
-import { BUDGET_WARN_PERCENT, calculateMonthlyStats, getBudgetStatus } from '../../utils/financeMath';
+import { BUDGET_WARN_PERCENT, calculateMonthlyStats, getBudgetStatus, limitMark } from '../../utils/financeMath';
 import { formatCurrency, getLocalMonthString, getDueStatus } from '../../utils/formatters';
 import { isInstallmentEnded, isRecurringIncome } from '../../utils/installmentTerm';
 import { getRecurringStatus } from '../../utils/recurringPeriod';
@@ -209,9 +209,10 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
             <h3 className="home-plan-group-title">Ngân sách</h3>
             <div className="home-plan-items-list">
               {topCategories.map((item, idx) => {
-                const isWarning = item.percent >= BUDGET_WARN_PERCENT && item.percent < 100;
                 const isDanger = item.percent >= 100;
-                const barClass = isDanger ? 'is-danger' : isWarning ? 'is-warning' : 'is-healthy';
+                // Chi vừa đúng hạn mức thì thanh cam đầy: chưa vượt đồng nào nên không có phần đỏ.
+                const limitAt = limitMark(item.spent, item.limit);
+                const barClass = limitAt ? 'limit-over' : item.percent >= BUDGET_WARN_PERCENT ? 'is-warning' : 'is-healthy';
 
                 return (
                   <div key={item.category || idx} className="home-plan-item">
@@ -224,7 +225,7 @@ export const AttentionPanel = React.memo(function AttentionPanel() {
                     <div className="home-plan-progress-track">
                       <div
                         className={`home-plan-progress-fill ${barClass} home-plan-progress-fill--box`}
-                        style={{ '--home-plan-progress-fill-width': `${Math.min(100, Math.max(4, item.percent))}%` }}
+                        style={{ '--home-plan-progress-fill-width': `${Math.min(100, Math.max(4, item.percent))}%`, '--limit-at': limitAt }}
                       />
                     </div>
                     <div className={`home-plan-item-note${item.remaining < 0 ? ' is-over' : ''}`}>

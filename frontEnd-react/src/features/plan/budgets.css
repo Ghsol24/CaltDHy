@@ -10,7 +10,6 @@
   container: budgets / inline-size;
   --bdash-ok-fill: var(--color-success, #007547);
   --bdash-warn-fill: var(--budget-warn-fill);
-  --bdash-over-stripes: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.3) 0 4px, transparent 4px 8px);
   --bdash-track: color-mix(in srgb, var(--color-text, #101B36) 9%, transparent);
   display: flex;
   flex-direction: column;
@@ -146,10 +145,6 @@
 
 .fill-warning {
   background: var(--color-warning, #D9921E);
-}
-
-.fill-danger {
-  background: var(--color-danger, #E34B45);
 }
 
 /* ── 1b. BUDGET DASHBOARD — hero summary + category table ──
@@ -443,11 +438,6 @@
   background: var(--bdash-warn-fill);
 }
 
-.bdash-meter__fill.tone-over {
-  background-color: var(--color-danger, #C53030);
-  background-image: var(--bdash-over-stripes);
-}
-
 /* "Today" splits the bar by time: fill past it means spending runs ahead. */
 .bdash-meter__today {
   position: absolute;
@@ -705,12 +695,6 @@ button.bdash-row:focus-visible {
   background: var(--bdash-warn-fill);
 }
 
-/* Overspending: static stripes, never a blinking animation. */
-.bdash-bar__fill.tone-over {
-  background-color: var(--color-danger, #C53030);
-  background-image: var(--bdash-over-stripes);
-}
-
 .bdash-row__pct {
   grid-area: pct;
   font-size: var(--font-sm);
@@ -810,6 +794,11 @@ button.bdash-row:focus-visible .bdash-row__chevron {
   border-radius: 1px;
   background: var(--color-text, #101B36);
   opacity: 0.5;
+}
+
+/* Dòng đã vượt có khe hở ở đúng hạn mức; thêm vạch "hôm nay" nữa thì hai vạch trên một thanh gây rối. */
+.bdash-table.has-today .bdash-row.is-over .bdash-bar::after {
+  content: none;
 }
 
 .bdash-legend {

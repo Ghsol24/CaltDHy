@@ -230,3 +230,14 @@ export function getBudgetStatus(spent = 0, limit = 0) {
     isOver,
   };
 }
+
+/**
+ * Hạn mức nằm ở đâu trên thanh đã vượt (cả thanh là số đã chi), dạng `'64.1%'`; chưa vượt thì `null`.
+ * Tính từ số tiền gốc: theo phần trăm đã làm tròn thì vượt 0,4% bị coi là vừa đúng 100%.
+ * Đi cùng class `.limit-over` (components/ui/primitives.css).
+ */
+export function limitMark(spent, limit) {
+  const numSpent = Number(spent) || 0;
+  const numLimit = Number(limit) || 0;
+  return numLimit > 0 && numSpent > numLimit ? `${+((numLimit / numSpent) * 100).toFixed(2)}%` : null;
+}

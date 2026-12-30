@@ -444,10 +444,6 @@
   background: var(--color-warning, #E67E22);
 }
 
-.home-plan-progress-fill.is-danger {
-  background: var(--color-danger, #D9383A);
-}
-
 .home-plan-progress-fill.is-jar {
   background: #10B981;
 }

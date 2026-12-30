@@ -192,30 +192,6 @@
   transition: width var(--dur-base) ease;
 }
 
-.blimit-meter__fill.is-partial {
-  border-radius: 999px 0 0 999px;
-}
-
-/* Static stripes mark the part of the plan that has no money behind it. */
-.blimit-meter__over {
-  position: absolute;
-  inset-block: 0;
-  right: 0;
-  border-radius: 0 999px 999px 0;
-  background-color: var(--color-danger, #C53030);
-  background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.32) 0 4px, transparent 4px 8px);
-}
-
-.blimit-meter__mark {
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  width: 2px;
-  margin-left: -1px;
-  border-radius: 2px;
-  background: var(--color-text, #101B36);
-}
-
 .blimit-status {
   display: flex;
   align-items: flex-start;
@@ -833,14 +809,6 @@
 /* ── Chuyển từ inline style của BudgetEditModal.jsx (đợt 4) ── */
 .blimit-meter__fill.blimit-meter__fill--box {
   width: var(--blimit-meter__fill-width);
-}
-
-.blimit-meter__over.blimit-meter__over--box {
-  width: var(--blimit-meter__over-width);
-}
-
-.blimit-meter__mark.blimit-meter__mark--pos {
-  left: var(--blimit-meter__mark-left);
 }
 
 /* "3.900.000 ₫ → 4.200.000 ₫" while the total differs from when the dialog opened (BUD-07). */

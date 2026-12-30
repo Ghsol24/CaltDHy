@@ -159,11 +159,8 @@ export function usePlanOverviewData(copy) {
 
   const hasPlanData = hasAnyBudgetLimit || activeInstallments.length > 0;
   const isOverBudget = hasAnyBudgetLimit && totalBudgetRemaining !== null && totalBudgetRemaining < 0;
-  const budgetBarTone = budgetUsagePercent >= 100
-    ? 'fill-danger'
-    : budgetUsagePercent >= BUDGET_WARN_PERCENT
-      ? 'fill-warning'
-      : 'fill-brand';
+  // Vượt hạn mức thì PlanOverviewKpis vẽ bằng .limit-over, không dùng màu này.
+  const budgetBarTone = budgetUsagePercent >= BUDGET_WARN_PERCENT ? 'fill-warning' : 'fill-brand';
 
   // Right-column recurring coverage card state (genuinely new planning insight, no duplication)
   const coverageStatus = useMemo(() => {

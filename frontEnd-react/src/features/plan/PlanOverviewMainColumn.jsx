@@ -1,6 +1,6 @@
 import React from 'react';
 import { CategoryMark } from '../../components/ui/CategoryMark';
-import { BUDGET_WARN_PERCENT } from '../../utils/financeMath';
+import { BUDGET_WARN_PERCENT, limitMark } from '../../utils/financeMath';
 import { formatCurrency, formatPercent, getRecurringTier, getCalendarDateParts } from '../../utils/formatters';
 import { RefreshOutlineIcon } from '../../utils/categoryIcons';
 import { NavIcon } from '../../components/ui/NavIcons';
@@ -57,6 +57,7 @@ export function PlanOverviewMainColumn({
                 const isDanger = percent >= 100;
                 const isWarning = percent >= BUDGET_WARN_PERCENT && percent < 100;
                 const barWidth = Math.min(100, percent);
+                const limitAt = limitMark(cat.spent, cat.limit);
 
                 return (
                   <button
@@ -79,9 +80,9 @@ export function PlanOverviewMainColumn({
                         <span className="budget-mini-track">
                           <span
                             className={`budget-mini-fill ${
-                              isDanger ? 'fill-danger' : isWarning ? 'fill-warning' : 'fill-brand'
+                              limitAt ? 'limit-over' : percent >= BUDGET_WARN_PERCENT ? 'fill-warning' : 'fill-brand'
                             } budget-mini-fill--box`}
-                            style={{ '--budget-mini-fill-width': `${barWidth}%` }}
+                            style={{ '--budget-mini-fill-width': `${barWidth}%`, '--limit-at': limitAt }}
                           />
                         </span>
                       )}

@@ -1845,7 +1845,7 @@ function blendCssColor(color, background) {
         };
       });
       assert.notEqual(visual.backgroundImage, 'none', `${theme}: dòng vượt hạn mức cần nền cảnh báo`);
-      assert.notEqual(visual.progressImage, 'none', `${theme}: tiến độ vượt hạn mức cần vân tĩnh`);
+      assert.notEqual(visual.progressImage, 'none', `${theme}: tiến độ vượt hạn mức phải tách riêng phần vượt`);
       assert.equal(visual.animationName, 'none', `${theme}: cảnh báo không được nhấp nháy`);
       assert.equal(visual.iconFill, 'none', `${theme}: icon cảnh báo phải là nét rỗng`);
       themeVisuals.set(theme, visual.alertColor);
