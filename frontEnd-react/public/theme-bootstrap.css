@@ -1,5 +1,24 @@
 /* Sets canvas and cold-start boot splash before the main CSS/JS bundles load. */
+/* Chưa có class giao diện thì lấy màu xanh lá, là giao diện mặc định. */
 html,
+html.green-theme {
+  --theme-bootstrap-background: #F0F9F4;
+  --boot-aura: rgba(0, 139, 87, 0.12);
+  --boot-halo-bg: rgba(0, 139, 87, 0.08);
+  --boot-halo-shadow: 0 10px 28px rgba(0, 117, 71, 0.14);
+  --boot-wave-color: rgba(5, 150, 105, 0.48);
+  --boot-wave-accent: rgba(52, 211, 153, 0.42);
+  --boot-text: #0D281E;
+  --boot-text-muted: #476B5C;
+  --boot-accent-d: #008B57;
+  --boot-track: #D1EAE0;
+  --boot-bar-from: #007547;
+  --boot-bar-to: #34D399;
+  min-height: 100%;
+  background-color: var(--theme-bootstrap-background);
+  color-scheme: light;
+}
+
 html.light-theme {
   --theme-bootstrap-background: #FAFAFB;
   --boot-aura: rgba(79, 70, 229, 0.09);
@@ -13,8 +32,6 @@ html.light-theme {
   --boot-track: #E2E8F0;
   --boot-bar-from: #4F46E5;
   --boot-bar-to: #10B981;
-  min-height: 100%;
-  background-color: var(--theme-bootstrap-background);
   color-scheme: light;
 }
 
@@ -47,22 +64,6 @@ html.cream-theme {
   --boot-track: #E4D5C3;
   --boot-bar-from: #C2592B;
   --boot-bar-to: #D97706;
-  color-scheme: light;
-}
-
-html.green-theme {
-  --theme-bootstrap-background: #F0F9F4;
-  --boot-aura: rgba(0, 139, 87, 0.12);
-  --boot-halo-bg: rgba(0, 139, 87, 0.08);
-  --boot-halo-shadow: 0 10px 28px rgba(0, 117, 71, 0.14);
-  --boot-wave-color: rgba(5, 150, 105, 0.48);
-  --boot-wave-accent: rgba(52, 211, 153, 0.42);
-  --boot-text: #0D281E;
-  --boot-text-muted: #476B5C;
-  --boot-accent-d: #008B57;
-  --boot-track: #D1EAE0;
-  --boot-bar-from: #007547;
-  --boot-bar-to: #34D399;
   color-scheme: light;
 }
 

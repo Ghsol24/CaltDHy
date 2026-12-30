@@ -1,11 +1,11 @@
 import { create } from 'zustand';
-import { THEME_OPTIONS } from '../utils/themes';
+import { DEFAULT_THEME, THEME_OPTIONS } from '../utils/themes';
 
 const KEY = 'caltdhy_theme';
 const THEMES = THEME_OPTIONS.map(({ id }) => id);
 const ALL_CLASSES = THEMES.map((theme) => `${theme}-theme`);
 
-const normalizeTheme = (theme) => THEMES.includes(theme) ? theme : 'light';
+const normalizeTheme = (theme) => THEMES.includes(theme) ? theme : DEFAULT_THEME;
 
 const updateThemeColor = () => {
   const root = document.documentElement;
@@ -35,8 +35,8 @@ const getInitialTheme = () => {
       return saved;
     }
   } catch {}
-  applyThemeToDOM('light');
-  return 'light';
+  applyThemeToDOM(DEFAULT_THEME);
+  return DEFAULT_THEME;
 };
 
 export const useThemeStore = create((set) => ({

@@ -1,7 +1,8 @@
 /* Restore the saved theme before the React bundle and application CSS load. */
 (() => {
   const themes = ['dark', 'light', 'cream', 'green'];
-  let theme = 'light';
+  // Trùng DEFAULT_THEME trong src/utils/themes.js.
+  let theme = 'green';
 
   try {
     const saved = localStorage.getItem('caltdhy_theme');
