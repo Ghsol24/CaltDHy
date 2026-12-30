@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ANCHOR_GAP, computeAnchoredPlacement } from '../utils/anchoredPlacement';
+import { restingRect } from '../utils/pressFeedback';
 
 const SCROLLABLE = /(auto|scroll|overlay)/;
 
@@ -39,7 +40,7 @@ export function useAnchoredPlacement(anchorRef, menuRef, isOpen, {
     const anchor = anchorRef.current;
     const menu = menuRef.current;
     if (!anchor || !menu) return;
-    const anchorRect = anchor.getBoundingClientRect();
+    const anchorRect = restingRect(anchor);
     const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
     const viewportHeight = window.innerHeight;
 
@@ -130,7 +131,7 @@ export function useAnchoredPlacement(anchorRef, menuRef, isOpen, {
       frame = 0;
       const anchor = anchorRef.current;
       if (anchor && hiddenRef.current) {
-        const rect = anchor.getBoundingClientRect();
+        const rect = restingRect(anchor);
         const area = scrollParentOf(anchor)?.getBoundingClientRect()
           || { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth };
         if (rect.bottom <= area.top || rect.top >= area.bottom || rect.right <= area.left || rect.left >= area.right) {

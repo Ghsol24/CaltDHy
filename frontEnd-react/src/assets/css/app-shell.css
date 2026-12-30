@@ -102,10 +102,6 @@
   background: rgba(255, 255, 255, .05);
 }
 
-.month-nav-btn:active {
-  transform: scale(0.9);
-}
-
 /* ============================================================
    APP SHELL & TOPBAR — CaltDHy v2 Modern Layout
    ============================================================ */
@@ -919,20 +915,6 @@ html.is-resizing-sidebar .app-sidebar-nav {
   }
 }
 
-/* Bấm thì lún, thả thì nảy lại. */
-@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
-  .tb-right .tb-add-btn,
-  .tb-right .user-chip {
-    transition: scale 0.4s cubic-bezier(0.34, 2.2, 0.64, 1), background-color 0.15s, box-shadow 0.15s;
-  }
-
-  .tb-right .tb-add-btn:active,
-  .tb-right .user-chip:active {
-    scale: 0.93;
-    transition-duration: 0.08s;
-  }
-}
-
 /* Đang cuộn (html[data-scrolling], utils/scrollActivity.js — đợt 15h): viên kính giữ độ trong
    nhưng làm mờ nhẹ hơn (đỡ tính lại mỗi frame), và tấm nội dung ngừng nhận hover để nội dung trượt
    dưới con trỏ không bật hiệu ứng hover / mouseenter liên tục. Dừng cuộn 150ms là trở lại. */
@@ -1066,10 +1048,6 @@ html.is-resizing-sidebar .app-sidebar-nav {
 
   .mobile-primary-nav__add:hover {
     background: var(--color-brand-600, #056C46);
-  }
-
-  .mobile-primary-nav__add:active {
-    transform: scale(0.94);
   }
 
   /* Five slots on the narrowest phones: tighter padding keeps each label on one line. */

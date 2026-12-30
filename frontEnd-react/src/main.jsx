@@ -37,12 +37,15 @@ import './assets/css/spa-overrides.css'  // Must be LAST — fixes body conflict
 import './stores/useThemeStore'
 import { trackInputModality } from './utils/inputModality'
 import { trackScrollActivity } from './utils/scrollActivity'
+import { trackPress } from './utils/pressFeedback'
 import App from './App.jsx'
 
 // Vòng focus của nút chỉ hiện khi dùng bàn phím (đợt 15a).
 trackInputModality()
 // Cuộn mượt: tắt hover và kính mờ trong lúc đang cuộn (đợt 15h).
 trackScrollActivity()
+// Bấm nút nào cũng thấy phản hồi: nút lún rồi nảy, hàng sáng nền.
+trackPress()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
