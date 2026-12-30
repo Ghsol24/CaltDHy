@@ -63,12 +63,12 @@ export function getWelcomeGeometry({ width, height: rawHeight, keypad, step, awa
   else if (step === 'income') sink = clamp(((short ? 232 : 214) + HEAD_HEIGHT * scale - top) / scale, 0, 34);
   else if (step === 'housing') sink = Math.max(droop, keypad ? clamp((222 + HEAD_HEIGHT * scale - top) / scale, 0, 24) : 0);
 
-  // Các ngăn ví.
-  const bandTop = short ? 76 : hasBill ? 86 : 78;
+  // Các ngăn ví: `bandTop` là vạch trên của ngăn đầu tiên.
+  const bandTop = short ? 96 : hasBill ? 106 : 98;
   const bandCount = Math.max(1, pocketCount);
   const pocketHeight = pockets
-    ? clamp(Math.floor((visible.pockets - bandTop - 122 - (short ? 2 : 10)) / bandCount), 34, 62) : 0;
-  const footTop = bandTop + 20 + pocketHeight * bandCount;
+    ? clamp(Math.floor((visible.pockets - bandTop - 102 - (short ? 2 : 10)) / bandCount), 34, 62) : 0;
+  const footTop = bandTop + pocketHeight * bandCount;
 
   // Khuy cài.
   const claspScale = closed ? scale : !keypad && !pockets ? Math.min(1.72, scale * 0.92) : 1.3;
