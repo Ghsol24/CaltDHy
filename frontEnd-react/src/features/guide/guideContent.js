@@ -1,3 +1,5 @@
+import { BUDGET_WARN_PERCENT } from '../../utils/financeMath';
+
 const languages = { vi: 0, en: 1, 'zh-CN': 2 };
 const sections = [
   ['quickstart', ['Bắt đầu nhanh', 'Quick start', '快速开始'], [
@@ -16,7 +18,7 @@ const sections = [
     [['Thêm giao dịch', 'Add a transaction', '添加交易'],
       ['Chi tiêu làm giảm ví; Thu nhập làm tăng ví. Chuyển khoản chỉ chuyển tiền giữa các ví, không cộng vào thu/chi tháng. Với chi tiêu, phí nhập kèm được tính vào tổng chi.', 'Expense reduces a wallet; Income increases it. Transfers move existing money and are excluded from monthly income/expenses. An expense includes its entered fee.', '支出减少钱包余额，收入增加余额。转账只移动已有资金，不计入月度收支。支出总额包含录入的手续费。'], 'transaction'],
     [['Cần chú ý và giao dịch gần đây', 'Alerts and recent transactions', '提醒与近期交易'],
-      ['Cảnh báo ngân sách xuất hiện từ 75% hạn mức; từ 100% là đã chạm hoặc vượt hạn mức. Chọn giao dịch để xem/sửa; chọn Xem tất cả để mở bộ lọc lịch sử.', 'Budget alerts start at 75%; 100% means the limit is reached or exceeded. Select an entry to inspect/edit it, or View all for history filters.', '预算使用达到75%时提醒，达到100%表示已触及或超过限额。点击交易查看或编辑，点击查看全部使用历史筛选。'], 'history']
+      [`Cảnh báo ngân sách xuất hiện từ ${BUDGET_WARN_PERCENT}% hạn mức; từ 100% là đã chạm hoặc vượt hạn mức. Chọn giao dịch để xem/sửa; chọn Xem tất cả để mở bộ lọc lịch sử.`, `Budget alerts start at ${BUDGET_WARN_PERCENT}%; 100% means the limit is reached or exceeded. Select an entry to inspect/edit it, or View all for history filters.`, `预算使用达到${BUDGET_WARN_PERCENT}%时提醒，达到100%表示已触及或超过限额。点击交易查看或编辑，点击查看全部使用历史筛选。`], 'history']
   ]],
   ['plan', ['Kế hoạch', 'Planning', '计划'], [
     [['Ví & Tài khoản', 'Wallets & accounts', '钱包与账户'],

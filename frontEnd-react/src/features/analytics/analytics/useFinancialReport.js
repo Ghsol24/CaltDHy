@@ -144,8 +144,8 @@ export function useFinancialReport({ activeMonth, addToast, budgets, curQuarterM
         } else if (limit && (budgetStatus.status === 'warning' || budgetStatus.percent >= 100)) {
           deltaBadgeType = 'warn';
           deltaBadgeText = formatChangePercent(deltaPct);
-        } else if (limit && spentCur <= limit * 0.75) {
-          // Tăng nhưng an toàn dưới 75% hạn mức
+        } else if (limit) {
+          // Tăng nhưng còn dưới ngưỡng cảnh báo của hạn mức (hai nhánh trên đã bắt mọi mức từ ngưỡng trở lên)
           if (deltaPct > 30) {
             deltaBadgeType = 'warn';
           } else {
@@ -183,10 +183,10 @@ export function useFinancialReport({ activeMonth, addToast, budgets, curQuarterM
       } else if (limit && budgetStatus.status === 'warning') {
         adviceText = `Đã chạm ${budgetStatus.percent}% hạn mức, còn ${formatCurrency(budgetStatus.remaining)}`;
         adviceType = 'warning';
-      } else if (limit && spentCur < limit * 0.75 && deltaAmt < 0) {
+      } else if (limit && deltaAmt < 0) {
         adviceText = `Giảm ${formatPercent(Math.abs(deltaPct))} so với kỳ trước, dưới hạn mức`;
         adviceType = 'good';
-      } else if (limit && spentCur < limit * 0.75) {
+      } else if (limit) {
         adviceText = `Đã dùng ${budgetStatus.percent}% hạn mức`;
         adviceType = 'good';
       } else if (!limit && deltaAmt < 0) {
