@@ -131,7 +131,7 @@ body:has(> .jerry) { overflow: hidden; }
   opacity: 0;
 }
 .jerry-coin--jar { left: var(--x); top: var(--y); }
-.jerry-coin--pocket { --coin: 32px; left: var(--x); top: calc(20px - var(--peek)); }
+.jerry-coin--pocket { --coin: 32px; left: var(--x); top: calc(var(--band) - var(--peek)); }
 /* Chỉ vài xu chuyển động cùng lúc, xem createDropLimiter trong welcomeMotion.js. */
 .jerry-coin--jar.is-dropping { animation: jerry-coin-drop .42s cubic-bezier(.4, 0, .6, 1) both; }
 .jerry-coin--pocket.is-dropping { animation: jerry-coin-peek .28s ease-out both; }
@@ -294,7 +294,9 @@ body:has(> .jerry) { overflow: hidden; }
 
 /* Thanh trượt thật cho bàn phím và trình đọc màn hình; chuột và ngón tay kéo thẳng trên hình. */
 .jerry-range { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
-:is(.jerry-jar, .jerry-pocket):has(.jerry-range:focus-visible) { outline: 3px solid var(--jerry-pale); outline-offset: -4px; border-radius: 6px; }
+.jerry-jar:has(.jerry-range:focus-visible) { outline: 3px solid var(--jerry-pale); outline-offset: -4px; border-radius: 6px; }
+/* Viền của ngăn đặt trên mặt ngăn, ngay dưới vạch trên: đặt ở cả ngăn thì mặt ngăn che mất. */
+.jerry-pocket:has(.jerry-range:focus-visible) .jerry-pocket__front { outline: 3px solid var(--jerry-pale); outline-offset: -7px; }
 
 /* ── Mặt ví: chỗ điều khiển của mọi bước ── */
 .jerry-panel { position: absolute; inset: 0; color: var(--jerry-ink); }
@@ -392,11 +394,13 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry-pockets__head p { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
 .jerry[data-short] .jerry-pockets__head p { font-size: var(--font-xs); }
 .jerry-pockets__error { font-weight: 700; }
+/* Mỗi ngăn là một hàng: tên và số tiền ở trên, xu (hoặc hóa đơn) ló lên từ vạch dưới của chính hàng đó. Xu mà
+   ló lên khỏi vạch trên thì nằm trong hàng của ngăn trước, ai cũng tưởng là xu của ngăn trước. */
 .jerry-pocket {
   position: absolute;
   left: calc(var(--jerry-line) / 2);
   right: calc(var(--jerry-line) / 2);
-  height: calc(var(--band) + 22px);
+  height: calc(var(--band) + 2px);
   overflow: hidden;
 }
 .jerry-pocket.is-adjustable { cursor: ew-resize; touch-action: none; }
@@ -409,12 +413,11 @@ body:has(> .jerry) { overflow: hidden; }
 .jerry-pocket:nth-child(7) { top: calc(var(--pockets-top) + var(--band) * 6); }
 .jerry-pocket__front {
   position: absolute;
-  inset: 20px 0 auto;
+  inset: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  height: calc(var(--band) + 2px);
   padding: 0 14px calc(var(--peek) - 2px) 16px;
   border-top: 4px solid var(--jerry-ink);
   background: var(--jerry-mint);
@@ -423,7 +426,7 @@ body:has(> .jerry) { overflow: hidden; }
 }
 .jerry-pocket__front strong { font-weight: 800; }
 .jerry-pocket.is-picked .jerry-pocket__front { background: #7CCBA8; }
-.jerry-pocket__bill { position: absolute; left: 14px; top: 4px; width: 42%; height: 40px; border: 3px solid var(--jerry-ink); background: var(--jerry-pale); }
+.jerry-pocket__bill { position: absolute; left: 14px; top: calc(var(--band) - var(--peek)); width: 42%; height: 40px; border: 3px solid var(--jerry-ink); background: var(--jerry-pale); }
 .jerry-pockets__foot { position: absolute; inset: var(--foot-top) 0 auto; height: 160px; border-top: 4px solid var(--jerry-ink); }
 .jerry-pockets__foot > span { position: absolute; left: 22px; top: 12px; font-size: var(--font-sm); font-weight: 700; white-space: nowrap; }
 .jerry-pockets__foot > div { position: absolute; left: 2px; top: 34px; display: flex; gap: 6px; }

@@ -487,8 +487,8 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
                   <div className="jerry-pockets" style={{ '--band': px(geometry.pocketHeight), '--peek': px(geometry.pocketPeek), '--pockets-top': px(geometry.bandTop) }}>
                     {hasBill && (
                       <div className="jerry-pocket">
-                        <span className="jerry-pocket__bill" aria-hidden="true" />
                         <div className="jerry-pocket__front"><span>{label(HOUSING_CATEGORY)}</span><strong>{housingText}</strong></div>
+                        <span className="jerry-pocket__bill" aria-hidden="true" />
                       </div>
                     )}
                     {POCKETS.map((pocket, index) => (
@@ -496,10 +496,10 @@ export function WelcomeWallet({ origin, intro, onCovered, onClose }) {
                         onPointerDown={(event) => { grab(event, { index, from: pockets[index] }); setPicked(index); }}
                         onPointerMove={(event) => { const drag = dragRef.current; if (drag?.index === index) changePocket(index, drag.from + (event.clientX - drag.startX) / pocketGap); }}
                         onPointerUp={release} onPointerCancel={release}>
+                        <div className="jerry-pocket__front"><span>{label(pocket.category)}</span><strong>{money(amounts[index])}</strong></div>
                         {Array.from({ length: pockets[index] }, (_, at) => (
                           <span key={at} className={`jerry-coin jerry-coin--pocket${drops.has(`${index}:${at}`) ? ' is-dropping' : ''}`} aria-hidden="true" style={{ '--x': px(12 + at * pocketGap) }} />
                         ))}
-                        <div className="jerry-pocket__front"><span>{label(pocket.category)}</span><strong>{money(amounts[index])}</strong></div>
                         <input type="range" className="jerry-range" min="0" max={pockets[index] + freeCoins} step="1" value={pockets[index]}
                           aria-label={label(pocket.category)} aria-valuetext={money(amounts[index])}
                           onFocus={() => setPicked(index)} onChange={(event) => changePocket(index, Number(event.target.value))} />
