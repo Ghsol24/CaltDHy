@@ -436,6 +436,15 @@
   transition: width var(--dur-slower) ease;
 }
 
+/* Vừa mở app: thanh trượt ra cùng lúc số "Có thể chi" chạy lên (firstOpen.js). Track đã cắt phần thừa. */
+.is-first-open .home-plan-progress-fill {
+  animation: home-bar-in 0.75s var(--ease-smooth) both;
+}
+
+@keyframes home-bar-in {
+  from { transform: translateX(-100%); }
+}
+
 .home-plan-progress-fill.is-healthy {
   background: var(--home-progress-healthy-fill);
 }
