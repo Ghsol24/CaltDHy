@@ -23,7 +23,6 @@
 @media (hover: hover) {
   .txn-item.is-clickable:hover { background: var(--color-brand-50, var(--surface-subtle)); }
 }
-.txn-item.is-clickable:active { background: var(--color-brand-50, var(--surface-subtle)); }
 
 .txn-item__icon {
   display: grid;

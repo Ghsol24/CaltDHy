@@ -1,7 +1,8 @@
 import { flushSync } from 'react-dom';
+import { DEFAULT_THEME } from './themes';
 
 const LIGHT_THEMES = ['light', 'green', 'cream'];
-let lastLightTheme = 'light';
+let lastLightTheme = DEFAULT_THEME;
 
 /**
  * Remember the user's most recent non-dark palette so the Quick Sun/Moon pill

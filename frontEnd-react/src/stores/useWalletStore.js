@@ -44,6 +44,7 @@ return ({
   walletHistory: [],
   selectedWalletId: null,
   isLoading: false,
+  hasLoaded: false,
   loadFailed: false,
   error: null,
   // true khi số dư lấy từ server (client chỉ tải giao dịch theo khoảng tháng nên không tự cộng được).
@@ -101,13 +102,14 @@ return ({
           walletHistory: res.history || [],
           balancesFromServer: fromServer,
           isLoading: false,
+          hasLoaded: true,
           loadFailed: false
         });
         return { success: true, data: calculatedActive, archived: calculatedArchived };
       } else {
         throw new Error(getUserErrorMessage(res, 'error.generic'));
       }
-    } catch (error) { set({ isLoading: false, loadFailed: true, error: getUserErrorMessage(error, 'error.generic') }); return { success: false, error: getUserErrorMessage(error, 'error.generic') }; }
+    } catch (error) { set({ isLoading: false, hasLoaded: true, loadFailed: true, error: getUserErrorMessage(error, 'error.generic') }); return { success: false, error: getUserErrorMessage(error, 'error.generic') }; }
   },
 
   createWallet: async (data) => {

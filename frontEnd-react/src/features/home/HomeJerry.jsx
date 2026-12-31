@@ -44,6 +44,35 @@ const rollFor = (key) => {
 // Mã của Trang chủ vừa nạp là tải luôn đồ của hôm nay, để Jerry hiện ra đã mặc sẵn.
 if (isSeasonDecorOn() && seasonFor(greetingKey().split(':')[0])) loadSeasonParts();
 
+/**
+ * Bong bóng lời ôm sát chữ. Câu phải xuống dòng thì trình duyệt vẫn để ô rộng hết cỡ, chữ dồn về một bên; nên
+ * đo dòng dài nhất rồi thu ô lại. Theo dõi chính cái ô chứ không nghe sự kiện `resize`: lúc sự kiện đó tới,
+ * Chrome còn trả `100vw` cũ.
+ * `ready`: ô đã đúng cỡ. Cánh hoa đậu trên ô nên phải đợi.
+ */
+function useSnugBubble(line) {
+  const textRef = React.useRef(null);
+  const [ready, setReady] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const text = textRef.current;
+    const bubble = text.parentElement;
+    const fit = () => {
+      bubble.style.width = '';
+      // +1: offsetWidth đã làm tròn, thiếu nửa điểm ảnh là chữ rớt thêm một dòng.
+      if (text.getClientRects().length > 1) bubble.style.width = `${text.offsetWidth + 1}px`;
+    };
+    fit();
+    setReady(true);
+    document.fonts?.ready.then(fit);
+    if (typeof ResizeObserver !== 'function') return undefined;
+    // Đợi khung hình sau: đổi cỡ ô ngay trong lúc báo thì trình duyệt phát sự kiện lỗi.
+    const observer = new ResizeObserver(() => requestAnimationFrame(fit));
+    observer.observe(bubble);
+    return () => observer.disconnect();
+  }, [line]);
+  return { textRef, ready };
+}
+
 /** Jerry nấp sau thẻ "Có thể chi": câu chào theo buổi, bấm vào thì nhún một cái rồi cười tít. */
 export const HomeJerry = React.memo(function HomeJerry() {
   const { t, lang } = useTranslation();
@@ -109,10 +138,12 @@ export const HomeJerry = React.memo(function HomeJerry() {
   const decorOn = useSeasonDecor();
   const season = decorOn ? seasonFor(day) : null;
   const { SeasonHead, SeasonFront, SeasonPetals } = useSeasonParts(Boolean(season));
+  const line = jerryLine(lang, season, slot, rollFor(key));
+  const { textRef, ready } = useSnugBubble(line);
 
   return (
     <>
-      {SeasonPetals && <SeasonPetals season={season} day={day} />}
+      {ready && SeasonPetals && <SeasonPetals season={season} day={day} />}
       <div className="home-hero-jerry">
         <button type="button" className="home-hero-jerry__btn" onClick={onTap} aria-label={t('home.jerry.hello')}>
           <span ref={headRef} className="home-hero-jerry__head">
@@ -123,7 +154,7 @@ export const HomeJerry = React.memo(function HomeJerry() {
         {SeasonFront && <SeasonFront ref={frontRef} season={season} />}
         <span className="home-hero-jerry__paw home-hero-jerry__paw--left" aria-hidden="true" />
         <span className="home-hero-jerry__paw home-hero-jerry__paw--right" aria-hidden="true" />
-        <p className="home-hero-jerry__bubble">{jerryLine(lang, season, slot, rollFor(key))}</p>
+        <p className="home-hero-jerry__bubble"><span ref={textRef}>{line}</span></p>
       </div>
     </>
   );

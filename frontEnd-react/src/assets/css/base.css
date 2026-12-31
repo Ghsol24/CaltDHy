@@ -40,6 +40,10 @@ html, body {
 *::-webkit-scrollbar-thumb:hover {
   background: var(--scrollbar-hover);
 }
+/* Tắt nháy xanh mặc định khi chạm: utils/pressFeedback.js đã lo phản hồi cho đúng các phần tử này. */
+:is(button, a[href], summary, [role="button"], [role="tab"], [role="menuitem"], [role="option"], [role="switch"]) {
+  -webkit-tap-highlight-color: transparent;
+}
 
 /* ============================================================
    KEYFRAME ANIMATIONS

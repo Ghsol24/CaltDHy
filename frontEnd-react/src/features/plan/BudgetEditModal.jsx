@@ -14,7 +14,7 @@ import { useBudgetCopy } from './budgetCopy';
 import { useTranslation } from '../../i18n/useTranslation';
 import { DEFAULT_EXPENSE_CATEGORIES, getCategoryIcon } from '../../utils/categories';
 import { AlertTriangleOutlineIcon } from '../../utils/categoryIcons';
-import { BUDGET_WARN_PERCENT, calculateAvailableToSpend, calculateMonthlyStats } from '../../utils/financeMath';
+import { BUDGET_WARN_PERCENT, calculateAvailableToSpend, calculateMonthlyStats, limitMark } from '../../utils/financeMath';
 import { getHomeOnboardingSteps } from '../../utils/homeOnboarding';
 import { formatCurrency, formatDate, formatInputNumber, formatPercent, getLocalMonthString } from '../../utils/formatters';
 import { BREAKPOINTS } from '../../hooks/useMediaQuery';
@@ -268,12 +268,9 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
 
   const meter = useMemo(() => {
     const available = Math.max(availableToSpend, 0);
-    if (!isOverAvailable) {
-      return { fill: available > 0 ? (totalLimit / available) * 100 : 0, over: 0, mark: null };
-    }
-    const scale = Math.max(totalLimit, 1);
-    const within = (available / scale) * 100;
-    return { fill: within, over: 100 - within, mark: within };
+    if (!isOverAvailable) return { fill: available > 0 ? (totalLimit / available) * 100 : 0, limitAt: null };
+    // Không còn đồng nào trong ví thì limitMark trả null, mà ở đây cả thanh đều là phần vượt.
+    return { fill: 100, limitAt: limitMark(totalLimit, available) || '0%' };
   }, [availableToSpend, totalLimit, isOverAvailable]);
 
   const isDirty = useMemo(() => serializeDraft(rows) !== baseline, [rows, baseline]);
@@ -460,11 +457,9 @@ export function BudgetEditModal({ isOpen, onClose, initialCategory = null }) {
 
               <div className="blimit-meter" aria-hidden="true">
                 <span
-                  className={`blimit-meter__fill${meter.over > 0 ? ' is-partial' : ''} blimit-meter__fill--box`}
-                  style={{ '--blimit-meter__fill-width': `${Math.min(100, meter.fill)}%` }}
+                  className={`blimit-meter__fill${meter.limitAt ? ' limit-over' : ''} blimit-meter__fill--box`}
+                  style={{ '--blimit-meter__fill-width': `${Math.min(100, meter.fill)}%`, '--limit-at': meter.limitAt }}
                 />
-                {meter.over > 0 && <span className="blimit-meter__over blimit-meter__over--box" style={{ '--blimit-meter__over-width': `${meter.over}%` }} />}
-                {meter.mark !== null && <span className="blimit-meter__mark blimit-meter__mark--pos" style={{ '--blimit-meter__mark-left': `${meter.mark}%` }} />}
               </div>
 
               <p className={`blimit-status ${isOverAvailable ? 'is-over' : noBalanceYet ? 'is-unknown' : 'is-ok'}`} role="status">

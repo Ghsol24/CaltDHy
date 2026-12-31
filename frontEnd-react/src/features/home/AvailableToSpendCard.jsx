@@ -6,8 +6,10 @@ import { calculateAvailableToSpend } from '../../utils/financeMath';
 import { formatCurrency, getLocalMonthString } from '../../utils/formatters';
 import { useTranslation } from '../../i18n/useTranslation';
 import { HomeJerry } from './HomeJerry';
+import { useRollUp } from './firstOpen';
 
-export const AvailableToSpendCard = React.memo(function AvailableToSpendCard() {
+/** `firstOpen`: vừa mở app, cho số tiền chạy lên một lần. */
+export const AvailableToSpendCard = React.memo(function AvailableToSpendCard({ firstOpen = false }) {
   const { t } = useTranslation();
   const transactions = useTransactionStore((s) => s.transactions);
   const wallets = useWalletStore((s) => s.wallets);
@@ -29,6 +31,7 @@ export const AvailableToSpendCard = React.memo(function AvailableToSpendCard() {
       currentMonthPrefix
     });
   }, [wallets, transactions, jars, currentMonthPrefix]);
+  const amountRef = useRollUp(firstOpen, availableToSpend);
 
   return (
     <div className="home-hero-wrap">
@@ -42,9 +45,7 @@ export const AvailableToSpendCard = React.memo(function AvailableToSpendCard() {
         </div>
 
         {/* Main Hero Amount */}
-        <div className="hero-card-main-amount">
-          {formatCurrency(availableToSpend)}
-        </div>
+        <div ref={amountRef} className="hero-card-main-amount">{formatCurrency(availableToSpend)}</div>
 
         {/* Subtitle */}
         <p className="hero-card-subtext">

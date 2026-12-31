@@ -117,10 +117,6 @@
   }
 }
 
-.btn--lg:active:not(:disabled) {
-  transform: scale(0.98);
-}
-
 .btn--lg.btn--primary {
   background: var(--btn-primary-bg);
   border-color: transparent;

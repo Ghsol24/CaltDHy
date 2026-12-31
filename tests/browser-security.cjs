@@ -85,8 +85,8 @@ function blendCssColor(color, background) {
   await check('PWA manifest and service worker install without caching private API responses', async () => {
     const manifest = await (await context.request.get('/manifest.json')).json();
     assert.equal(manifest.display, 'standalone');
-    assert.equal(manifest.background_color, '#FAFAFB');
-    assert.equal(manifest.theme_color, '#FAFAFB');
+    assert.equal(manifest.background_color, '#F0F9F4');
+    assert.equal(manifest.theme_color, '#F0F9F4');
     assert.ok(manifest.icons.some(icon => icon.sizes === '192x192'));
     assert.ok(manifest.icons.some(icon => icon.sizes === '512x512'));
     const sw = await context.request.get('/sw.js');
@@ -144,8 +144,8 @@ function blendCssColor(color, background) {
       }
       await bootPage.evaluate(() => localStorage.setItem('caltdhy_theme', 'invalid'));
       await bootPage.reload();
-      assert.equal(await bootPage.locator('html').getAttribute('class'), 'light-theme');
-      assert.equal(await bootPage.locator('meta[name="theme-color"]').getAttribute('content'), '#FAFAFB');
+      assert.equal(await bootPage.locator('html').getAttribute('class'), 'green-theme');
+      assert.equal(await bootPage.locator('meta[name="theme-color"]').getAttribute('content'), '#F0F9F4');
     } finally {
       await bootContext.close();
     }
@@ -1845,7 +1845,7 @@ function blendCssColor(color, background) {
         };
       });
       assert.notEqual(visual.backgroundImage, 'none', `${theme}: dòng vượt hạn mức cần nền cảnh báo`);
-      assert.notEqual(visual.progressImage, 'none', `${theme}: tiến độ vượt hạn mức cần vân tĩnh`);
+      assert.notEqual(visual.progressImage, 'none', `${theme}: tiến độ vượt hạn mức phải tách riêng phần vượt`);
       assert.equal(visual.animationName, 'none', `${theme}: cảnh báo không được nhấp nháy`);
       assert.equal(visual.iconFill, 'none', `${theme}: icon cảnh báo phải là nét rỗng`);
       themeVisuals.set(theme, visual.alertColor);

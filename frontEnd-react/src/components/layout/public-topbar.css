@@ -462,7 +462,6 @@ html.green-theme {
   box-shadow: var(--btn-primary-shadow);
 }
 
-/* Bấm thì lún, thả thì nảy lại (đồng bộ với viên kính Dashboard .tb-right). */
 @media (prefers-reduced-motion: no-preference) {
   .lp-brand,
   .lp-nav-link,
@@ -471,21 +470,10 @@ html.green-theme {
   .lp-nav-cta,
   .lp-mobile-menu-btn {
     transition:
-      scale 0.4s cubic-bezier(0.34, 2.2, 0.64, 1),
       color var(--dur-fast) ease,
       background-color var(--dur-fast) ease,
       border-color var(--dur-fast) ease,
       box-shadow var(--dur-fast) ease;
-  }
-
-  .lp-brand:active,
-  .lp-nav-link:active,
-  .lp-mode-opt:active,
-  .lp-settings-trigger:active,
-  .lp-nav-cta:active,
-  .lp-mobile-menu-btn:active {
-    scale: 0.93;
-    transition-duration: 0.08s;
   }
 }
 

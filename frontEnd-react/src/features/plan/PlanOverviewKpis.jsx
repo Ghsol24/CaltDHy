@@ -1,5 +1,5 @@
 import React from 'react';
-import { BUDGET_WARN_PERCENT } from '../../utils/financeMath';
+import { BUDGET_WARN_PERCENT, limitMark } from '../../utils/financeMath';
 import { formatCurrency } from '../../utils/formatters';
 import { Icon } from '../../components/ui/AppIcons';
 
@@ -22,6 +22,7 @@ export function PlanOverviewKpis({
   paidRecurringCount,
   unpaidRecurringCount,
 }) {
+  const limitAt = limitMark(budgetUsagePercent, 100);
   return (
     <section className="plan-metrics-grid" aria-label={copy.metricsRegion}>
       {/* Metric 1: Wallets */}
@@ -56,8 +57,8 @@ export function PlanOverviewKpis({
             <span className="metric-budget-progress">
               <span className="metric-mini-track" aria-hidden="true">
                 <span
-                  className={`metric-mini-fill ${budgetBarTone}`}
-                  style={{ '--metric-mini-fill-width': `${Math.min(100, Math.round(budgetUsagePercent))}%` }}
+                  className={`metric-mini-fill ${limitAt ? 'limit-over' : budgetBarTone}`}
+                  style={{ '--metric-mini-fill-width': `${Math.min(100, Math.round(budgetUsagePercent))}%`, '--limit-at': limitAt }}
                 />
               </span>
               <span className={`metric-sub-trend ${budgetUsagePercent >= 100 ? 'trend-down' : budgetUsagePercent >= BUDGET_WARN_PERCENT ? 'plan-trend-warning' : 'trend-positive'}`}>

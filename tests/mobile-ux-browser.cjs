@@ -356,8 +356,10 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     const switches = dialog.getByRole('switch');
     await expect(switches).toHaveCount(3);
     // This account's email is not verified: reminders by email cannot be turned on, and the page says why.
+    // Without email settings on the server (CI, no .env) the reason changes to "not available here" as soon as
+    // the server config arrives, so either sentence is right.
     await expect(dialog.getByRole('switch', { name: 'Khoản định kỳ sắp đến hạn' })).toBeDisabled();
-    await expect(dialog.locator('.settings-info-note')).toContainText('Cần xác minh email');
+    await expect(dialog.locator('.settings-info-note')).toContainText(/Cần xác minh email|Email nhắc chưa dùng được/);
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveAccessibleName('Cài đặt');
     await expect(dialog.locator('.settings-nav-item').filter({ hasText: 'Thông báo' })).toBeFocused();

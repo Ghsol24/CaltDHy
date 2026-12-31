@@ -4,7 +4,7 @@ import { useSpendingStore } from '../../stores/useSpendingStore';
 import { useTransactionStore } from '../../stores/useTransactionStore';
 import { BudgetEditModal } from './BudgetEditModal';
 import { formatCurrency, formatPercent, formatDate, formatMonthYear, getLocalMonthString } from '../../utils/formatters';
-import { BUDGET_WARN_PERCENT } from '../../utils/financeMath';
+import { BUDGET_WARN_PERCENT, limitMark } from '../../utils/financeMath';
 import { monthPeriod, shiftMonth } from '../../utils/budgetPeriod';
 import { buildBudgetModel } from '../../utils/budgetModel';
 import { BulbOutlineIcon, AlertTriangleOutlineIcon } from '../../utils/categoryIcons';
@@ -72,6 +72,7 @@ function LimitedRow({ item, editable, period, onEdit, t }) {
   const { label } = useTranslation();
   const tone = toneFor(item.percent, item.isOver);
   const overAmount = item.isOver ? item.spent - item.limit : 0;
+  const limitAt = limitMark(item.spent, item.limit);
   const Tag = editable ? 'button' : 'div';
   const interactiveProps = editable ? { type: 'button', onClick: () => onEdit(item.category) } : {};
 
@@ -96,7 +97,8 @@ function LimitedRow({ item, editable, period, onEdit, t }) {
       </span>
       <span className="bdash-row__track">
         <span className="bdash-bar">
-          <span className={`bdash-bar__fill tone-${tone} bdash-bar__fill--box`} style={{ '--bdash-bar__fill-width': `${Math.min(100, item.percent)}%` }} />
+          <span className={`bdash-bar__fill tone-${tone}${limitAt ? ' limit-over' : ''} bdash-bar__fill--box`}
+            style={{ '--bdash-bar__fill-width': `${Math.min(100, item.percent)}%`, '--limit-at': limitAt }} />
         </span>
       </span>
       <span className={`bdash-row__pct tone-${tone}`}>{formatPercent(item.percent)}</span>
@@ -296,8 +298,10 @@ export function BudgetsTab() {
 
     let marker;
     if (period === 'current') {
-      const align = timeline.elapsedPercent < 14 ? 'start' : timeline.elapsedPercent > 86 ? 'end' : 'center';
-      marker = { left: timeline.elapsedPercent, align, text: t('budgets.todayMarker', { day: timeline.day, days: timeline.daysInMonth }) };
+      // Vượt rồi thì cả thanh là số đã chi, nên "hôm nay" cũng co lại theo tỷ lệ hạn mức / số đã chi.
+      const left = timeline.elapsedPercent * (isOver ? totalLimit / totalSpent : 1);
+      const align = left < 14 ? 'start' : left > 86 ? 'end' : 'center';
+      marker = { left, align, text: t('budgets.todayMarker', { day: timeline.day, days: timeline.daysInMonth }) };
     } else if (period === 'past') {
       marker = { left: 100, align: 'end', text: t('budgets.periodEnded', { days: timeline.daysInMonth }) };
     } else {
@@ -336,7 +340,8 @@ export function BudgetsTab() {
     }
 
     const previousInline = formatMonthYear(monthStartDate(previousMonth), { omitCurrentYear: true, lowercase: true });
-    return { heroTone, label, chip, marker, stats, previous, previousInline, remaining, usedRaw, usedPercent, totalSpent, totalLimit };
+    return { heroTone, label, chip, marker, stats, previous, previousInline, remaining, usedRaw, usedPercent, totalSpent, totalLimit,
+      limitAt: limitMark(totalSpent, totalLimit) };
   })() : null;
 
   const { label: categoryLabel } = useTranslation();
@@ -454,8 +459,9 @@ export function BudgetsTab() {
                   aria-valuenow={Math.min(100, hero.usedPercent)}
                   aria-label={t('budgets.progressLabel', { percent: formatPercent(hero.usedPercent) })}
                 >
-                  <span className={`bdash-meter__fill tone-${hero.heroTone} bdash-meter__fill--box`} style={{ '--bdash-meter__fill-width': `${Math.min(100, hero.usedRaw)}%` }} />
-                  {showToday && <span className="bdash-meter__today bdash-meter__today--pos" style={{ '--bdash-meter__today-left': `${timeline.elapsedPercent}%` }} />}
+                  <span className={`bdash-meter__fill tone-${hero.heroTone}${hero.limitAt ? ' limit-over' : ''} bdash-meter__fill--box`}
+                    style={{ '--bdash-meter__fill-width': `${Math.min(100, hero.usedRaw)}%`, '--limit-at': hero.limitAt }} />
+                  {showToday && <span className="bdash-meter__today bdash-meter__today--pos" style={{ '--bdash-meter__today-left': `${hero.marker.left}%` }} />}
                 </div>
                 <div className="bdash-meter__today-row">
                   <span className={`bdash-meter__today-label align-${hero.marker.align} bdash-meter__today-label--pos`} style={{ '--bdash-meter__today-label-left': `${hero.marker.left}%` }}>

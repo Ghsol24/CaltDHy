@@ -42,9 +42,11 @@ export function SpendingPage() {
   const fetchJarData = useJarStore((s) => s.fetchData);
   const isTxnsLoading = useTransactionStore((s) => s.isLoading);
   const hasLoadedTransactions = useTransactionStore((s) => s.hasLoadedTransactions);
+  const hasLoadedWallets = useWalletStore((s) => s.hasLoaded);
   // Không xét isTxnsLoading: ở nhịp vẽ đầu nó còn false, nên trang từng được dựng rồi bỏ ngay. Tải lỗi cũng
-  // tính là đã tải, và LoadErrorBanner được xét trước.
-  const isInitialLoading = !hasLoadedTransactions;
+  // tính là đã tải, và LoadErrorBanner được xét trước. Đợi cả ví: sổ về trước ví thì số dư cộng ra 0 ₫, và tờ
+  // dự báo báo nhầm "Tiền có thể chi đã hết".
+  const isInitialLoading = !hasLoadedTransactions || !hasLoadedWallets;
   const txnsFailed = useTransactionStore((s) => s.loadFailed);
   const walletsFailed = useWalletStore((s) => s.loadFailed);
   const jarsFailed = useJarStore((s) => s.loadFailed);

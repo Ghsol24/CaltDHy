@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BREAKPOINTS, useIsMobile } from '../../hooks/useMediaQuery';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { restingRect } from '../../utils/pressFeedback';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href], [tabindex="0"]';
 const EDGE_GAP = 16;
@@ -37,7 +38,7 @@ export function CashFlowPopover({ id, name, triggersRef, onClose, children }) {
             .reduce((sum, property) => sum + (parseFloat(styles[property]) || 0), 0);
         measureSize = false;
       }
-      const rect = trigger.getBoundingClientRect();
+      const rect = restingRect(trigger);
       const width = Math.min(name === 'display' ? 344 : 304, window.innerWidth - EDGE_GAP * 2);
       const height = Math.min(naturalHeight, Math.max(0, window.innerHeight - EDGE_GAP * 2));
       const below = window.innerHeight - rect.bottom - EDGE_GAP - ANCHOR_GAP;

@@ -7,6 +7,7 @@ import { useTransactionStore } from '../../stores/useTransactionStore';
 import { BUDGET_WARN_PERCENT, calculateMonthlyStats } from '../../utils/financeMath';
 import { formatMonthYear, getLocalMonthString } from '../../utils/formatters';
 import { AvailableToSpendCard } from './AvailableToSpendCard';
+import { useFirstOpen } from './firstOpen';
 import { RecentTransactions } from './RecentTransactions';
 import { AttentionPanel, HomeQuickLinks } from './AttentionPanel';
 import { ReminderInviteCard } from './ReminderInviteCard';
@@ -20,6 +21,7 @@ export function HomeView() {
   const { t } = useTranslation();
   // Màn hình có thanh điều hướng dưới: tab Hũ và tờ giấy dự báo đã thay hai lối tắt cuối trang.
   const isPhone = useIsMobile();
+  const firstOpen = useFirstOpen();
   const selectedMonth = useSpendingStore((s) => s.selectedMonth);
   const setSelectedMonth = useSpendingStore((s) => s.setSelectedMonth);
   const transactions = useTransactionStore((s) => s.transactions);
@@ -74,7 +76,7 @@ export function HomeView() {
   }, [transactions, budgets, currentMonthStr, t]);
 
   return (
-    <div className="home-dashboard-v2-container">
+    <div className={`home-dashboard-v2-container${firstOpen ? ' is-first-open' : ''}`}>
       {/* ── TOP HEADER ROW ── */}
       <PageHeader
         icon="home"
@@ -94,7 +96,7 @@ export function HomeView() {
           balance with the forecast slip, this month's plan (with two shortcuts on wide screens), then recent activity. */}
       <div className="home-dashboard-grid">
         <div className="home-area-hero">
-          <AvailableToSpendCard />
+          <AvailableToSpendCard firstOpen={firstOpen} />
           <ForecastSlip />
         </div>
         <div className="home-col-side">
