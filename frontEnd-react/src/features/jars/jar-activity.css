@@ -159,6 +159,8 @@ button.jar-cal-cell:hover:not(:disabled) { border-color: var(--color-border-stro
 
 .jar-cal-cell.is-today { border-color: var(--color-link); }
 .jar-cal-cell.is-today .jar-cal-date { color: var(--color-link); font-weight: 800; }
+/* Trên nền đậm, màu nhấn không đủ tương phản; viền và chữ đậm vẫn cho biết đây là hôm nay. */
+.jar-cal-cell.is-today:is(.level-3, .level-4) .jar-cal-date { color: inherit; }
 .jar-cal-cell.is-selected { border-color: var(--color-text); box-shadow: 0 0 0 1px var(--color-text); }
 
 .jar-cal-date { font-weight: 700; font-variant-numeric: tabular-nums; }

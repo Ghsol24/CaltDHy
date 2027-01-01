@@ -97,3 +97,30 @@ test('financial rejection messages have reviewed translations too', () => {
         }
     }
 });
+
+test('password reset and verification mail say how long the link lasts, in every language', async (t) => {
+    const nodemailer = require('nodemailer');
+    const { sendAccountMail } = require('../utils/accountEmail');
+    const names = ['EMAIL_PROVIDER', 'GMAIL_USER', 'GMAIL_PASS'];
+    const before = names.map((name) => process.env[name]);
+    t.after(() => names.forEach((name, i) => {
+        if (before[i] === undefined) delete process.env[name]; else process.env[name] = before[i];
+    }));
+    Object.assign(process.env, { EMAIL_PROVIDER: 'gmail', GMAIL_USER: 'sender@example.test', GMAIL_PASS: 'fake' });
+    const sent = [];
+    t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async (mail) => sent.push(mail) }));
+
+    for (const [kind, lifetime] of [['resetPassword', '15'], ['verifyEmail', '24']]) {
+        const subjects = new Set();
+        for (const locale of ['vi', 'en', 'zh-CN']) {
+            const link = 'https://app.example.test/' + kind + '?token=abc';
+            await sendAccountMail(kind, { to: 'owner@example.test', locale, link });
+            const mail = sent.at(-1);
+            subjects.add(mail.subject);
+            assert.match(mail.text, new RegExp(lifetime + ' (phút|giờ|minutes|hours|分钟|小时)'), kind + ' ' + locale);
+            assert.ok(mail.text.includes(link) && mail.html.includes('href="' + link + '"'), kind + ' ' + locale);
+            assert.doesNotMatch(mail.text + mail.html, /undefined|\*\*/, kind + ' ' + locale);
+        }
+        assert.equal(subjects.size, 3, kind);
+    }
+});

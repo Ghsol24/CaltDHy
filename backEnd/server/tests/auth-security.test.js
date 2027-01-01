@@ -1,5 +1,5 @@
 'use strict';
-const { describe, it, before, after } = require('node:test');
+const { describe, it, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
@@ -20,6 +20,8 @@ const AuthSession = require('../models/AuthSession');
 const AuthThrottle = require('../models/AuthThrottle');
 const security = require('../utils/sessionSecurity');
 const totp = require('../utils/totp');
+const mail = require('../utils/mailTransport');
+const { drainBackground } = require('../utils/backgroundTasks');
 const password = 'Synthetic-password-1234';
 const defaultNotifications = { dueEmail: false, inactivityEmail: false, dailyReminder: { enabled: false, hour: 21 },
     locale: 'vi', emailPausedUntil: null, promptDismissed: false };
@@ -28,14 +30,18 @@ const defaultPreferences = analyticsExcludeRecurring => ({
     sidebarPinnedGroups: ['group_plan', 'group_analytics'], homeOnboardingDismissed: false, welcomePending: true, notifications: defaultNotifications
 });
 
+/** These two answer first and look for the account afterwards. */
+const MAIL_PATHS = ['forgot-password', 'resend-verification'];
+
 async function anonymous() {
     const agent = request.agent(app);
     let csrf = (await agent.get('/api/auth/csrf')).body.csrfToken;
     return {
         agent,
-        async send(method, path, body) {
+        async send(method, path, body, settle = MAIL_PATHS.includes(path)) {
             const response = await agent[method]('/api/auth/' + path).set('X-CSRF-Token', csrf).send(body);
             if (response.body.csrfToken) csrf = response.body.csrfToken;
+            if (settle) await drainBackground();
             return response;
         }
     };
@@ -83,6 +89,7 @@ describe('Account security regressions', { concurrency: false }, () => {
         }
     });
     after(async () => { await mongoose.disconnect(); if (db) await db.stop(); });
+    afterEach(() => mail.resetMailHealth());
 
     it('rejects mailbox lists/comments and bcrypt truncation instead of accepting ambiguous credentials', async () => {
         const c = await anonymous();
@@ -508,7 +515,7 @@ describe('Account security regressions', { concurrency: false }, () => {
             assert.equal(options.disableFileAccess, true); assert.equal(options.disableUrlAccess, true);
             assert.equal(options.logger, false); assert.equal(options.debug, false);
             assert.equal(mail.to, c.email);
-            assert.ok(mail.html.includes('Synthetic &lt;name&gt;'));
+            assert.equal(/Synthetic/.test(mail.html + mail.text), false, 'the display name is free text and stays out of the mail');
             const url = new URL(/href="([^"]+)"/.exec(mail.html)[1].replaceAll('&amp;', '&'));
             assert.equal(url.origin, 'http://127.0.0.1:24127');
             assert.equal(url.pathname, '/verify-email');
@@ -570,7 +577,7 @@ describe('Account security regressions', { concurrency: false }, () => {
             const mail = JSON.parse(options.body);
             assert.deepEqual(mail.to, [{ email: c.email }]);
             assert.equal(mail.sender.email, 'sender@example.test');
-            assert.ok(mail.htmlContent.includes('Synthetic &lt;name&gt;'));
+            assert.equal(/Synthetic/.test(mail.htmlContent + mail.textContent), false, 'the display name is free text and stays out of the mail');
             const link = new URL(/href="([^"]+)"/.exec(mail.htmlContent)[1].replaceAll('&amp;', '&'));
             assert.equal(link.pathname, '/reset-password');
             assert.equal(mail.textContent.includes(link.toString()), true);
@@ -592,13 +599,15 @@ describe('Account security regressions', { concurrency: false }, () => {
 
     it('HTTPS email rejection keeps responses private and removes an undelivered token', async () => {
         const c = await account();
-        const originalFetch = global.fetch, originalLog = console.error;
+        const originalFetch = global.fetch, originalLog = console.error, originalAvailable = mail.mailAvailable;
         const logs = [];
         process.env.CLIENT_URL = 'http://127.0.0.1:24127';
         process.env.EMAIL_PROVIDER = 'brevo';
         process.env.BREVO_API_KEY = 'SENSITIVE_API_KEY';
         process.env.EMAIL_FROM = 'sender@example.test';
         global.fetch = async () => ({ ok: false, status: 401 });
+        // The service looked healthy a moment ago and refuses this very email.
+        mail.mailAvailable = async () => true;
         console.error = (...args) => logs.push(args.join(' '));
         try {
             const response = await c.send('post', 'forgot-password', { email: c.email });
@@ -610,6 +619,42 @@ describe('Account security regressions', { concurrency: false }, () => {
             assert.equal(stored.resetPasswordExpiry, undefined);
             assert.ok(logs.some(entry => entry.includes('email_delivery_failed')));
             assert.equal(logs.join('\n').includes('SENSITIVE_API_KEY'), false);
+        } finally {
+            global.fetch = originalFetch; console.error = originalLog; mail.mailAvailable = originalAvailable;
+            for (const key of ['CLIENT_URL', 'EMAIL_PROVIDER', 'BREVO_API_KEY', 'EMAIL_FROM']) delete process.env[key];
+        }
+    });
+
+    it('a refused key is said out loud to everyone, and one refused email tells nobody anything', async () => {
+        const c = await account(), visitor = await anonymous();
+        const unknown = () => crypto.randomUUID() + '@example.test';
+        const originalFetch = global.fetch, originalLog = console.error, logs = [];
+        const calls = [];
+        let account401 = true;
+        const refuse = (status, code) => ({ ok: false, status, json: async () => ({ code, message: 'SENSITIVE_SENTINEL' }) });
+        Object.assign(process.env, { CLIENT_URL: 'http://127.0.0.1:24127', EMAIL_PROVIDER: 'brevo',
+            BREVO_API_KEY: 'SYNTHETIC_API_KEY', EMAIL_FROM: 'sender@example.test' });
+        global.fetch = async url => {
+            calls.push(url.split('/').at(-1));
+            if (url.endsWith('/account')) return account401 ? refuse(401, 'unauthorized') : { ok: true, status: 200 };
+            return refuse(402, 'not_enough_credits');
+        };
+        console.error = (...args) => logs.push(args.join(' '));
+        try {
+            const answers = [];
+            for (const email of [c.email, unknown(), 'not-an-email']) answers.push(await visitor.send('post', 'forgot-password', { email }));
+            for (const answer of answers) assert.deepEqual([answer.status, answer.body.code, answer.body], [503, 'MAIL_DOWN', answers[0].body]);
+            assert.deepEqual(calls, ['account'], 'one question, no email');
+            assert.match(logs.join('\n'), /^\[mail\] rejected .*code=unauthorized status=401$/);
+
+            // The key works but this email is refused: only an address with an account gets this far, so what
+            // everyone hears next must not change, and neither must the moment the service is asked again.
+            account401 = false; mail.resetMailHealth(); calls.length = 0;
+            assert.equal((await visitor.send('post', 'forgot-password', { email: c.email })).status, 200);
+            assert.equal((await visitor.send('post', 'forgot-password', { email: unknown() })).status, 200);
+            assert.deepEqual(calls, ['account', 'email']);
+            assert.match(logs.at(-1), /email_delivery_failed .*code=not_enough_credits status=402$/);
+            assert.equal(logs.join('\n').includes('SENSITIVE_SENTINEL'), false);
         } finally {
             global.fetch = originalFetch; console.error = originalLog;
             for (const key of ['CLIENT_URL', 'EMAIL_PROVIDER', 'BREVO_API_KEY', 'EMAIL_FROM']) delete process.env[key];
@@ -813,10 +858,71 @@ describe('Account security regressions', { concurrency: false }, () => {
         const c = await account(), working = nodemailer.createTransport, log = console.error;
         nodemailer.createTransport = () => ({ async sendMail() { throw new Error('Synthetic delivery failure'); } });
         console.error = () => {};
-        try { assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200); }
-        finally { nodemailer.createTransport = working; console.error = log; }
+        try {
+            assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200);
+            // Failing before there is an email to send counts the same.
+            nodemailer.createTransport = working;
+            process.env.CLIENT_URL = 'app.example.test';
+            assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200);
+        } finally { nodemailer.createTransport = working; console.error = log; process.env.CLIENT_URL = 'http://127.0.0.1:24127'; }
+        assert.equal(mails.length, 0);
         assert.equal((await c.send('post', 'forgot-password', { email: c.email })).status, 200);
         assert.equal(mails.length, 1);
+    }));
+
+    it('answers before the email leaves, so the wait does not tell which email has an account', () => withMailbox(async mails => {
+        const c = await account();
+        let open;
+        const gate = new Promise(resolve => { open = resolve; });
+        nodemailer.createTransport = () => ({ async sendMail(message) { await gate; mails.push(message); } });
+        // The gate opens by itself in the end: an answer that waits for the email fails below instead of hanging.
+        const fallback = setTimeout(open, 5000);
+        const response = await c.send('post', 'forgot-password', { email: c.email }, false);
+        assert.deepEqual([response.status, mails.length], [200, 0]);
+        clearTimeout(fallback); open();
+        await drainBackground();
+        assert.ok(lastToken(mails, c.email, '/reset-password'));
+    }));
+
+    it('a second email that fails leaves the delivered link working, but never revives a cancelled one', () => withMailbox(async mails => {
+        const working = nodemailer.createTransport, log = console.error;
+        for (const cancelled of [false, true]) {
+            const c = await account(), visitor = await anonymous();
+            await visitor.send('post', 'forgot-password', { email: c.email });
+            const token = lastToken(mails, c.email, '/reset-password');
+            await afterMailPause();
+            const outcomes = [];
+            nodemailer.createTransport = () => ({ async sendMail(message) {
+                if (!message.html.includes('/reset-password')) return;
+                outcomes.push(cancelled ? (await c.send('put', 'profile',
+                    { currentPassword: password, newPassword: password + '-new' })).status : 'refused');
+                throw new Error('Synthetic delivery failure');
+            } });
+            console.error = () => {};
+            try { await visitor.send('post', 'forgot-password', { email: c.email }); }
+            finally { nodemailer.createTransport = working; console.error = log; }
+            assert.deepEqual(outcomes, [cancelled ? 200 : 'refused']);
+            assert.equal((await visitor.send('post', 'reset-password', { email: c.email, token,
+                newPassword: password + '-reset' })).status, cancelled ? 400 : 200);
+        }
+    }));
+
+    it('says so when the mail service is down, in the same words for every email', () => withMailbox(async mails => {
+        const c = await account(), visitor = await anonymous(), original = mail.mailAvailable;
+        const turns = await AuthThrottle.find().lean();
+        mail.mailAvailable = async () => false;
+        try {
+            for (const path of MAIL_PATHS) {
+                for (const email of [c.email, crypto.randomUUID() + '@example.test', 'not-an-email', undefined]) {
+                    const response = await visitor.send('post', path, { email });
+                    assert.deepEqual([response.status, response.body], [503, { success: false, code: 'MAIL_DOWN',
+                        message: 'Hệ thống gửi email đang gặp sự cố nên chưa gửi được liên kết. Vui lòng thử lại sau.' }]);
+                }
+            }
+        } finally { mail.mailAvailable = original; }
+        const stored = await User.findById(c.userId).select('+resetPasswordToken +emailVerificationToken').lean();
+        assert.deepEqual([stored.resetPasswordToken, stored.emailVerificationToken, mails.length], [undefined, undefined, 0]);
+        assert.deepEqual(await AuthThrottle.find().lean(), turns);
     }));
 
     it('rotating the session key invalidates copied cookies immediately', async () => {

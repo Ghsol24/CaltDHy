@@ -89,6 +89,34 @@ Cleanup và seed demo chỉ cho phép development/test trên database `caltdhy_d
 
 Nếu ZIP cũ hoặc `.env` từng ra ngoài phạm vi tin cậy, chủ hệ thống phải xoay credential MongoDB/SMTP và khóa phiên tại nhà cung cấp, thu hồi credential cũ, rồi cập nhật cấu hình runtime. Sửa mã nguồn hoặc tạo ZIP sạch không tự thu hồi các bí mật đã lộ.
 
+## Gửi email
+
+**Các dòng `[mail]` trong log.** Server kiểm tra dịch vụ gửi thư lúc khởi động rồi mỗi 24 giờ, không gửi thư nào. Ngoài hai thời điểm đó chỉ in khi trạng thái đổi (từ ổn sang hỏng hoặc ngược lại).
+
+| Dòng | Ý nghĩa |
+| --- | --- |
+| `[mail] ok provider=brevo` (hoặc `gmail`) | Dịch vụ nhận khóa/mật khẩu, hoặc vừa gửi được thư trở lại. Không chứng minh thư đã tới nơi; lần kiểm tra định kỳ cũng không chứng minh còn lượt gửi. |
+| `[mail] rejected error=... code=... status=...` | Dịch vụ không nhận. Xem mã bên dưới. Dòng in trong lúc xử lý một yêu cầu có thêm `request=` và `route=`. |
+| `[mail] off` | Chưa cấu hình gửi email. |
+
+Đọc mã ở dòng `rejected`:
+
+- `status=401 code=unauthorized`: khóa API sai, đã bị tắt (xem dưới) hoặc bị chặn vì IP lạ.
+- `status=402 code=not_enough_credits`: hết lượt gửi. `status=403 code=permission_denied` hoặc `code=account_under_validation`: tài khoản Brevo bị giới hạn hoặc đang được duyệt. Khi đó lần kiểm tra hằng ngày vẫn có thể in `ok` trong khi gửi thư bị từ chối.
+- `status=5...`, `error=TimeoutError`, `error=TypeError code=ENOTFOUND` (hay mã mạng khác): dịch vụ hoặc đường mạng đang lỗi.
+- Gmail: `code=EAUTH` là sai mật khẩu ứng dụng; `ECONNECTION`, `ETIMEDOUT`, `ESOCKET`, `EDNS` là không kết nối được.
+- Mã khác ở lần kiểm tra định kỳ (ví dụ `status=429`, hỏi quá nhiều) không làm app đổi trạng thái.
+
+Khi đang hỏng, app hỏi lại Brevo sớm nhất sau 1 phút, và chỉ khi có người cần gửi thư. Sau một lần gửi thật bị từ chối, app giữ trạng thái hỏng 10 phút. Ngoại lệ: thư đặt lại mật khẩu và xác minh email không đổi trạng thái chung, vì nếu đổi thì người ngoài suy ra được email nào có tài khoản; lý do chúng bị từ chối nằm ở dòng `[auth] email_delivery_failed`. Vì vậy khi khóa vẫn đúng mà Brevo không cho gửi (ví dụ hết lượt trong ngày), người quên mật khẩu vẫn thấy câu chung. Gmail không được hỏi trước: hết thời gian trên thì lần gửi thật tiếp theo quyết định. Lỗi riêng của một thư (ví dụ địa chỉ người nhận sai, `status=400`) không làm đổi trạng thái và không có dòng `[mail]`; tìm nó ở dòng `..._failed` của nơi gửi (`[auth]` hoặc `[reminders]`).
+
+**Brevo tự tắt khóa sau 90 ngày** không có lệnh gọi thành công nào. App tự gọi Brevo mỗi ngày (và mỗi lần khởi động) để tránh việc này; server phải đang chạy thì lệnh gọi mới diễn ra.
+
+**Bật lại khóa đã bị tắt:** Brevo → **Settings → SMTP & API → API keys & MCP** → menu ba chấm ở dòng của khóa → **Activate API Key**. [Hướng dẫn của Brevo](https://help.brevo.com/hc/en-us/articles/209467485-Create-and-manage-your-API-keys).
+
+**Đừng bấm nút đen "Activate for API keys" ở khung tím phía trên.** Đó là bật chặn IP lạ, không phải bật lại khóa. Render gửi đi từ dải IP chung, nên app có thể bị chặn.
+
+**Kiểm chứng:** ở trang API keys, cột **"Last used on"** của khóa nhảy sang ngày mới. Muốn chắc thư tới nơi thì dùng tài khoản thử nghiệm yêu cầu đặt lại mật khẩu và xem hộp thư.
+
 ## Nhắc nhở (email và thông báo đẩy)
 
 Múi giờ nghiệp vụ của ứng dụng cố định là giờ Việt Nam (`APP_TIMEZONE = 'Asia/Ho_Chi_Minh'`, UTC+7, không đặt bằng biến môi trường); mọi phép tính giờ/ngày phía server đi qua `backEnd/server/utils/localDate.js`.

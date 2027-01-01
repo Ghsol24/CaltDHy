@@ -269,6 +269,11 @@ export const apiMessages = {
     "Email is not available yet. Please contact the app owner.",
     "邮件功能尚未就绪，请联系应用所有者。"
   ],
+  "Hệ thống gửi email đang gặp sự cố nên chưa gửi được liên kết. Vui lòng thử lại sau.": [
+    "Hệ thống gửi email đang gặp sự cố nên chưa gửi được liên kết. Vui lòng thử lại sau.",
+    "Our email service is having a problem, so the link was not sent. Please try again later.",
+    "邮件服务出现问题，链接未能发送。请稍后重试。"
+  ],
   "Email hoặc mật khẩu không hợp lệ.": [
     "Email hoặc mật khẩu không hợp lệ.",
     "Invalid email or password.",
