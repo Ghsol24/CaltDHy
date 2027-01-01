@@ -119,6 +119,7 @@ test('password reset and verification mail say how long the link lasts, in every
             subjects.add(mail.subject);
             assert.match(mail.text, new RegExp(lifetime + ' (phút|giờ|minutes|hours|分钟|小时)'), kind + ' ' + locale);
             assert.ok(mail.text.includes(link) && mail.html.includes('href="' + link + '"'), kind + ' ' + locale);
+            assert.doesNotMatch(mail.text + mail.html, /undefined|\*\*/, kind + ' ' + locale);
         }
         assert.equal(subjects.size, 3, kind);
     }
