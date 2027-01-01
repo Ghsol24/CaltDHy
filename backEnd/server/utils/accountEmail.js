@@ -33,29 +33,29 @@ const ACCOUNT_MAIL = {
             subject: 'Xác minh email – CaltDHy', title: 'Xác minh email', action: 'Xác minh email',
             lines: ['Vui lòng xác minh rằng email này thuộc về bạn để hoàn tất thiết lập tài khoản CaltDHy. Nhấn vào nút bên dưới để tiếp tục:'],
             note: 'Lưu ý: Liên kết này có hiệu lực trong **24 giờ** và chỉ sử dụng được một lần.',
-            warning: 'Hãy bỏ qua email này. Địa chỉ của bạn sẽ không được xác minh cho tài khoản nào.'
+            warning: 'Hãy bỏ qua email này — địa chỉ email của bạn sẽ không được xác minh cho bất kỳ tài khoản nào.'
         }),
         confirmEmail: ({ mention }) => ({
             subject: 'Xác nhận email đăng nhập mới – CaltDHy', title: 'Xác nhận email đăng nhập mới', action: 'Xem và xác nhận',
-            lines: ['Tài khoản CaltDHy đang đăng nhập bằng ' + mention + ' vừa yêu cầu chuyển sang dùng địa chỉ này làm email đăng nhập. Email chỉ thay đổi sau khi bạn xác nhận. Nhấn vào nút bên dưới để tiếp tục:'],
+            lines: ['Tài khoản CaltDHy đang đăng nhập bằng ' + mention + ' vừa yêu cầu chuyển sang dùng email này làm email đăng nhập. Email chỉ thay đổi sau khi bạn xác nhận. Nhấn vào nút bên dưới để tiếp tục:'],
             note: 'Lưu ý: Liên kết này có hiệu lực trong **24 giờ** và chỉ sử dụng được một lần.',
-            warning: 'Hãy bỏ qua email này và đừng xác nhận. Địa chỉ của bạn sẽ không bị gắn vào tài khoản đó.'
+            warning: 'Hãy bỏ qua email này và không nhấn xác nhận — địa chỉ email của bạn sẽ không được liên kết với tài khoản đó.'
         }),
         passwordChanged: ({ unlinked }) => ({
             subject: 'Mật khẩu CaltDHy của bạn đã được thay đổi',
             lines: ['Mật khẩu của tài khoản CaltDHy liên kết với email này vừa được thay đổi. Các thiết bị khác đã được đăng xuất.',
-                ...(unlinked ? ['Email này trước đó chưa được xác minh, nên liên kết Google/Facebook và xác thực hai lớp đã được gỡ. Bạn có thể bật lại trong Cài đặt.'] : [])],
+                ...(unlinked ? ['Do email này chưa được xác minh trước đó, liên kết Google/Facebook và xác thực hai lớp đã được gỡ bỏ. Bạn có thể bật lại trong mục Cài đặt.'] : [])],
             warning: 'Hãy mở CaltDHy, chọn “Quên mật khẩu” và đặt lại mật khẩu ngay.'
         }),
         emailChanged: ({ mention }) => ({
             subject: 'Email đăng nhập CaltDHy đã được thay đổi',
             lines: ['Tài khoản CaltDHy từng dùng email này vừa chuyển sang đăng nhập bằng ' + mention + '. Bạn không thể đăng nhập bằng email này nữa.'],
-            warning: 'Hãy liên hệ ngay với chúng tôi theo địa chỉ ở trang Quyền riêng tư của CaltDHy.'
+            warning: 'Hãy liên hệ ngay với chúng tôi qua thông tin tại trang Quyền riêng tư của CaltDHy.'
         }),
         twoFactorDisabled: () => ({
             subject: 'Đã tắt xác thực hai lớp',
-            lines: ['Xác thực hai lớp của tài khoản CaltDHy liên kết với email này vừa được tắt. Từ giờ chỉ cần mật khẩu để đăng nhập.'],
-            warning: 'Hãy đặt lại mật khẩu ngay, rồi bật lại xác thực hai lớp trong Cài đặt.'
+            lines: ['Xác thực hai lớp của tài khoản CaltDHy liên kết với email này vừa được tắt. Từ giờ, tài khoản chỉ cần mật khẩu để đăng nhập.'],
+            warning: 'Hãy đặt lại mật khẩu ngay, sau đó bật lại xác thực hai lớp trong Cài đặt.'
         })
     },
     en: {
