@@ -61,25 +61,25 @@ const ACCOUNT_MAIL = {
     en: {
         hello: 'Hello,',
         notRequested: 'Didn’t make this request?', notChanged: 'Didn’t make this change?',
-        fallback: 'If the button does not work, copy and paste this address into your browser:',
+        fallback: 'If the button doesn’t work, copy and paste this link into your browser:',
         automatic: 'This is an automated email from CaltDHy – your personal money tracker.',
         resetPassword: () => ({
             subject: 'Reset your password – CaltDHy', title: 'Reset your password', action: 'Reset password',
             lines: ['We just received a request to reset the password for the CaltDHy account linked to this email. Click the button below to continue:'],
             note: 'Note: This link is valid for **15 minutes** and can be used only once.',
-            warning: 'Ignore this email. Your password is safe and nothing has changed. Never share or forward this email, because anyone with the link can reset your password.'
+            warning: 'You can safely ignore this email. Your password is safe and nothing has changed. Never share or forward this email, because anyone with the link can reset your password.'
         }),
         verifyEmail: () => ({
             subject: 'Verify your email – CaltDHy', title: 'Verify your email', action: 'Verify email',
             lines: ['Please verify that this email belongs to you to finish setting up your CaltDHy account. Click the button below to continue:'],
             note: 'Note: This link is valid for **24 hours** and can be used only once.',
-            warning: 'Ignore this email. Your address will not be verified for any account.'
+            warning: 'You can safely ignore this email. Your address will not be verified for any account.'
         }),
         confirmEmail: ({ mention }) => ({
             subject: 'Confirm your new sign-in email – CaltDHy', title: 'Confirm your new sign-in email', action: 'Review and confirm',
             lines: ['The CaltDHy account that signs in with ' + mention + ' asked to use this address as its sign-in email. Nothing changes until you confirm. Click the button below to continue:'],
             note: 'Note: This link is valid for **24 hours** and can be used only once.',
-            warning: 'Ignore this email and do not confirm. Your address will not be attached to that account.'
+            warning: 'You can safely ignore this email. Your address will not be attached to that account unless you confirm.'
         }),
         passwordChanged: ({ unlinked }) => ({
             subject: 'Your CaltDHy password was changed',
@@ -101,13 +101,13 @@ const ACCOUNT_MAIL = {
     'zh-CN': {
         hello: '您好，',
         notRequested: '不是您本人的请求？', notChanged: '不是您本人的操作？',
-        fallback: '如果按钮无法使用，请将以下链接复制并粘贴到浏览器中：',
+        fallback: '如果按钮无法点击，请将以下链接复制并粘贴到浏览器中：',
         automatic: '此邮件由 CaltDHy（个人记账本）自动发送。',
         resetPassword: () => ({
             subject: '重置密码 – CaltDHy', title: '重置密码', action: '重置密码',
             lines: ['我们刚刚收到为此邮箱关联的 CaltDHy 账户重置密码的请求。请点击下方按钮继续：'],
             note: '注意：此链接在 **15 分钟**内有效，且只能使用一次。',
-            warning: '请忽略此邮件，您的密码仍然安全，没有任何更改。切勿与他人分享或转发此邮件，因为任何拥有链接的人都可以重置您的密码。'
+            warning: '请忽略此邮件，您的密码仍然安全，没有任何更改。切勿与他人分享或转发此邮件，因为持有此链接的任何人都可以重置您的密码。'
         }),
         verifyEmail: () => ({
             subject: '验证邮箱 – CaltDHy', title: '验证邮箱', action: '验证邮箱',
