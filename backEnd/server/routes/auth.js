@@ -11,7 +11,8 @@ const { protect } = require('../middleware/authMiddleware');
 const { runWithTransaction } = require('../utils/mongoTransaction');
 const { issueCsrf, createSession, setSession, sendSessionCookie, revokeSession, clearSession } = require('../utils/sessionSecurity');
 const { validEmail, normalizeEmail } = require('../utils/emailAddress');
-const { configuredProvider, sendAccountEmail, sendAccountMail, notifyAccountChange, escapeHtml } = require('../utils/accountEmail');
+const { configuredProvider, sendAccountMail, notifyAccountChange } = require('../utils/accountEmail');
+const { normalizeLocale } = require('../utils/i18n');
 const { PUBLIC_USER_FIELDS, publicPreferences, publicUser } = require('../utils/publicUser');
 const { DEFAULT_SIDEBAR_PINNED_GROUPS, validPreferencesUpdate, preferenceUpdateFields } = require('../utils/cashFlowPreferences');
 const PushSubscription = require('../models/PushSubscription');
@@ -51,18 +52,9 @@ function buildAccountLink(pathname, token, email) {
     link.searchParams.set('email', email);
     return link.toString();
 }
-async function sendLink(user, link, verification) {
-    const action = verification ? 'Xác minh email' : 'Đặt lại mật khẩu';
-    await sendAccountEmail({
-        to: user.email,
-        subject: action + ' – CaltDHy',
-        html: '<p>Xin chào ' + escapeHtml(user.name) + ',</p><p><a href="' +
-            escapeHtml(link) + '">' + action +
-            '</a></p><p>Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.</p>',
-        text: 'Xin chào ' + user.name + ',\n\n' + action + ': ' + link +
-            '\n\nNếu bạn không yêu cầu thao tác này, hãy bỏ qua email.'
-    });
-}
+/** Thư chứa liên kết xác minh hoặc đặt lại mật khẩu, bằng ngôn ngữ của trang người dùng vừa bấm. */
+const sendLink = (user, link, verification, locale) =>
+    sendAccountMail(verification ? 'verifyEmail' : 'resetPassword', { to: user.email, link, locale });
 /**
  * Đổi email đăng nhập: gửi link tới địa chỉ MỚI và trả về phần cần lưu. Người gọi chỉ lưu khi thư đã đi, nên
  * gửi hỏng thì tài khoản giữ nguyên. `change=1` để trang xác minh hỏi lại trước khi đổi thay vì tự chạy.
@@ -338,7 +330,7 @@ async function requestEmail(req, res, verification) {
             await AuthThrottle.giveBack(mailKind, user.email);
             return res.json(generic);
         }
-        try { await sendLink(user, link, verification); } catch (error) {
+        try { await sendLink(user, link, verification, normalizeLocale(req.get('Accept-Language'))); } catch (error) {
             logFailure('[auth] email_delivery_failed', error);
             await User.updateOne({ _id: user._id, [tokenField]: hash(token) },
                 { $unset: { [tokenField]: '', [expiryField]: '' } });
@@ -389,7 +381,8 @@ router.post('/reset-password', async (req, res) => {
             await PushSubscription.deleteMany({ userId: before._id }, { session });
             return { user: before, cleared: Boolean(before.oauth?.googleId || before.oauth?.facebookId || before.twoFactor?.enabled) };
         });
-        if (!result) return res.status(400).json({ success: false, message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
+        // `code` cho trang đặt lại mật khẩu biết lỗi nằm ở liên kết, để mời gửi liên kết mới.
+        if (!result) return res.status(400).json({ success: false, code: 'LINK_INVALID', message: 'Liên kết không hợp lệ hoặc đã hết hạn.' });
         // Chủ hộp thư không phải chờ hết 15 phút do người khác dò mật khẩu gây ra.
         await AuthThrottle.clear('login', normalizeEmail(email));
         notifyAccountChange('passwordChanged', result.user, { unlinked: result.cleared });

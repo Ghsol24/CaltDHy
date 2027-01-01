@@ -508,7 +508,7 @@ describe('Account security regressions', { concurrency: false }, () => {
             assert.equal(options.disableFileAccess, true); assert.equal(options.disableUrlAccess, true);
             assert.equal(options.logger, false); assert.equal(options.debug, false);
             assert.equal(mail.to, c.email);
-            assert.ok(mail.html.includes('Synthetic &lt;name&gt;'));
+            assert.equal(/Synthetic/.test(mail.html + mail.text), false, 'the display name is free text and stays out of the mail');
             const url = new URL(/href="([^"]+)"/.exec(mail.html)[1].replaceAll('&amp;', '&'));
             assert.equal(url.origin, 'http://127.0.0.1:24127');
             assert.equal(url.pathname, '/verify-email');
@@ -570,7 +570,7 @@ describe('Account security regressions', { concurrency: false }, () => {
             const mail = JSON.parse(options.body);
             assert.deepEqual(mail.to, [{ email: c.email }]);
             assert.equal(mail.sender.email, 'sender@example.test');
-            assert.ok(mail.htmlContent.includes('Synthetic &lt;name&gt;'));
+            assert.equal(/Synthetic/.test(mail.htmlContent + mail.textContent), false, 'the display name is free text and stays out of the mail');
             const link = new URL(/href="([^"]+)"/.exec(mail.htmlContent)[1].replaceAll('&amp;', '&'));
             assert.equal(link.pathname, '/reset-password');
             assert.equal(mail.textContent.includes(link.toString()), true);

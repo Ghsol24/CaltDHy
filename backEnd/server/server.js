@@ -15,6 +15,7 @@ const rateLimit = require('express-rate-limit');
 const { csrfProtection, sessionLifetime } = require('./utils/sessionSecurity');
 const { localizeApiResponse, translateMessage, normalizeLocale } = require('./utils/i18n');
 const { requestId, logFailure } = require('./utils/requestLog');
+const { drainBackground } = require('./utils/backgroundTasks');
 
 function integerSetting(name, fallback, maximum) {
     const value = process.env[name];
@@ -366,6 +367,8 @@ if (require.main === module) {
                     if (server.closeIdleConnections) server.closeIdleConnections();
                 });
             }
+            // Thư còn đang gửi sau khi đã trả lời người dùng vẫn cần database; `deadline` ở trên giữ cho việc chờ có hạn.
+            await drainBackground();
             await mongoose.disconnect();
         } catch (error) {
             exitCode = 1;

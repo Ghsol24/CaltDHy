@@ -1,51 +1,7 @@
 'use strict';
 
-const nodemailer = require('nodemailer');
-const { validEmail } = require('./emailAddress');
+const { configuredProvider, sendAccountEmail } = require('./mailTransport');
 const { logFailure } = require('./requestLog');
-
-function configuredProvider() {
-    const provider = process.env.EMAIL_PROVIDER || (process.env.BREVO_API_KEY ? 'brevo' : 'gmail');
-    if (provider === 'brevo' && process.env.BREVO_API_KEY && validEmail(process.env.EMAIL_FROM)) {
-        return 'brevo';
-    }
-    if (provider === 'gmail' && validEmail(process.env.GMAIL_USER) && process.env.GMAIL_PASS) {
-        return 'gmail';
-    }
-    return null;
-}
-
-async function sendAccountEmail({ to, subject, html, text }) {
-    const provider = configuredProvider();
-    if (!provider) throw new Error('Email unavailable.');
-
-    if (provider === 'brevo') {
-        const response = await fetch('https://api.brevo.com/v3/smtp/email', {
-            method: 'POST',
-            headers: {
-                accept: 'application/json',
-                'content-type': 'application/json',
-                'api-key': process.env.BREVO_API_KEY
-            },
-            body: JSON.stringify({
-                sender: { name: 'CaltDHy', email: process.env.EMAIL_FROM },
-                to: [{ email: to }], subject, htmlContent: html, textContent: text
-            }),
-            signal: AbortSignal.timeout(12000)
-        });
-        if (!response.ok) throw new Error('Email delivery rejected.');
-        return;
-    }
-
-    const transporter = nodemailer.createTransport({
-        service: 'gmail', logger: false, debug: false,
-        disableFileAccess: true, disableUrlAccess: true,
-        auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_PASS }
-    });
-    await transporter.sendMail({
-        from: '"CaltDHy" <' + process.env.GMAIL_USER + '>', to, subject, html, text
-    });
-}
 
 const escapeHtml = value => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -53,12 +9,22 @@ const escapeHtml = value => String(value).replace(/&/g, '&amp;').replace(/</g, '
 const maskEmail = email => email.replace(/^(.)[^@]*/, '$1***');
 
 /**
- * Thư về tài khoản, bằng ngôn ngữ thông báo người dùng đã chọn. Không đưa tên hiển thị vào: thư có thể tới
+ * Thư về tài khoản, bằng ngôn ngữ nơi gọi truyền vào. Không đưa tên hiển thị vào: thư có thể tới
  * hộp thư của người khác, mà tên là chữ tự do do chủ tài khoản đặt.
  */
 const ACCOUNT_MAIL = {
     vi: {
         hello: 'Xin chào,',
+        resetPassword: () => ({
+            subject: 'Đặt lại mật khẩu – CaltDHy', action: 'Đặt lại mật khẩu',
+            lines: [],
+            footer: 'Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.'
+        }),
+        verifyEmail: () => ({
+            subject: 'Xác minh email – CaltDHy', action: 'Xác minh email',
+            lines: [],
+            footer: 'Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.'
+        }),
         confirmEmail: ({ mention }) => ({
             subject: 'Xác nhận email đăng nhập mới – CaltDHy', action: 'Xem và xác nhận email mới',
             lines: ['Tài khoản CaltDHy đang đăng nhập bằng ' + mention + ' muốn chuyển sang dùng địa chỉ này làm email đăng nhập.',
@@ -84,6 +50,16 @@ const ACCOUNT_MAIL = {
     },
     en: {
         hello: 'Hello,',
+        resetPassword: () => ({
+            subject: 'Reset your password – CaltDHy', action: 'Reset password',
+            lines: [],
+            footer: 'If you did not ask for this, ignore this email.'
+        }),
+        verifyEmail: () => ({
+            subject: 'Verify your email – CaltDHy', action: 'Verify email',
+            lines: [],
+            footer: 'If you did not ask for this, ignore this email.'
+        }),
         confirmEmail: ({ mention }) => ({
             subject: 'Confirm your new sign-in email – CaltDHy', action: 'Review and confirm the new email',
             lines: ['The CaltDHy account that signs in with ' + mention + ' asked to use this address as its sign-in email.',
@@ -109,6 +85,16 @@ const ACCOUNT_MAIL = {
     },
     'zh-CN': {
         hello: '您好，',
+        resetPassword: () => ({
+            subject: '重置密码 – CaltDHy', action: '重置密码',
+            lines: [],
+            footer: '如果这不是您本人的请求，请忽略此邮件。'
+        }),
+        verifyEmail: () => ({
+            subject: '验证邮箱 – CaltDHy', action: '验证邮箱',
+            lines: [],
+            footer: '如果这不是您本人的请求，请忽略此邮件。'
+        }),
         confirmEmail: ({ mention }) => ({
             subject: '确认新的登录邮箱 – CaltDHy', action: '查看并确认新邮箱',
             lines: ['使用 ' + mention + ' 登录的 CaltDHy 账户请求将此地址用作登录邮箱。', '在您确认之前不会有任何更改。链接有效期为 24 小时。'],
@@ -132,7 +118,7 @@ const ACCOUNT_MAIL = {
         })
     }
 };
-/** @typedef {'confirmEmail' | 'passwordChanged' | 'emailChanged' | 'twoFactorDisabled'} AccountMailKind */
+/** @typedef {'resetPassword' | 'verifyEmail' | 'confirmEmail' | 'passwordChanged' | 'emailChanged' | 'twoFactorDisabled'} AccountMailKind */
 /**
  * @param {AccountMailKind} kind
  * @param {{ to: string, locale?: string, link?: string, mention?: string, unlinked?: boolean }} options
@@ -163,4 +149,4 @@ function notifyAccountChange(kind, user, details = {}) {
         .catch(error => logFailure('[auth] notice_delivery_failed', error));
 }
 
-module.exports = { configuredProvider, sendAccountEmail, sendAccountMail, notifyAccountChange, escapeHtml };
+module.exports = { configuredProvider, sendAccountEmail, sendAccountMail, notifyAccountChange };
