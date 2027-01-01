@@ -625,6 +625,42 @@ describe('Account security regressions', { concurrency: false }, () => {
         }
     });
 
+    it('a refused key is said out loud to everyone, and one refused email tells nobody anything', async () => {
+        const c = await account(), visitor = await anonymous();
+        const unknown = () => crypto.randomUUID() + '@example.test';
+        const originalFetch = global.fetch, originalLog = console.error, logs = [];
+        const calls = [];
+        let account401 = true;
+        const refuse = (status, code) => ({ ok: false, status, json: async () => ({ code, message: 'SENSITIVE_SENTINEL' }) });
+        Object.assign(process.env, { CLIENT_URL: 'http://127.0.0.1:24127', EMAIL_PROVIDER: 'brevo',
+            BREVO_API_KEY: 'SYNTHETIC_API_KEY', EMAIL_FROM: 'sender@example.test' });
+        global.fetch = async url => {
+            calls.push(url.split('/').at(-1));
+            if (url.endsWith('/account')) return account401 ? refuse(401, 'unauthorized') : { ok: true, status: 200 };
+            return refuse(402, 'not_enough_credits');
+        };
+        console.error = (...args) => logs.push(args.join(' '));
+        try {
+            const answers = [];
+            for (const email of [c.email, unknown(), 'not-an-email']) answers.push(await visitor.send('post', 'forgot-password', { email }));
+            for (const answer of answers) assert.deepEqual([answer.status, answer.body.code, answer.body], [503, 'MAIL_DOWN', answers[0].body]);
+            assert.deepEqual(calls, ['account'], 'one question, no email');
+            assert.match(logs.join('\n'), /^\[mail\] rejected .*code=unauthorized status=401$/);
+
+            // The key works but this email is refused: only an address with an account gets this far, so what
+            // everyone hears next must not change, and neither must the moment the service is asked again.
+            account401 = false; mail.resetMailHealth(); calls.length = 0;
+            assert.equal((await visitor.send('post', 'forgot-password', { email: c.email })).status, 200);
+            assert.equal((await visitor.send('post', 'forgot-password', { email: unknown() })).status, 200);
+            assert.deepEqual(calls, ['account', 'email']);
+            assert.match(logs.at(-1), /email_delivery_failed .*code=not_enough_credits status=402$/);
+            assert.equal(logs.join('\n').includes('SENSITIVE_SENTINEL'), false);
+        } finally {
+            global.fetch = originalFetch; console.error = originalLog;
+            for (const key of ['CLIENT_URL', 'EMAIL_PROVIDER', 'BREVO_API_KEY', 'EMAIL_FROM']) delete process.env[key];
+        }
+    });
+
     it('does not advertise email recovery when the selected provider is incomplete', async () => {
         const c = await anonymous();
         process.env.CLIENT_URL = 'http://127.0.0.1:24127';

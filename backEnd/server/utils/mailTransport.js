@@ -103,20 +103,28 @@ async function deliver(provider, { to, subject, html, text }) {
     if (!response.ok) throw await rejection(response);
 }
 
+/**
+ * `anonymous`: thư do người chưa đăng nhập yêu cầu. Chỉ email CÓ tài khoản mới dẫn tới một lần gửi, nên kết quả của
+ * nó, dù hỏng hay thành công, không được đổi trạng thái chung: nếu đổi, hỏi tiếp một email bất kỳ là biết email
+ * trước có tài khoản hay không (qua câu 503, hoặc qua việc lần đó có phải chờ hỏi lại dịch vụ).
+ * @param {{ to: string, subject: string, html: string, text: string }} message
+ * @param {{ anonymous?: boolean }} [options]
+ */
 // Không thêm await nào trước lệnh gửi: nơi gọi không chờ thư báo, nhưng thư phải được gửi đi ngay trong cùng lượt.
-async function sendAccountEmail(message) {
+async function sendAccountEmail(message, { anonymous = false } = {}) {
     const provider = configuredProvider();
     if (!provider) throw new Error('Email unavailable.');
     try {
         await deliver(provider, message);
     } catch (error) {
         withNetworkCode(error);
-        if (serviceDown(error)) {
+        if (!anonymous && serviceDown(error)) {
             blockedUntil = Date.now() + SEND_BLOCK_MS;
             setHealth(error);
         }
         throw error;
     }
+    if (anonymous) return;
     blockedUntil = 0;
     nextCheckAt = Date.now() + OK_MS;
     setHealth(null);

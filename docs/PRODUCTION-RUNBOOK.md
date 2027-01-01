@@ -107,7 +107,7 @@ Nếu ZIP cũ hoặc `.env` từng ra ngoài phạm vi tin cậy, chủ hệ th�
 - Gmail: `code=EAUTH` là sai mật khẩu ứng dụng; `ECONNECTION`, `ETIMEDOUT`, `ESOCKET`, `EDNS` là không kết nối được.
 - Mã khác ở lần kiểm tra định kỳ (ví dụ `status=429`, hỏi quá nhiều) không làm app đổi trạng thái.
 
-Khi đang hỏng, app hỏi lại Brevo sớm nhất sau 1 phút, và chỉ khi có người cần gửi thư. Sau một lần gửi thật bị từ chối, app giữ trạng thái hỏng 10 phút. Gmail không được hỏi trước: hết thời gian trên thì lần gửi thật tiếp theo quyết định. Lỗi riêng của một thư (ví dụ địa chỉ người nhận sai, `status=400`) không làm đổi trạng thái và không có dòng `[mail]`; tìm nó ở dòng `..._failed` của nơi gửi (`[auth]` hoặc `[reminders]`).
+Khi đang hỏng, app hỏi lại Brevo sớm nhất sau 1 phút, và chỉ khi có người cần gửi thư. Sau một lần gửi thật bị từ chối, app giữ trạng thái hỏng 10 phút. Ngoại lệ: thư đặt lại mật khẩu và xác minh email không đổi trạng thái chung, vì nếu đổi thì người ngoài suy ra được email nào có tài khoản; lý do chúng bị từ chối nằm ở dòng `[auth] email_delivery_failed`. Vì vậy khi khóa vẫn đúng mà Brevo không cho gửi (ví dụ hết lượt trong ngày), người quên mật khẩu vẫn thấy câu chung. Gmail không được hỏi trước: hết thời gian trên thì lần gửi thật tiếp theo quyết định. Lỗi riêng của một thư (ví dụ địa chỉ người nhận sai, `status=400`) không làm đổi trạng thái và không có dòng `[mail]`; tìm nó ở dòng `..._failed` của nơi gửi (`[auth]` hoặc `[reminders]`).
 
 **Brevo tự tắt khóa sau 90 ngày** không có lệnh gọi thành công nào. App tự gọi Brevo mỗi ngày (và mỗi lần khởi động) để tránh việc này; server phải đang chạy thì lệnh gọi mới diễn ra.
 

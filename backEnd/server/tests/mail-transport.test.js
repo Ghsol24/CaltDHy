@@ -69,6 +69,19 @@ describe('mail transport health', () => {
         assert.equal(asked, 2);
     });
 
+    it('an email asked for by a visitor never moves the shared state, sent or refused', async () => {
+        await mailAvailable();
+        mock.timers.tick(9 * MINUTE);
+        await sendAccountEmail(mail, { anonymous: true });
+        mock.timers.tick(MINUTE);
+        await mailAvailable();
+        assert.equal(asked, 2, 'a delivered email does not postpone the next check');
+        send = refused(402, 'not_enough_credits');
+        await assert.rejects(sendAccountEmail(mail, { anonymous: true }), { status: 402 });
+        assert.equal(await mailAvailable(), true);
+        assert.deepEqual(logs, []);
+    });
+
     it('asks again one minute after a failed check and recovers', async () => {
         account = () => { throw new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } }); };
         assert.equal(await mailAvailable(), false);

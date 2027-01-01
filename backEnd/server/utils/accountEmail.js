@@ -125,10 +125,11 @@ const ACCOUNT_MAIL = {
 /** @typedef {'resetPassword' | 'verifyEmail' | 'confirmEmail' | 'passwordChanged' | 'emailChanged' | 'twoFactorDisabled'} AccountMailKind */
 /**
  * @param {AccountMailKind} kind
- * @param {{ to: string, locale?: string, link?: string, mention?: string, unlinked?: boolean }} options
+ * @param {{ to: string, locale?: string, link?: string, mention?: string, unlinked?: boolean, anonymous?: boolean }} options
+ *   `anonymous`: người chưa đăng nhập yêu cầu, xem sendAccountEmail.
  *   `mention`: địa chỉ còn lại của lần đổi email, chỉ hiện dạng che bớt.
  */
-async function sendAccountMail(kind, { to, locale, link, mention, unlinked }) {
+async function sendAccountMail(kind, { to, locale, link, mention, unlinked, anonymous }) {
     const copy = ACCOUNT_MAIL[locale] || ACCOUNT_MAIL.vi;
     const { subject, action, lines, footer } = copy[kind]({ mention: mention ? maskEmail(mention) : '', unlinked });
     const paragraph = text => '<p>' + escapeHtml(text) + '</p>';
@@ -137,7 +138,7 @@ async function sendAccountMail(kind, { to, locale, link, mention, unlinked }) {
         html: [copy.hello, ...lines].map(paragraph).join('') +
             (link ? '<p><a href="' + escapeHtml(link) + '">' + escapeHtml(action) + '</a></p>' : '') + paragraph(footer),
         text: [copy.hello, ...lines, ...(link ? [action + ': ' + link] : []), footer].join('\n\n')
-    });
+    }, { anonymous });
 }
 
 /**

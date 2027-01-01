@@ -56,7 +56,7 @@ function buildAccountLink(pathname, token, email) {
 }
 /** Thư chứa liên kết xác minh hoặc đặt lại mật khẩu, bằng ngôn ngữ của trang người dùng vừa bấm. */
 const sendLink = (user, link, verification, locale) =>
-    sendAccountMail(verification ? 'verifyEmail' : 'resetPassword', { to: user.email, link, locale });
+    sendAccountMail(verification ? 'verifyEmail' : 'resetPassword', { to: user.email, link, locale, anonymous: true });
 /**
  * Đổi email đăng nhập: gửi link tới địa chỉ MỚI và trả về phần cần lưu. Người gọi chỉ lưu khi thư đã đi, nên
  * gửi hỏng thì tài khoản giữ nguyên. `change=1` để trang xác minh hỏi lại trước khi đổi thay vì tự chạy.
