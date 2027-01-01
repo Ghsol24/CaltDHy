@@ -12,6 +12,8 @@ const { runWithTransaction } = require('../utils/mongoTransaction');
 const { issueCsrf, createSession, setSession, sendSessionCookie, revokeSession, clearSession } = require('../utils/sessionSecurity');
 const { validEmail, normalizeEmail } = require('../utils/emailAddress');
 const { configuredProvider, sendAccountMail, notifyAccountChange } = require('../utils/accountEmail');
+const mail = require('../utils/mailTransport');
+const { runInBackground } = require('../utils/backgroundTasks');
 const { normalizeLocale } = require('../utils/i18n');
 const { PUBLIC_USER_FIELDS, publicPreferences, publicUser } = require('../utils/publicUser');
 const { DEFAULT_SIDEBAR_PINNED_GROUPS, validPreferencesUpdate, preferenceUpdateFields } = require('../utils/cashFlowPreferences');
@@ -302,42 +304,59 @@ async function confirmPendingEmail(res, email, tokenHash) {
     }
 }
 
+/**
+ * Quên mật khẩu và gửi lại thư xác minh. Trả lời TRƯỚC khi xem email: mọi email nhận cùng một câu sau cùng một
+ * khoảng chờ, nên cả nội dung lẫn thời gian đều không cho biết email nào có tài khoản.
+ */
 async function requestEmail(req, res, verification) {
-    const generic = { success: true, message: 'Nếu email phù hợp, hệ thống sẽ xử lý yêu cầu gửi liên kết.' };
     if (!mailReady()) return mailUnavailable(res);
-    try {
-        const email = req.body?.email;
-        if (!validEmail(email)) return res.json(generic);
-        const user = await User.findOne({ email: normalizeEmail(email) }).select('+authVersion').lean();
-        if (!user && verification && validToken(req.body.token)) await renewPendingEmail(normalizeEmail(email), hash(req.body.token));
-        if (!user || (verification && user.emailVerified)) return res.json(generic);
-        const mailKind = verification ? 'verifyMail' : 'resetMail';
-        if (!await AuthThrottle.take(mailKind, user.email)) return res.json(generic);
-        const token = crypto.randomBytes(32).toString('hex');
-        const link = buildAccountLink(verification ? 'verify-email' : 'reset-password', token, user.email);
-        const tokenField = verification ? 'emailVerificationToken' : 'resetPasswordToken';
-        const expiryField = verification ? 'emailVerificationExpiry' : 'resetPasswordExpiry';
-        // Do not install a token for a stale email/credential snapshot. A profile
-        // change or reset may have committed after the lookup above.
-        // Matching null also supports legacy accounts without authVersion.
-        const updated = await User.updateOne({
-            _id: user._id, email: user.email, authVersion: user.authVersion ?? null,
-            ...(verification ? { emailVerified: { $ne: true } } : {})
-        }, { $set: {
-            [tokenField]: hash(token), [expiryField]: new Date(Date.now() + (verification ? VERIFY_LIFETIME : RESET_LIFETIME))
-        } });
-        if (!updated.matchedCount) {
-            await AuthThrottle.giveBack(mailKind, user.email);
-            return res.json(generic);
-        }
-        try { await sendLink(user, link, verification, normalizeLocale(req.get('Accept-Language'))); } catch (error) {
-            logFailure('[auth] email_delivery_failed', error);
-            await User.updateOne({ _id: user._id, [tokenField]: hash(token) },
-                { $unset: { [tokenField]: '', [expiryField]: '' } });
-            await AuthThrottle.giveBack(mailKind, user.email);
-        }
-    } catch (error) { logFailure('[auth] email_request_failed', error); }
-    return res.json(generic);
+    if (!await mail.mailAvailable()) return res.status(503).json({ success: false, code: 'MAIL_DOWN',
+        message: 'Hệ thống gửi email đang gặp sự cố nên chưa gửi được liên kết. Vui lòng thử lại sau.' });
+    const { email, token } = req.body || {};
+    const locale = normalizeLocale(req.get('Accept-Language'));
+    res.json({ success: true, message: 'Nếu email phù hợp, hệ thống sẽ xử lý yêu cầu gửi liên kết.' });
+    runInBackground('[auth] email_request_failed', () => processEmailRequest({ email, token, locale, verification }));
+}
+/** Phần chạy sau câu trả lời của requestEmail. `token`: link đổi email đã hết hạn mà trang xác minh gửi kèm. */
+async function processEmailRequest({ email, token, locale, verification }) {
+    if (!validEmail(email)) return;
+    const tokenField = verification ? 'emailVerificationToken' : 'resetPasswordToken';
+    const expiryField = verification ? 'emailVerificationExpiry' : 'resetPasswordExpiry';
+    const user = await User.findOne({ email: normalizeEmail(email) })
+        .select('+authVersion +' + tokenField + ' +' + expiryField).lean();
+    if (!user && verification && validToken(token)) await renewPendingEmail(normalizeEmail(email), hash(token));
+    if (!user || (verification && user.emailVerified)) return;
+    const mailKind = verification ? 'verifyMail' : 'resetMail';
+    if (!await AuthThrottle.take(mailKind, user.email)) return;
+    let sent = false;
+    try { sent = await replaceLink(user, { tokenField, expiryField, verification, locale }); } finally {
+        if (!sent) await AuthThrottle.giveBack(mailKind, user.email);
+    }
+}
+/** Lưu liên kết mới rồi gửi thư. Trả về false khi thư không đi; lúc đó liên kết cũ còn hạn dùng lại được. */
+async function replaceLink(user, { tokenField, expiryField, verification, locale }) {
+    const token = crypto.randomBytes(32).toString('hex');
+    const link = buildAccountLink(verification ? 'verify-email' : 'reset-password', token, user.email);
+    // Do not install a token for a stale email/credential snapshot. A profile
+    // change or reset may have committed after the lookup above.
+    // Matching null also supports legacy accounts without authVersion, or without a link.
+    const updated = await User.updateOne({
+        _id: user._id, email: user.email, authVersion: user.authVersion ?? null, [tokenField]: user[tokenField] ?? null,
+        ...(verification ? { emailVerified: { $ne: true } } : {})
+    }, { $set: {
+        [tokenField]: hash(token), [expiryField]: new Date(Date.now() + (verification ? VERIFY_LIFETIME : RESET_LIFETIME))
+    } });
+    if (!updated.matchedCount) return false;
+    try { await sendLink(user, link, verification, locale); } catch (error) {
+        logFailure('[auth] email_delivery_failed', error);
+        // Chỉ khi liên kết đang lưu vẫn là cái vừa tạo: đổi mật khẩu, đổi email hay dùng liên kết đều xóa nó, và
+        // liên kết cũ đã bị hủy như vậy thì không được sống lại.
+        await User.updateOne({ _id: user._id, [tokenField]: hash(token) }, user[tokenField] && user[expiryField] > new Date()
+            ? { $set: { [tokenField]: user[tokenField], [expiryField]: user[expiryField] } }
+            : { $unset: { [tokenField]: '', [expiryField]: '' } });
+        return false;
+    }
+    return true;
 }
 /**
  * Trang xác minh mở từ một link đổi email đã hết hạn: gửi link mới. Token cũ chỉ ra đúng yêu cầu nào, vì nhiều

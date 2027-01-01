@@ -1,5 +1,5 @@
 'use strict';
-const { describe, it, before, after } = require('node:test');
+const { describe, it, before, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const mongoose = require('mongoose');
@@ -25,6 +25,8 @@ const Invitation = require('../models/Invitation');
 const AuthSession = require('../models/AuthSession');
 const PushSubscription = require('../models/PushSubscription');
 const totp = require('../utils/totp');
+const { resetMailHealth } = require('../utils/mailTransport');
+const { drainBackground } = require('../utils/backgroundTasks');
 const password = 'Synthetic-password-1234';
 const newEmail = () => crypto.randomUUID() + '@example.test';
 const newSub = () => '1' + String(crypto.randomInt(10 ** 12)).padStart(12, '0') + String(crypto.randomInt(10 ** 8)).padStart(8, '0');
@@ -64,6 +66,8 @@ async function browser() {
                 response = await agent[method]('/api/auth/' + path).set('X-CSRF-Token', csrf).send(body);
             }
             if (response.body.csrfToken) csrf = response.body.csrfToken;
+            // These two answer first and look for the account afterwards.
+            if (['forgot-password', 'resend-verification'].includes(path)) await drainBackground();
             return response;
         },
         // Clicks "Continue with <provider>", signs in at the provider as `identity`, and follows the redirect back.
@@ -127,6 +131,7 @@ describe('Google / Facebook sign-in', { concurrency: false }, () => {
         for (const model of Object.values(mongoose.models)) { await model.createCollection(); await model.createIndexes(); }
     });
     after(async () => { global.fetch = realFetch; await mongoose.disconnect(); if (db) await db.stop(); });
+    afterEach(() => resetMailHealth());
 
     it('only offers providers that are fully configured, and tells the page which origin they return to', async () => {
         const listed = await request(app).get('/api/auth/oauth/providers');
