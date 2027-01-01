@@ -115,13 +115,19 @@ Render → Environment:
 3. Dùng một tài khoản thử nghiệm được phép, yêu cầu đặt lại mật khẩu và kiểm
    tra thư đến (kể cả Spam), mở link, đặt mật khẩu mới, rồi xác nhận mật khẩu
    cũ không còn đăng nhập được. Link đặt lại mật khẩu hết hạn sau 15 phút và
-   chỉ dùng một lần. API luôn trả phản hồi chung khi đã cấu hình để tránh tiết
-   lộ email nào có tài khoản; phản hồi thành công chưa chứng minh thư đã phát.
+   chỉ dùng một lần. Để không lộ email nào có tài khoản, câu trả lời của API
+   không phụ thuộc địa chỉ được hỏi; phản hồi thành công chưa chứng minh thư
+   đã phát.
 
 Trên môi trường hỗ trợ SMTP, có thể dùng `EMAIL_PROVIDER=gmail`, `GMAIL_USER`,
 `GMAIL_PASS` thay Brevo. Nếu không cấu hình dịch vụ nào, API sẽ báo 503 và
-không phát link. Khi Brevo từ chối gửi, kiểm tra sender, API key, hạn mức và
-nhật ký giao dịch trong Brevo; server không ghi token hoặc key vào log.
+không phát link.
+
+Khi Brevo từ chối gửi, tìm dòng `[mail] rejected` trong log của Render: `code`
+và `status` cho biết lý do. Kiểm tra API key, sender, hạn mức và nhật ký giao
+dịch trong Brevo; server không ghi token hoặc key vào log. Brevo tự tắt khóa
+sau 90 ngày không được gọi thành công. Ý nghĩa từng dòng log và cách bật lại
+khóa nằm ở mục "Gửi email" trong [runbook](PRODUCTION-RUNBOOK.md#gửi-email).
 
 ## Bước 3 — Tạo và gửi lời mời
 

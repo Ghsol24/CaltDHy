@@ -324,6 +324,7 @@ if (require.main === module) {
     let server;
     let stopping = false;
     let reminderTimer;
+    let mailTimer;
 
     // Nhắc nhở (tùy chọn): 10 phút kiểm tra một lần. Thông báo đẩy hằng ngày gửi theo giờ từng người
     // chọn; email chỉ gửi từ 08:00 giờ Việt Nam. Cả hai tự chống gửi trùng nên chạy nhiều lần hoặc
@@ -356,6 +357,7 @@ if (require.main === module) {
         if (stopping) return;
         stopping = true;
         clearInterval(reminderTimer);
+        clearInterval(mailTimer);
         const deadline = setTimeout(() => {
             console.error('[server] shutdown_timeout');
             process.exit(1);
@@ -418,6 +420,8 @@ if (require.main === module) {
         });
         console.log('[server] ready');
         startReminders();
+        // Không chờ: Brevo chậm hay hỏng không được làm server lên chậm.
+        mailTimer = require('./utils/mailTransport').startMailCheck();
         // Lấy sẵn tỷ giá ở nền; lỗi hay chậm cũng không ảnh hưởng việc phục vụ request.
         require('./utils/exchangeRate').getUsdRate().catch(error => logFailure('[fx] warmup_failed', error));
     }
