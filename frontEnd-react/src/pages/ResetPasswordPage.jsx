@@ -10,9 +10,32 @@ import { PublicPageShell } from '../components/layout/PublicPageShell';
 import { getPublicNavCopy } from '../components/layout/publicNavCopy';
 import './auth.css';
 
+const COPY = {
+  vi: {
+    // Không khẳng định đã gửi hay có tài khoản: câu này cố ý không tiết lộ điều đó.
+    sent: 'Nếu email này có tài khoản, thư sẽ tới trong vài phút. Hãy xem cả mục Spam. Liên kết có hạn 15 phút. Muốn gửi lại, bạn chờ 1 phút nhé.',
+    expired: 'Liên kết này đã hết hạn hoặc đã được dùng. Mật khẩu bạn vừa nhập chưa được lưu.',
+    recipient: 'Email nhận thư:', resend: 'Gửi liên kết mới',
+  },
+  en: {
+    sent: 'If this email has an account, the message will arrive within a few minutes. Check your Spam folder too. The link lasts 15 minutes. To send it again, wait 1 minute.',
+    expired: 'This link has expired or has already been used. The password you just typed was not saved.',
+    recipient: 'Send to:', resend: 'Send a new link',
+  },
+  'zh-CN': {
+    sent: '如果此邮箱已注册账户，邮件将在几分钟内送达。请同时查看垃圾邮件文件夹。链接有效期为 15 分钟。如需重新发送，请等待 1 分钟。',
+    expired: '此链接已过期或已被使用。您刚输入的密码尚未保存。',
+    recipient: '收件邮箱：', resend: '发送新链接',
+  },
+};
+
+// Dùng làm ref: phần vừa thay vào nhận con trỏ bàn phím, không để nó rơi về đầu trang.
+const focusOnMount = (node) => node?.focus();
+
 export const ResetPasswordPage = () => {
   const { t, lang } = useTranslation();
   const navCopy = getPublicNavCopy(lang);
+  const copy = COPY[lang] || COPY.vi;
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const emailParam = searchParams.get('email');
@@ -21,7 +44,7 @@ export const ResetPasswordPage = () => {
 
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotError, setForgotError] = useState('');
-  const [forgotSuccess, setForgotSuccess] = useState('');
+  const [isForgotSent, setIsForgotSent] = useState(false);
   const [isForgotSubmitting, setIsForgotSubmitting] = useState(false);
 
   const [newPassword, setNewPassword] = useState('');
@@ -30,12 +53,17 @@ export const ResetPasswordPage = () => {
   const [resetSuccess, setResetSuccess] = useState('');
   const [isResetSubmitting, setIsResetSubmitting] = useState(false);
 
+  const [isLinkExpired, setIsLinkExpired] = useState(false);
+  const [resendError, setResendError] = useState('');
+  const [isResent, setIsResent] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+
   const isForgotEmailValid = /\S+@\S+\.\S+/.test(forgotEmail.trim());
 
   const handleForgotSubmit = async (e) => {
     e.preventDefault();
     setForgotError('');
-    setForgotSuccess('');
+    setIsForgotSent(false);
 
     if (!isForgotEmailValid) {
       setForgotError(t('auth.invalidEmail'));
@@ -47,7 +75,7 @@ export const ResetPasswordPage = () => {
     try {
       const data = await authService.forgotPassword({ email: forgotEmail.trim() });
       if (data.success) {
-        setForgotSuccess(data.message || t('auth.resetEmailSent'));
+        setIsForgotSent(true);
       } else {
         setForgotError(getUserErrorMessage(data, 'auth.requestError'));
       }
@@ -88,8 +116,23 @@ export const ResetPasswordPage = () => {
         setIsResetSubmitting(false);
       }
     } catch (err) {
-      setResetError(getUserErrorMessage(err, 'error.generic'));
+      if (err?.code === 'LINK_INVALID') setIsLinkExpired(true);
+      else setResetError(getUserErrorMessage(err, 'error.generic'));
       setIsResetSubmitting(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setResendError('');
+    setIsResending(true);
+    try {
+      const data = await authService.forgotPassword({ email: emailParam });
+      if (data.success) setIsResent(true);
+      else setResendError(getUserErrorMessage(data, 'auth.requestError'));
+    } catch (err) {
+      setResendError(getUserErrorMessage(err, 'error.generic'));
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -98,7 +141,7 @@ export const ResetPasswordPage = () => {
       <IndustrialPanel
         showBrandMark
         title={t(isResetMode ? 'auth.resetTitle' : 'auth.forgotTitle')}
-        subtitle={resetSuccess ? '' : isResetMode ? t('auth.resetHint') : t('auth.forgotHint')}
+        subtitle={resetSuccess || isLinkExpired ? '' : isResetMode ? t('auth.resetHint') : t('auth.forgotHint')}
         headingLevel="h2"
       >
         {!isResetMode ? (
@@ -120,9 +163,9 @@ export const ResetPasswordPage = () => {
               </div>
             )}
 
-            {forgotSuccess && (
+            {isForgotSent && (
               <div id="forgotSuccess" className="form-success show form-success--layout" role="alert">
-                <CheckOutlineIcon size={14} /> {forgotSuccess}
+                <CheckOutlineIcon size={14} /> {copy.sent}
               </div>
             )}
 
@@ -138,6 +181,32 @@ export const ResetPasswordPage = () => {
               <CheckOutlineIcon size={14} /> {resetSuccess}
             </div>
             <Link to="/login" replace className="btn-cta reset-done">{t('auth.login')}</Link>
+          </>
+        ) : isLinkExpired ? (
+          <>
+            <div id="linkExpired" className="form-err form-err--icon show" role="alert" tabIndex={-1} ref={focusOnMount}>
+              <AlertTriangleOutlineIcon size={14} /> {copy.expired}
+            </div>
+            <p className="auth-page__p--verify" style={{ overflowWrap: 'anywhere' }}>
+              {copy.recipient} <strong>{emailParam}</strong>
+            </p>
+            {isResent ? (
+              <div id="resendSuccess" className="form-success show form-success--layout" role="status" tabIndex={-1} ref={focusOnMount}>
+                <CheckOutlineIcon size={14} /> {copy.sent}
+              </div>
+            ) : (
+              <>
+                {resendError && (
+                  <div id="resendError" className="form-err form-err--icon show" role="alert" tabIndex={-1} ref={focusOnMount}>
+                    <AlertTriangleOutlineIcon size={14} /> {resendError}
+                  </div>
+                )}
+                <button type="button" className={`btn-cta ${isResending ? 'loading' : ''}`} onClick={handleResend} disabled={isResending}>
+                  <span className="spinner" aria-hidden="true"></span>
+                  <span className="btn-text">{isResending ? t('auth.sendingRequest') : copy.resend}</span>
+                </button>
+              </>
+            )}
           </>
         ) : (
           <form id="resetForm" onSubmit={handleResetSubmit} noValidate>

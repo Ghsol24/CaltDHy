@@ -1075,6 +1075,29 @@ function blendCssColor(color, background) {
       await resetPage.waitForURL('**/login');
     } finally { await resetContext.close(); }
   });
+  await check('an expired reset link says so and sends a new one from the same page', async () => {
+    const expiredContext = await browser.newContext({ baseURL, locale: 'vi-VN', serviceWorkers: 'block' });
+    const expiredPage = await expiredContext.newPage();
+    let requested;
+    try {
+      await expiredPage.route('**/api/auth/reset-password', route => route.fulfill({ status: 400, contentType: 'application/json',
+        body: JSON.stringify({ success: false, code: 'LINK_INVALID', message: 'Liên kết không hợp lệ hoặc đã hết hạn.' }) }));
+      await expiredPage.route('**/api/auth/forgot-password', route => {
+        requested = route.request().postDataJSON();
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{"success":true}' });
+      });
+      await expiredPage.goto('/reset-password?token=' + 'a'.repeat(64) + '&email=reset%40example.test');
+      await expiredPage.locator('#newPass').fill(password);
+      await expiredPage.locator('#confirmPass').fill(password);
+      await expiredPage.locator('#resetForm button[type=submit]').click();
+      await expect(expiredPage.locator('#linkExpired')).toContainText('Mật khẩu bạn vừa nhập chưa được lưu.');
+      await expect(expiredPage.locator('#linkExpired')).toBeFocused();
+      await expect(expiredPage.locator('#resetForm')).toHaveCount(0);
+      await expiredPage.getByRole('button', { name: 'Gửi liên kết mới' }).click();
+      await expect(expiredPage.locator('#resendSuccess')).toContainText('Nếu email này có tài khoản');
+      assert.deepEqual(requested, { email: 'reset@example.test' });
+    } finally { await expiredContext.close(); }
+  });
   await check('expired session is rejected on reload before private pages render', async () => {
     const user = await backend('./models/User').findOne({ email: emailB });
     await backend('./models/AuthSession').updateMany({ userId: user._id }, { $set: { expiresAt: new Date(0) } });
