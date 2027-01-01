@@ -11,19 +11,22 @@ const maskEmail = email => email.replace(/^(.)[^@]*/, '$1***');
 /**
  * Thư về tài khoản, bằng ngôn ngữ nơi gọi truyền vào. Không đưa tên hiển thị vào: thư có thể tới
  * hộp thư của người khác, mà tên là chữ tự do do chủ tài khoản đặt.
+ * Hạn 15 phút / 24 giờ ghi trong thư là RESET_LIFETIME / VERIFY_LIFETIME của routes/auth.js: đổi thì đổi cả hai chỗ.
+ * Thư resetPassword cũng là thư TẠO mật khẩu đầu tiên cho tài khoản Google/Facebook, nên lời phải đúng cho cả hai.
  */
 const ACCOUNT_MAIL = {
     vi: {
         hello: 'Xin chào,',
         resetPassword: () => ({
             subject: 'Đặt lại mật khẩu – CaltDHy', action: 'Đặt lại mật khẩu',
-            lines: [],
-            footer: 'Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.'
+            lines: ['Có yêu cầu đặt mật khẩu mới cho tài khoản CaltDHy dùng địa chỉ này.',
+                'Liên kết có hạn 15 phút và chỉ dùng được một lần.'],
+            footer: 'Nếu bạn không yêu cầu, hãy bỏ qua thư này. Mật khẩu của bạn không thay đổi.'
         }),
         verifyEmail: () => ({
             subject: 'Xác minh email – CaltDHy', action: 'Xác minh email',
-            lines: [],
-            footer: 'Nếu bạn không yêu cầu thao tác này, hãy bỏ qua email.'
+            lines: ['Hãy xác minh địa chỉ này cho tài khoản CaltDHy.', 'Liên kết có hạn 24 giờ.'],
+            footer: 'Nếu bạn không yêu cầu, hãy bỏ qua thư này.'
         }),
         confirmEmail: ({ mention }) => ({
             subject: 'Xác nhận email đăng nhập mới – CaltDHy', action: 'Xem và xác nhận email mới',
@@ -52,12 +55,13 @@ const ACCOUNT_MAIL = {
         hello: 'Hello,',
         resetPassword: () => ({
             subject: 'Reset your password – CaltDHy', action: 'Reset password',
-            lines: [],
-            footer: 'If you did not ask for this, ignore this email.'
+            lines: ['A request was made to set a new password for the CaltDHy account that uses this address.',
+                'The link lasts 15 minutes and works only once.'],
+            footer: 'If you did not ask for this, ignore this email. Your password stays the same.'
         }),
         verifyEmail: () => ({
             subject: 'Verify your email – CaltDHy', action: 'Verify email',
-            lines: [],
+            lines: ['Please verify this address for a CaltDHy account.', 'The link lasts 24 hours.'],
             footer: 'If you did not ask for this, ignore this email.'
         }),
         confirmEmail: ({ mention }) => ({
@@ -87,12 +91,12 @@ const ACCOUNT_MAIL = {
         hello: '您好，',
         resetPassword: () => ({
             subject: '重置密码 – CaltDHy', action: '重置密码',
-            lines: [],
-            footer: '如果这不是您本人的请求，请忽略此邮件。'
+            lines: ['有人请求为使用此地址的 CaltDHy 账户设置新密码。', '链接有效期为 15 分钟，且只能使用一次。'],
+            footer: '如果这不是您本人的请求，请忽略此邮件。您的密码不会更改。'
         }),
         verifyEmail: () => ({
             subject: '验证邮箱 – CaltDHy', action: '验证邮箱',
-            lines: [],
+            lines: ['请为 CaltDHy 账户验证此邮箱地址。', '链接有效期为 24 小时。'],
             footer: '如果这不是您本人的请求，请忽略此邮件。'
         }),
         confirmEmail: ({ mention }) => ({
