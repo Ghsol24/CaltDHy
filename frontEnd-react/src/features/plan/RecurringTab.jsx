@@ -18,10 +18,14 @@ import { SORT_OPTIONS } from './recurring/recurringOptions';
 import { RecurringList } from './recurring/RecurringList';
 import { RecurringFilterBar } from './recurring/RecurringFilterBar';
 import { RecurringHeaderCard } from './recurring/RecurringHeaderCard';
+import { RecurringSlip } from './recurring/RecurringSlip';
+import { BREAKPOINTS, useIsMobile } from '../../hooks/useMediaQuery';
 import './recurring.css';
 export function RecurringTab() {
   const { t, lang } = useTranslation();
   const copy = getPlanCopy(lang);
+  // Điện thoại xem phiếu tháng, máy tính bảng và máy tính xem danh sách.
+  const isPhone = useIsMobile(BREAKPOINTS.phone);
   const { installments, payInstallment, undoInstallmentPayment, toggleInstallment, deleteInstallment, isLoading } = useJarStore();
   const { wallets } = useWalletStore();
   const { confirm } = useConfirmStore();
@@ -210,7 +214,7 @@ export function RecurringTab() {
   const handleUndoPay = (item) => {
     setOpenActionMenuId(null);
     const latest = item.history[0];
-    confirm({
+    return confirm({
       returnFocusRef: menuTriggerRef,
       title: copy.undoTitle(isRecurringIncome(item)),
       message: copy.undoMessage(item.name, formatDate(latest.cycleDate, 'short', { locale: lang }), formatCurrency(latest.amount), isRecurringIncome(item)),
@@ -249,7 +253,7 @@ export function RecurringTab() {
 
   const handleDelete = (item) => {
     setOpenActionMenuId(null);
-    confirm({
+    return confirm({
       returnFocusRef: menuTriggerRef,
       title: 'Xóa khoản định kỳ',
       message: `Bạn có chắc chắn muốn xóa khoản định kỳ "${item.name}" (${formatCurrency(item.amount)}) khỏi hệ thống?`,
@@ -278,7 +282,8 @@ export function RecurringTab() {
         className="recurring-page-header"
         title={t('nav.recurring')}
         titleClassName="recurring-route-heading"
-        actions={(
+        // Trên điện thoại nút thêm nằm ngay trên phiếu.
+        actions={!isPhone && (
           <button
             type="button"
             className="recurring-btn-create-primary"
@@ -290,11 +295,15 @@ export function RecurringTab() {
           </button>
         )}
       />
-      {/* ── 1. Three numbers for the month (REC-01) ── */}
-      <RecurringHeaderCard copy={copy} monthSummary={monthSummary} monthlyEstimatedCost={monthlyEstimatedCost} />
+      {!isPhone && (
+        <>
+          {/* ── 1. Three numbers for the month (REC-01) ── */}
+          <RecurringHeaderCard copy={copy} monthSummary={monthSummary} monthlyEstimatedCost={monthlyEstimatedCost} />
 
-      {/* ── 2. Filter Pills & Custom Themed Sort Dropdown ── */}
-      <RecurringFilterBar counts={counts} currentSortLabel={currentSortLabel} filterTab={filterTab} isSortDropdownOpen={isSortDropdownOpen} setFilterTab={setFilterTab} setIsSortDropdownOpen={setIsSortDropdownOpen} setSortBy={setSortBy} sortBy={sortBy} sortRef={sortRef} />
+          {/* ── 2. Filter Pills & Custom Themed Sort Dropdown ── */}
+          <RecurringFilterBar counts={counts} currentSortLabel={currentSortLabel} filterTab={filterTab} isSortDropdownOpen={isSortDropdownOpen} setFilterTab={setFilterTab} setIsSortDropdownOpen={setIsSortDropdownOpen} setSortBy={setSortBy} sortBy={sortBy} sortRef={sortRef} />
+        </>
+      )}
 
       {/* ── 3. Loading State ── */}
       {isLoading && installments.length === 0 && (
@@ -317,8 +326,12 @@ export function RecurringTab() {
         />
       )}
 
-      {/* ── 5. List of Recurring Cards ── */}
-      {<RecurringList copy={copy} currentMonthStr={currentMonthStr} displayItems={displayItems} handleDelete={handleDelete} handleOpenEdit={handleOpenEdit} handlePay={handlePay} handleToggle={handleToggle} handleUndoPay={handleUndoPay} isLoading={isLoading} menuRef={menuRef} menuTriggerRef={menuTriggerRef} openActionMenuId={openActionMenuId} pendingActions={pendingActions} setOpenActionMenuId={setOpenActionMenuId} wallets={wallets} />}
+      {/* ── 5. Phone: the month's slip. Wider screens: list of recurring cards ── */}
+      {isPhone && installments.length > 0 && (
+        <RecurringSlip copy={copy} installments={installments} month={currentMonthStr} monthSummary={monthSummary} monthlyEstimatedCost={monthlyEstimatedCost} pendingActions={pendingActions} wallets={wallets}
+          onCreate={handleOpenCreate} onPay={handlePay} onUndoNow={undoFromToast} onUndoAsk={handleUndoPay} onEdit={handleOpenEdit} onToggle={handleToggle} onDelete={handleDelete} />
+      )}
+      {!isPhone && <RecurringList copy={copy} currentMonthStr={currentMonthStr} displayItems={displayItems} handleDelete={handleDelete} handleOpenEdit={handleOpenEdit} handlePay={handlePay} handleToggle={handleToggle} handleUndoPay={handleUndoPay} isLoading={isLoading} menuRef={menuRef} menuTriggerRef={menuTriggerRef} openActionMenuId={openActionMenuId} pendingActions={pendingActions} setOpenActionMenuId={setOpenActionMenuId} wallets={wallets} />}
 
       {/* ── Modal Add / Edit Recurring Item ── */}
       {isModalOpen && (
