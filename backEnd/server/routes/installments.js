@@ -25,18 +25,19 @@ const recurringDesc = (type, name) => `${type === 'income' ? 'Thu nhập định
 const isValidObjectId = (id) => (typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)) || id instanceof mongoose.Types.ObjectId;
 
 /**
- * Câu báo lỗi khi chữ gửi lên sai kiểu hoặc quá dài; null khi hợp lệ hoặc không gửi. Mức tên và biểu tượng theo
- * models/Installment.js: để tới lúc lưu mới bị từ chối thì người dùng chỉ thấy lỗi máy chủ.
- * @param {{ name?: unknown, icon?: unknown, category?: unknown }} body
+ * Câu báo lỗi khi chữ gửi lên sai kiểu hoặc quá dài; null khi hợp lệ hoặc không gửi. Mức tên, biểu tượng và
+ * ghi chú theo models/Installment.js: để tới lúc lưu mới bị từ chối thì người dùng chỉ thấy lỗi máy chủ.
+ * @param {{ name?: unknown, icon?: unknown, category?: unknown, note?: unknown }} body
  * @param {string} [savedCategory] Danh mục cũ dài quá mức vẫn được gửi lại nguyên vẹn
  */
-function invalidText({ name, icon, category }, savedCategory) {
+function invalidText({ name, icon, category, note }, savedCategory) {
     const isText = (value, max) => typeof value === 'string' && value.trim().length <= max;
     if (name !== undefined && !isText(name, 60)) return 'Tên khoản định kỳ phải là chữ, tối đa 60 ký tự.';
     if (icon && (typeof icon !== 'string' || icon.length > 8)) return 'Biểu tượng khoản định kỳ không hợp lệ.';
     if (category !== undefined && category !== savedCategory && !isText(category, 50)) {
         return 'Danh mục khoản định kỳ phải là chữ, tối đa 50 ký tự.';
     }
+    if (note !== undefined && !isText(note, 100)) return 'Ghi chú khoản định kỳ phải là chữ, tối đa 100 ký tự.';
     return null;
 }
 
@@ -59,7 +60,7 @@ router.get('/installments', financialRequest(async (req, res) => {
 // POST /api/jars/installments — Tạo khoản định kỳ mới (Điểm 7: bắt buộc category)
 router.post('/installments', financialRequest(async (req, res) => {
     try {
-        const { name, icon, amount, cycle, nextDueDate, endDate, category, walletId } = req.body;
+        const { name, icon, amount, cycle, nextDueDate, endDate, category, walletId, note } = req.body;
         const type = req.body.type === undefined ? 'expense' : req.body.type;
 
         if (!name || !amount || !cycle || !nextDueDate) {
@@ -100,6 +101,7 @@ router.post('/installments', financialRequest(async (req, res) => {
             nextDueDate,
             dueDay: dayOfDueDate(nextDueDate),
             endDate: endDate ?? null,
+            note,
             active: true,
             totalPaid: 0
         };
@@ -138,7 +140,7 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
         // Khoản cũ chưa lưu ngày gốc: suy ra theo lịch hiện tại, trước khi chu kỳ hay ngày bị đổi bên dưới.
         item.dueDay = baseDueDay(item);
 
-        const { name, icon, amount, cycle, nextDueDate, endDate, category, walletId } = req.body;
+        const { name, icon, amount, cycle, nextDueDate, endDate, category, walletId, note } = req.body;
         const itemType = item.type === 'income' ? 'income' : 'expense';
         // Đổi loại sau khi đã có kỳ được ghi sẽ biến chi thành thu trong sổ cái.
         if (req.body.type !== undefined && req.body.type !== itemType) {
@@ -167,6 +169,7 @@ router.put('/installments/:id', financialRequest(async (req, res) => {
             item.name = name.trim();
         }
         if (icon !== undefined) item.icon = icon;
+        if (note !== undefined) item.note = note;
         if (amount !== undefined) {
             if (!isValidVNDAmount(amount)) return res.status(400).json({ success: false, message: 'Số tiền phải là số nguyên lớn hơn 0.' });
             item.amount = Number(amount);
