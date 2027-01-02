@@ -157,7 +157,7 @@ async function openPage(browser, url, theme, width = 1440) {
   const report = { pages: [], menus: [], skipped: [], tokens: [], amounts: [] };
   try {
     for (const theme of THEMES) {
-      for (const [route, width] of [...ROUTES.map((r) => [r, 1440]), ['/spending/home', 390], ['/spending/plan/overview', 390], ['/spending/jars', 390], ['/spending/plan/budgets', 390]]) {
+      for (const [route, width] of [...ROUTES.map((r) => [r, 1440]), ['/spending/home', 390], ['/spending/plan/overview', 390], ['/spending/jars', 390], ['/spending/plan/budgets', 390], ['/spending/plan/recurring', 390]]) {
         const { context, page } = await openPage(browser, server.url + route, theme, width);
         const result = await page.evaluate(scanScript, { rootSelector: null, minimum: PAGE_MIN });
         report.pages.push({ theme, route, width, checked: result.checked, failures: result.failures });

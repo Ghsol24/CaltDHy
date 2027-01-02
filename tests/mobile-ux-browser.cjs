@@ -405,7 +405,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
     await expect(sheet).toHaveCount(0);
     await page.waitForURL('**/plan/recurring');
     await expect(page.locator('.recurring-view-v2-container')).toBeVisible();
-    await expect(page.locator('.recurring-row-card')).toHaveCount(1);
+    await expect(page.locator('.rec-slip__row')).toHaveCount(1);
   });
 
   await check('settings and compact planning fit small phones in all four themes', async () => {
@@ -441,7 +441,7 @@ async function readableRouteHeading(selector, label, headerSelector = selector) 
           // Phones open the one-line list view by default (UX WAL-08); wider screens show cards.
           if (tab === 'wallets') await expect(page.locator('.wallet-row-name').filter({ hasText: wallet.name })).toBeVisible();
           if (tab === 'budgets') await expect(page.locator('.bdash-row.is-over')).toHaveCount(2);
-          if (tab === 'recurring') await expect(page.locator('.recurring-row-card')).toHaveCount(1);
+          if (tab === 'recurring') await expect(page.locator('.rec-slip__row')).toHaveCount(1);
           await fit(page.locator('.plan-feature-view'), `${theme}/${width} ${tab}`);
           if (saveEvidence && width === 390) await page.screenshot({ path: path.join(evidence, `${tab}-${theme}.png`) });
         }
