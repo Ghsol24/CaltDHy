@@ -90,6 +90,12 @@ const installmentSchema = new mongoose.Schema(
             ref: 'Wallet',
             default: null
         },
+        note: {
+            type: String,
+            default: '',
+            trim: true,
+            maxlength: [100, 'Ghi chú không được vượt quá 100 ký tự.']
+        },
         active: {
             type: Boolean,
             default: true

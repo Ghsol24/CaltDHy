@@ -514,6 +514,11 @@ export const apiMessages = {
     "The recurring item category must be text of at most 50 characters.",
     "周期项目分类必须为文字，最多 50 个字符。"
   ],
+  "Ghi chú khoản định kỳ phải là chữ, tối đa 100 ký tự.": [
+    "Ghi chú khoản định kỳ phải là chữ, tối đa 100 ký tự.",
+    "The recurring item note must be text of at most 100 characters.",
+    "周期项目备注必须为文字，最多 100 个字符。"
+  ],
   "Kỳ cần hoàn tác không hợp lệ.": [
     "Kỳ cần hoàn tác không hợp lệ.",
     "The payment period to undo is invalid.",
