@@ -771,10 +771,12 @@ html.is-resizing-sidebar .app-sidebar-nav {
   transition: background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease;
 }
 
-.tb-add-btn:hover {
-  background: var(--color-brand-600, #056C46);
-  box-shadow: var(--shadow-md, var(--shadow-sm));
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .tb-add-btn:hover {
+    background: var(--color-brand-600, #056C46);
+    box-shadow: var(--shadow-md, var(--shadow-sm));
+    transform: translateY(-1px);
+  }
 }
 
 .tb-add-btn:active {

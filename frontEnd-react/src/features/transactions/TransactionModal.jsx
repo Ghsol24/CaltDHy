@@ -39,6 +39,8 @@ import { TransactionCategoryField } from './modal/TransactionCategoryField';
 import { TransactionAmountField } from './modal/TransactionAmountField';
 import { KeepAddingToggle, SavedRunStatus } from './modal/TransactionKeepAdding';
 import { useTransactionDraft } from './modal/useTransactionDraft';
+import { pickNextCategories } from './modal/nextCategories';
+import { NextCategoryChips } from './modal/NextCategoryChips';
 import { focusAfterOpen } from '../../utils/focusAfterOpen';
 const EMPTY_EXPENSE_CATS = [];
 const EMPTY_SAVED_RUN = Object.freeze({ count: 0, last: null, undone: false });
@@ -167,6 +169,16 @@ export function TransactionModal() {
     : DEFAULT_INCOME_CATEGORIES;
 
   const categories = type === 'expense' ? activeExpenseCats : activeIncomeCats;
+
+  // "Thêm tiếp" trên điện thoại: danh mục hay đi cùng ngày với khoản vừa ghi. Không phụ thuộc danh mục đang chọn.
+  const suggestNext = isPhone && !isEditing && keepAdding && type === 'expense'
+    && savedRun.count > 0 && !savedRun.undone && savedRun.last?.type === 'expense';
+  const nextCategories = useMemo(
+    () => (suggestNext
+      ? pickNextCategories(transactions, activeExpenseCats, { date, justSaved: savedRun.last.category })
+      : []),
+    [suggestNext, transactions, activeExpenseCats, date, savedRun]
+  );
 
   const draftAmount = Number(String(amount).replace(/\D/g, ''));
   const {
@@ -618,7 +630,9 @@ export function TransactionModal() {
             <TransactionAmountField type={type} amountError={amountError} amountInputRef={amountInputRef} inputProps={amountField.inputProps} />
 
             {/* 3. Smart Category Selection Grid */}
-            <TransactionCategoryField error={fieldErrors.category} baselineMetrics={baselineMetrics} budgetError={budgetError} budgetReady={budgetReady} category={category} categoryMetrics={categoryMetrics} close={dismiss} draftAmount={draftAmount} isPhone={isPhone} navigateTo={navigateTo} selectedPeriod={selectedPeriod} setBudgetRetry={setBudgetRetry} setCategory={setCategory} setPicker={setPicker} sortedCategories={sortedCategories} type={type} />
+            <TransactionCategoryField aside={nextCategories.length > 0 ? (
+              <NextCategoryChips categories={nextCategories} selected={category} onPick={setCategory} groupLabel={formCopy.nextCategories} />
+            ) : null} error={fieldErrors.category} baselineMetrics={baselineMetrics} budgetError={budgetError} budgetReady={budgetReady} category={category} categoryMetrics={categoryMetrics} close={dismiss} draftAmount={draftAmount} isPhone={isPhone} navigateTo={navigateTo} selectedPeriod={selectedPeriod} setBudgetRetry={setBudgetRetry} setCategory={setCategory} setPicker={setPicker} sortedCategories={sortedCategories} type={type} />
 
             {/* 4. Ví và 5. Ngày: chung một hàng trên desktop (hộp thoại ~600px), xếp dọc trên điện thoại */}
             <div className="txn-field-row">

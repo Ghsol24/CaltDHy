@@ -81,10 +81,12 @@
   transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
 }
 
-.recurring-btn-create-primary:hover {
-  background: var(--color-brand-600, #4338CA);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
+@media (hover: hover) {
+  .recurring-btn-create-primary:hover {
+    background: var(--color-brand-600, #4338CA);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 /* 2. Controls & Filter Pills Bar */
@@ -248,7 +250,7 @@
   min-width: 0;
 }
 
-/* Điện thoại thu nút sắp xếp còn biểu tượng này (plan-mobile.css). */
+/* Biểu tượng của nút sắp xếp thu gọn trên điện thoại, nơi giờ không còn nút này. */
 .sort-compact-icon { display: none; }
 
 /* Chỉ khi có chuột: trên điện thoại viền này dính lại sau mỗi lần chạm. */

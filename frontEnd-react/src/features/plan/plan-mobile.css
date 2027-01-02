@@ -60,7 +60,7 @@
 
   .plan-feature-view button,
   .plan-feature-view [role="button"] { min-height: 44px; }
-  .plan-feature-view :is(.wallet-dots-btn, .recurring-dots-action-btn, .month-nav-btn,
+  .plan-feature-view :is(.wallet-dots-btn, .month-nav-btn,
     .view-toggle-btn) { min-width: 44px; }
   .plan-feature-view :is(.plan-dropdown-item, .wallet-popover-action,
     .actions-dropdown-item) { font-size: var(--font-sm); }
@@ -174,49 +174,10 @@
   .plan-feature-view .month-today-btn { grid-area: today; grid-column: auto; white-space: nowrap; }
   .plan-feature-view .month-today-btn.is-idle { display: none; }
   .plan-feature-view .budget-load-error { padding: 12px; flex-wrap: wrap; }
-
-  /* Recurring: one compact header plus amount, due date and assigned wallet. */
-  .plan-feature-view .recurring-top-bar-card { padding: 12px; gap: 12px; }
-  .plan-feature-view .recurring-bar-stats-group {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-  }
-  .plan-feature-view .banner-stat-block:first-child { grid-column: 1 / -1; }
-  .plan-feature-view .banner-stat-divider { display: none; }
-  .plan-feature-view .banner-stat-val { overflow-wrap: anywhere; font-family: var(--font-sans); }
-  /* Số khoản xuống hẳn dòng dưới, không để dấu chấm đứng đầu dòng. */
-  .plan-feature-view .banner-stat-sub { display: block; }
-  .plan-feature-view .banner-stat-sub > [aria-hidden] { display: none; }
-  /* "Thêm" sits in the title row (it is part of the page header). */
-  .plan-feature-view .recurring-btn-create-primary {
-    justify-content: center;
-    min-height: 44px;
-    padding: 0 14px;
-  }
-  /* Filters: one sideways-scrolling row; sort shrinks to an icon at its end. */
-  .plan-feature-view .recurring-controls-bar { flex-wrap: nowrap; align-items: center; gap: 8px; }
-  .plan-feature-view .recurring-filter-pills {
-    flex: 1 1 auto;
-    min-width: 0;
-    flex-wrap: nowrap;
-    gap: 6px;
-    margin: -4px 0;
-    padding: 4px 2px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .plan-feature-view .recurring-filter-pills::-webkit-scrollbar { display: none; }
-  .plan-feature-view .filter-pill-btn { flex: 0 0 auto; padding: 6px 12px; white-space: nowrap; }
-  .plan-feature-view .recurring-sort-custom-wrap { flex: 0 0 auto; margin-left: 0; }
-  .plan-feature-view .recurring-sort-custom-btn { width: 44px; justify-content: center; padding: 0; }
-  .plan-feature-view .recurring-sort-custom-btn .sort-label-text,
-  .plan-feature-view .recurring-sort-custom-btn .sort-chevron-icon { display: none; }
-  .plan-feature-view .recurring-sort-custom-btn .sort-compact-icon { display: block; }
-  .plan-feature-view .recurring-actions-dropdown { max-width: calc(100vw - 48px); }
 }
 
-/* ── Recurring cards on phones and tablets (REC-07) ──
+/* ── Recurring cards on tablets (REC-07) ──
+   Từ 600px tới 960px; điện thoại dùng phiếu tháng (recurring/recurring-slip.css).
    Tên khoản có trọn một dòng; dưới là số tiền rồi danh mục, nút "Đã trả" nằm bên phải hai dòng đó; cuối là ngày và ví.
    Nút chỉ có khi kỳ đã tới gần (canQuickConfirm); không có nút thì ô đó trống và không chiếm chỗ. */
 @media (max-width: 960px) {

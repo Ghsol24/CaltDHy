@@ -1,0 +1,132 @@
+/* Phiếu tháng: Khoản định kỳ trên điện thoại. Cùng tờ giấy kem và nét mực với tờ dự báo ở Trang chủ (forecast.css)
+   ở mọi giao diện, kể cả giao diện tối, nên dùng màu cố định: JERRY_INK, JERRY_CREAM, JERRY_GOLD trong
+   components/ui/jerry/jerryArt.js. Các màu chữ dưới đây đều đủ 4.5:1 trên nền kem. */
+.rec-slip {
+  --slip-ink: #10281C;
+  --slip-soft: #4B5F53;
+  --slip-rule: rgba(16, 40, 28, 0.35);
+  container-type: inline-size;
+  min-width: 0;
+  padding: 16px 14px 6px;
+  border: 2.5px solid var(--slip-ink);
+  border-radius: 4px 4px 16px 16px;
+  background: #F5F1E3;
+  color: var(--slip-ink);
+  color-scheme: light;
+}
+.rec-slip :is(p, ul, h2) { margin: 0; padding: 0; }
+.rec-slip ul { list-style: none; }
+.rec-slip button { color: inherit; font-family: inherit; cursor: pointer; }
+.plan-feature-view .rec-slip button:focus-visible { outline: 2px solid var(--slip-ink); outline-offset: 2px; border-radius: 6px; }
+
+/* ── Đầu phiếu ── */
+.rec-slip__head {
+  display: grid;
+  grid-template: 'label add' auto 'total add' auto / minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 10px;
+}
+.rec-slip__label { grid-area: label; color: var(--slip-soft); font-size: var(--font-sm); font-weight: 600; line-height: 1.4; text-wrap: balance; }
+.rec-slip__total {
+  grid-area: total; font-size: var(--font-5xl); font-weight: 800; line-height: 1.2; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.rec-slip__head.is-long { grid-template-areas: 'label add' 'total total'; }
+.rec-slip__add {
+  grid-area: add; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border: 2px solid var(--slip-ink); border-radius: 12px; background: #FFFDF6;
+  font-size: var(--font-sm); font-weight: 700; white-space: nowrap;
+}
+.rec-slip__sub { margin: 2px 0 12px !important; color: var(--slip-soft); font-size: var(--font-sm); line-height: 1.45; }
+/* Các mẩu cách nhau bằng dấu chấm. Dấu chấm nằm ở lề trái của từng mẩu và cả khối lùi sang trái đúng bằng lề đó,
+   nên mẩu đứng đầu mỗi dòng bị cắt mất dấu chấm: xuống dòng ở đâu cũng không còn dấu chấm lẻ. */
+.rec-slip__facts { display: block; overflow: hidden; }
+.rec-slip__facts > span { display: flex; flex-wrap: wrap; margin-left: -12px; }
+.rec-slip__facts > span > * { position: relative; min-width: 0; padding-left: 12px; }
+.rec-slip__facts > span > *::before { content: '·'; position: absolute; left: 4px; color: var(--slip-soft); font-weight: 500; }
+/* Máy hẹp: số tiền nhỏ hơn một bậc để nằm gọn cạnh nút Thêm. */
+@container (max-width: 300px) { .rec-slip__total { font-size: var(--font-4xl); } }
+
+/* ── Nhóm ── */
+.rec-slip__group { border-top: 2px dashed var(--slip-rule); }
+.rec-slip__group-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding-top: 12px; }
+.rec-slip__group-head h2 { color: inherit; font-family: inherit; font-size: var(--font-sm); font-weight: 700; line-height: 1.4; }
+.rec-slip__group-head small { flex: none; color: var(--slip-soft); font-size: var(--font-xs); line-height: 1.6; }
+
+/* ── Dòng ── */
+.rec-slip__row { display: flex; align-items: center; }
+.rec-slip__row + .rec-slip__row { border-top: 1px solid rgba(16, 40, 28, 0.12); }
+.rec-slip .rec-slip__open {
+  flex: 1; min-width: 0; min-height: 64px; padding: 8px 0; display: grid; grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center; gap: 0 10px; border: 0; background: none; text-align: left;
+}
+.rec-slip__date { font-size: var(--font-4xl); font-weight: 800; line-height: 1; letter-spacing: -0.03em; text-align: center; font-variant-numeric: tabular-nums; }
+.rec-slip__date small { display: block; margin-top: 3px; color: var(--slip-soft); font-size: var(--font-xs); font-weight: 500; letter-spacing: 0; }
+.rec-slip__main { display: grid; gap: 1px; min-width: 0; }
+.rec-slip__name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  font-size: var(--font-md); font-weight: 700; line-height: 1.3; overflow-wrap: anywhere;
+}
+.rec-slip__meta { color: var(--slip-soft); font-size: var(--font-sm); line-height: 1.4; }
+.rec-slip__meta strong { color: var(--slip-ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.rec-slip__status { font-weight: 600; }
+.rec-slip__status.is-muted { font-weight: 500; }
+.rec-slip__status.is-soon { color: #A34706; }
+.rec-slip__status.is-late { color: #B42323; }
+.rec-slip__status.is-ok { color: #05603F; }
+/* Khoản đã trả lùi về sau bằng màu chữ phụ, không giảm độ đậm: chữ mờ thì không đủ tương phản. */
+.rec-slip__row:is(.is-paid, .is-inactive) :is(.rec-slip__date, .rec-slip__name, .rec-slip__meta strong) { color: var(--slip-soft); }
+
+/* ── Ô tròn và đồng xu ── */
+.rec-slip__tick {
+  flex: none; display: grid; place-items: center; width: 48px; height: 52px; margin-right: -8px; padding: 0;
+  border: 0; background: none; touch-action: manipulation;
+}
+.rec-slip__tick[aria-disabled='true'] { cursor: progress; }
+.rec-slip__coin {
+  display: grid; place-items: center; width: 32px; height: 32px; border: 2.5px solid var(--slip-ink); border-radius: 50%;
+  background: #FFFDF6; color: rgba(16, 40, 28, 0.3); transition: transform 160ms ease;
+}
+.rec-slip__coin.is-paid { background: #F0B43B; color: var(--slip-ink); box-shadow: inset 0 0 0 2.5px #FFDC7C; }
+.rec-slip__tick:not([aria-disabled='true']):active .rec-slip__coin { transform: scale(0.86); }
+[aria-busy='true'] > .rec-slip__coin.is-paid,
+.rec-slip__coin.is-paid.is-fresh { animation: recSlipCoin 280ms cubic-bezier(0.3, 1.5, 0.5, 1); }
+/* Đồng xu lật từ cạnh ra mặt. */
+@keyframes recSlipCoin { from { transform: scaleX(0.1) scale(0.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .rec-slip__coin { transition: none; }
+  .rec-slip .rec-slip__coin { animation: none !important; }
+}
+
+/* ── Tạm dừng và đã kết thúc ── */
+.rec-slip .rec-slip__fold {
+  display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0;
+  border: 0; background: none; color: var(--slip-soft); font-size: var(--font-sm); font-weight: 600; text-align: left;
+}
+.rec-slip__fold svg { transition: transform var(--dur-fast) ease; }
+.rec-slip__fold[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+/* ── Bảng của một khoản: lớp nổi của app nên theo màu giao diện, không phải giấy kem ── */
+.rec-slip-sheet .calt-sheet-header h3 { overflow-wrap: anywhere; }
+.rec-slip-sheet .calt-sheet-body { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.rec-slip-sheet :is(dl, dd, ul, p) { margin: 0; padding: 0; }
+.rec-slip-sheet__facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; font-size: var(--font-sm); line-height: 1.45; }
+.rec-slip-sheet__facts dt { flex: none; color: var(--color-text-secondary); }
+.rec-slip-sheet__facts dd { min-width: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.rec-slip-sheet__actions { margin-top: 10px; border-top: 1px solid var(--menu-border); }
+.rec-slip-sheet__actions button {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 0;
+  border: 0; border-bottom: 1px solid var(--menu-border); background: none; color: var(--menu-text);
+  font: inherit; font-size: var(--font-md); font-weight: 600; text-align: left; cursor: pointer;
+}
+.rec-slip-sheet__actions svg { flex: none; color: var(--color-text-secondary); }
+.rec-slip-sheet__actions .is-danger, .rec-slip-sheet__actions .is-danger svg { color: var(--menu-danger-text); }
+.rec-slip-sheet__actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+.rec-slip-sheet__hint { padding-top: 8px !important; color: var(--color-text-secondary); font-size: var(--font-sm); line-height: 1.45; }
+.rec-slip-sheet__history-title { margin: 16px 0 4px; font-size: var(--font-sm); font-weight: 700; }
+.rec-slip-sheet__history { list-style: none; }
+.rec-slip-sheet__history li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: var(--font-sm); line-height: 1.4; }
+.rec-slip-sheet__history b { font-weight: 600; }
+.rec-slip-sheet__history b::after { content: ' · '; color: var(--color-text-secondary); }
+.rec-slip-sheet__history small { color: var(--color-text-secondary); font-size: var(--font-sm); }
+.rec-slip-sheet__history strong { flex: none; font-variant-numeric: tabular-nums; }
