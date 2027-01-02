@@ -1,0 +1,67 @@
+/* Hàng nhãn có chỗ bên phải (FormField `aside`): chữ "Danh mục" giữ nguyên, chip chiếm phần còn lại.
+   Lề âm bù chiều cao chip để form chỉ dịch xuống vài px khi gợi ý hiện. */
+.txn-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.txn-label-row > .txn-label {
+  flex: 0 0 auto;
+}
+
+.txn-next {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  margin-block: -4px -2px;
+}
+
+.txn-next__chip {
+  position: relative;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--font-sm);
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Vùng chạm đủ 44px (26px trong viền + 9px mỗi bên). */
+.txn-next__chip::after {
+  content: '';
+  position: absolute;
+  inset: -9px -4px;
+}
+
+.txn-next__chip[aria-pressed='true'] {
+  border-color: var(--color-link);
+  background: color-mix(in srgb, var(--color-link) 10%, var(--color-surface));
+  color: var(--color-link);
+}
+
+.txn-next__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--color-link);
+}
+
+.txn-next__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

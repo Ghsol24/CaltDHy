@@ -13,7 +13,7 @@ import { useTranslation } from '../../../i18n/useTranslation';
 import { useRadioArrows } from './useRadioArrows';
 
 
-export function TransactionCategoryField({ error, baselineMetrics, budgetError, budgetReady, category, categoryMetrics, close, draftAmount, isPhone, navigateTo, selectedPeriod, setBudgetRetry, setCategory, setPicker, sortedCategories, type }) {
+export function TransactionCategoryField({ aside, error, baselineMetrics, budgetError, budgetReady, category, categoryMetrics, close, draftAmount, isPhone, navigateTo, selectedPeriod, setBudgetRetry, setCategory, setPicker, sortedCategories, type }) {
   const { label, lang, t } = useTranslation();
   const { groupRef, onKeyDown } = useRadioArrows();
   const budgetCopy = getBudgetLineCopy(lang);
@@ -38,7 +38,7 @@ export function TransactionCategoryField({ error, baselineMetrics, budgetError, 
     : null;
 
   return (
-    <FormField label={t('transaction.category')} labelId="txn-category-label" error={error}>
+    <FormField label={t('transaction.category')} labelId="txn-category-label" error={error} aside={aside}>
 
       {type === 'expense' && selectedPeriod && !isCurrentPeriod && <p className="txn-budget-period">
         {t('transaction.budgetForPeriod', { month: periodLabel })}

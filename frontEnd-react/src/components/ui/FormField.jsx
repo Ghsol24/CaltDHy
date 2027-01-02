@@ -11,6 +11,8 @@ import { useTranslation } from '../../i18n/useTranslation';
  *   itself with via aria-labelledby.
  * - `optional` adds a muted "Tùy chọn" at the right end of the label row;
  *   required fields say nothing.
+ * - `aside` sits at the end of the label row, outside the element carrying
+ *   `labelId`, so it never leaks into the names built from the label.
  * - `id` names the field's root element and prefixes its hint/error ids.
  * - `ref` (React 19 prop) lands on the field's root element, e.g. for an
  *   outside-click check around a custom dropdown.
@@ -18,7 +20,7 @@ import { useTranslation } from '../../i18n/useTranslation';
  *   paired with aria-invalid on the control. Pass a function as children to
  *   get `{ describedBy, invalid }` for the control's ARIA attributes.
  */
-export function FormField({ label, htmlFor, labelId, optional = false, hint, error, id, className, ref, children }) {
+export function FormField({ label, htmlFor, labelId, optional = false, hint, error, id, className, ref, aside, children }) {
   const { t } = useTranslation();
   const autoId = useId();
   const base = id || autoId;
@@ -27,14 +29,16 @@ export function FormField({ label, htmlFor, labelId, optional = false, hint, err
   const describedBy = error ? errorId : hint ? hintId : undefined;
   const Label = htmlFor ? 'label' : 'div';
 
+  const labelElement = label && (
+    <Label className="txn-label" htmlFor={htmlFor} id={labelId}>
+      <span>{label}</span>
+      {optional && <span className="txn-label-optional">{t('transaction.optional')}</span>}
+    </Label>
+  );
+
   return (
     <div ref={ref} id={id} className={className ? `txn-field-group ${className}` : 'txn-field-group'}>
-      {label && (
-        <Label className="txn-label" htmlFor={htmlFor} id={labelId}>
-          <span>{label}</span>
-          {optional && <span className="txn-label-optional">{t('transaction.optional')}</span>}
-        </Label>
-      )}
+      {aside ? <div className="txn-label-row">{labelElement}{aside}</div> : labelElement}
       {typeof children === 'function' ? children({ describedBy, invalid: Boolean(error) }) : children}
       {error ? (
         <p id={errorId} className="form-field-error" role="alert">
