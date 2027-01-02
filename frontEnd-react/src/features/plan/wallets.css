@@ -51,10 +51,12 @@
   transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
 }
 
-.wallets-btn-create-primary:hover {
-  background: var(--primary-hover);
-  transform: translateY(-1px);
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.12);
+@media (hover: hover) {
+  .wallets-btn-create-primary:hover {
+    background: var(--primary-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.12);
+  }
 }
 
 /* ── 2-Column Responsive Layout ── */
@@ -216,7 +218,14 @@
   transition: color var(--dur-fast) ease, transform var(--dur-fast) ease;
 }
 
-.wallet-activity-info-trigger:hover,
+@media (hover: hover) {
+  .wallet-activity-info-trigger:hover {
+    color: #3B82F6;
+    outline: none;
+    transform: scale(1.1);
+  }
+}
+
 .wallet-activity-info-trigger:focus-visible {
   color: #3B82F6;
   outline: none;

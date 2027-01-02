@@ -69,18 +69,22 @@
   border-color: transparent;
 }
 
-.jars-hero-cta-btn:hover {
-  background: var(--jars-cta-hover-bg);
-  box-shadow: 0 6px 16px rgba(83, 86, 241, 0.35);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .jars-hero-cta-btn:hover {
+    background: var(--jars-cta-hover-bg);
+    box-shadow: 0 6px 16px rgba(83, 86, 241, 0.35);
+    transform: translateY(-1px);
+  }
 }
 
 .jars-hero-cta-btn:active {
   transform: translateY(0);
 }
-.jars-hero-cta-btn:hover:not(:disabled) {
-  background: var(--btn-primary-hover-bg);
-  box-shadow: var(--btn-primary-hover-shadow);
+@media (hover: hover) {
+  .jars-hero-cta-btn:hover:not(:disabled) {
+    background: var(--btn-primary-hover-bg);
+    box-shadow: var(--btn-primary-hover-shadow);
+  }
 }
 
 
@@ -102,9 +106,11 @@
   transition: transform var(--dur-base) ease, border-color var(--dur-base) ease;
 }
 
-.jars-metric-card:hover {
-  border-color: #CBD5E1;
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .jars-metric-card:hover {
+    border-color: #CBD5E1;
+    transform: translateY(-1px);
+  }
 }
 
 .jars-metric-top {
@@ -345,10 +351,12 @@
   cursor: pointer;
 }
 
-.jar-premium-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.08);
-  border-color: var(--jar-accent-color, #5356F1);
+@media (hover: hover) {
+  .jar-premium-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.08);
+    border-color: var(--jar-accent-color, #5356F1);
+  }
 }
 
 /* Jar name = the card's keyboard entry point. It looks like plain text; the
@@ -633,8 +641,10 @@
   transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
 }
 
-.jar-btn-deposit:hover {
-  background: var(--jars-cta-hover-bg);
+@media (hover: hover) {
+  .jar-btn-deposit:hover {
+    background: var(--jars-cta-hover-bg);
+  }
 }
 
 
@@ -656,9 +666,11 @@
   transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease, opacity var(--dur-fast) ease;
 }
 
-.jar-btn-withdraw:hover:not(:disabled) {
-  background: var(--control-muted-bg);
-  border-color: var(--color-text-muted);
+@media (hover: hover) {
+  .jar-btn-withdraw:hover:not(:disabled) {
+    background: var(--control-muted-bg);
+    border-color: var(--color-text-muted);
+  }
 }
 
 .jar-btn-withdraw:disabled {
@@ -764,9 +776,11 @@
   cursor: pointer;
 }
 
-.jar-list-mode-row:hover {
-  border-color: var(--color-brand-600, #5356F1);
-  transform: translateX(2px);
+@media (hover: hover) {
+  .jar-list-mode-row:hover {
+    border-color: var(--color-brand-600, #5356F1);
+    transform: translateX(2px);
+  }
 }
 
 .jar-list-left {
@@ -808,11 +822,13 @@
   color: var(--jars-secondary-text);
 }
 
-.jar-list-mode-add-row:hover {
-  border-color: var(--jar-add-hover-border);
-  background: var(--jar-add-hover-bg);
-  color: var(--color-accent-soft);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .jar-list-mode-add-row:hover {
+    border-color: var(--jar-add-hover-border);
+    background: var(--jar-add-hover-bg);
+    color: var(--color-accent-soft);
+    transform: translateY(-1px);
+  }
 }
 
 .jar-list-mode-add-icon {
@@ -829,9 +845,11 @@
   transition: background-color var(--dur-base) ease, border-color var(--dur-base) ease, color var(--dur-base) ease, box-shadow var(--dur-base) ease, transform var(--dur-base) ease, opacity var(--dur-base) ease;
 }
 
-.jar-list-mode-add-row:hover .jar-list-mode-add-icon {
-  background: var(--jar-add-icon-hover-bg);
-  color: #FFFFFF;
+@media (hover: hover) {
+  .jar-list-mode-add-row:hover .jar-list-mode-add-icon {
+    background: var(--jar-add-icon-hover-bg);
+    color: #FFFFFF;
+  }
 }
 
 /* List Mode Add Row Theme Overrides */

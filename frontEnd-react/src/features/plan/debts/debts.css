@@ -43,10 +43,12 @@
   transition: background var(--dur-fast) ease, box-shadow var(--dur-fast) ease, transform var(--dur-fast) ease;
 }
 
-.debts-add-btn:hover {
-  background: var(--btn-primary-hover-bg, var(--btn-primary-bg));
-  box-shadow: var(--btn-primary-hover-shadow, var(--shadow-md));
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .debts-add-btn:hover {
+    background: var(--btn-primary-hover-bg, var(--btn-primary-bg));
+    box-shadow: var(--btn-primary-hover-shadow, var(--shadow-md));
+    transform: translateY(-1px);
+  }
 }
 
 .debts-money {

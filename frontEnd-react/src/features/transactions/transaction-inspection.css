@@ -250,11 +250,13 @@
 }
 
 button.transaction-inspection-row { cursor: pointer; }
-button.transaction-inspection-row:hover {
-  border-color: var(--txn-row-hover-border);
-  background: var(--txn-row-hover-bg);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
+@media (hover: hover) {
+  button.transaction-inspection-row:hover {
+    border-color: var(--txn-row-hover-border);
+    background: var(--txn-row-hover-bg);
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .transaction-inspection-icon {
@@ -564,11 +566,13 @@ button.transaction-inspection-row:hover {
   box-shadow: var(--shadow-sm);
 }
 .transaction-history-clear:hover { border-color: var(--color-danger); }
-.transaction-history-more:hover {
-  border-color: var(--color-border-strong);
-  background: var(--history-hover);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .transaction-history-more:hover {
+    border-color: var(--color-border-strong);
+    background: var(--history-hover);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
 }
 .transaction-history-clear:active,
 .transaction-history-more:active { transform: translateY(0); }
