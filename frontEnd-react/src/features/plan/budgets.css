@@ -751,7 +751,14 @@ button.bdash-row:focus-visible {
   transition: color var(--dur-fast) ease, opacity var(--dur-fast) ease, transform var(--dur-fast) ease;
 }
 
-button.bdash-row:hover .bdash-row__chevron,
+@media (hover: hover) {
+  button.bdash-row:hover .bdash-row__chevron {
+    color: var(--color-link, #007547);
+    opacity: 1;
+    transform: translateX(2px);
+  }
+}
+
 button.bdash-row:focus-visible .bdash-row__chevron {
   color: var(--color-link, #007547);
   opacity: 1;
