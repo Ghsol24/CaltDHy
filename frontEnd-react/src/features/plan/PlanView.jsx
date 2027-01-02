@@ -14,6 +14,7 @@ import './budgets-tab.css';
 import './recurring.css';
 import './budgets.css';
 import './budget-editor.css';
+import './recurring/recurring-slip.css';
 import './plan-mobile.css';
 import { PlanOverviewTab } from './PlanOverviewTab';
 import { WalletsTab } from './WalletsTab';
