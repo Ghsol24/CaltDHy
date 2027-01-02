@@ -75,6 +75,9 @@ html, body {
   to   { opacity: 1; }
 }
 
+/* Lớp phủ tiếp nối một lớp vừa đóng (useOverlayHandoff) giữ nguyên độ tối, không mờ dần lại từ đầu. */
+[data-handoff], [data-handoff]::before { animation: none !important; }
+
 @keyframes ripple {
   to {
     transform: scale(4);

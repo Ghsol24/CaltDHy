@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useOverlayHandoff } from '../../hooks/useOverlayHandoff';
 import { useTranslation } from '../../i18n/useTranslation';
 import { MoneyKeypadSlot } from './money-keypad/MoneyKeypadSlot';
 import './bottom-sheet.css';
@@ -16,8 +17,10 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
   const { t } = useTranslation();
   const titleId = useId();
   const sheetRef = useRef(null);
+  const backdropRef = useRef(null);
   useFocusTrap(sheetRef, open);
   useBodyScrollLock(open);
+  useOverlayHandoff(backdropRef, open);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -33,7 +36,7 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
 
   if (!open) return null;
   return createPortal(
-    <div className="calt-sheet-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div ref={backdropRef} className="calt-sheet-backdrop" onPointerDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={sheetRef} className={`calt-sheet ${className}`.trim()} role="dialog" aria-modal="true"
         aria-labelledby={titleId} data-testid={testId}>
         <span className="calt-sheet-handle" aria-hidden="true" />

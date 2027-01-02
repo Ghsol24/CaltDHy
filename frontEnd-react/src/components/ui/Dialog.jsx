@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useOverlayHandoff } from '../../hooks/useOverlayHandoff';
 
 /**
  * Modal shell shared by the app's dialogs. It owns the behaviour every modal
@@ -40,6 +41,8 @@ export function Dialog({
 }) {
   const ownRef = useRef(null);
   const ref = panelRef || ownRef;
+  const ownOverlayRef = useRef(null);
+  const backdropRef = overlayRef || ownOverlayRef;
   const close = () => {
     if (!busy) onClose?.();
   };
@@ -57,13 +60,14 @@ export function Dialog({
     avoidKeyboard: true,
   });
   useBodyScrollLock(isOpen);
+  useOverlayHandoff(backdropRef, isOpen);
 
   if (!isOpen) return null;
 
   const dialog = (
     <div
       className={overlayClassName}
-      ref={overlayRef}
+      ref={backdropRef}
       onClick={(event) => {
         if (closeOnBackdrop && event.target === event.currentTarget) close();
       }}
